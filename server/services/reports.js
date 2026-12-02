@@ -212,10 +212,9 @@ export function tripReportHtml(ctx, tripId, token) {
   const returned = t.stops.reduce((s, x) => s + (x.returned_ml || 0), 0);
   const variance = t.loaded_ml == null ? null : t.loaded_ml - deliveredTotal - returned;
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير توثيق ${esc(t.number)}</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 @page{size:A4;margin:14mm}
-body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;color:#1c1917;margin:0;padding:24px;font-size:12.5px;background:#fff}
+@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-arabic-wght-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-latin-wght-normal.woff2) format('woff2')}body{font-family:'Readex Pro',Tahoma,sans-serif;color:#1c1917;margin:0;padding:24px;font-size:12.5px;background:#fff}
 header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #000098;box-shadow:0 3px 0 #c00000;padding-bottom:12px;margin-bottom:16px}
 .brand{font-size:26px;font-weight:700;color:#000098}.brand small{display:block;font-size:12px;color:#57534e;font-weight:400}
 .demo{background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:6px;font-weight:600;display:inline-block}

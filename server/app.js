@@ -34,6 +34,9 @@ export function createApp() {
     res.status(status).json({ error: status >= 500 ? 'خطأ داخلي في الخادم' : err.message, details: err.details });
   });
 
+  /* ---------------- الخط الرسمي للصفحات المطبوعة (نفس ملف واجهة المنصة) ---------------- */
+  app.use('/fonts', express.static(path.join(ROOT, 'node_modules', '@fontsource-variable', 'readex-pro', 'files'), { maxAge: '30d', fallthrough: false }));
+
   /* ---------------- واجهة الويب ---------------- */
   const dist = path.join(ROOT, 'web', 'dist');
   if (fs.existsSync(dist)) {

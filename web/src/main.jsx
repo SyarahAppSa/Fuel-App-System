@@ -5,6 +5,7 @@ import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
   Building2, Menu, Bell, FileSpreadsheet, Receipt as ReceiptIcon, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
+import '@fontsource-variable/readex-pro';
 import './styles.css';
 import { api, auth, usePath, navigate, match, useApi, ago, demoEnter, fail, applyPalette, getPalette } from './lib.js';
 applyPalette(getPalette());

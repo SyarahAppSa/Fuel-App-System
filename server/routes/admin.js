@@ -24,8 +24,7 @@ export default function register(api) {
   const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function sendPrintable(res, title, note, blocks) {
     res.type('html').send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-<style>@page{size:A4 landscape;margin:12mm}body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;color:#151633;margin:0;padding:22px;font-size:11.5px}
+<style>@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-arabic-wght-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-latin-wght-normal.woff2) format('woff2')}@page{size:A4 landscape;margin:12mm}body{font-family:'Readex Pro',Tahoma,sans-serif;color:#151633;margin:0;padding:22px;font-size:11.5px}
 header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #000098;box-shadow:0 3px 0 #c00000;padding-bottom:10px;margin-bottom:14px}header img{height:54px}
 h1{font-size:19px;margin:0;color:#000098}.note{color:#555}.demo{background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:6px;font-weight:600;margin-inline-start:auto}
 h2{font-size:14px;color:#000098;margin:16px 0 6px}.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.kpi{border:1px solid #dcdff0;border-radius:8px;padding:6px 8px}.kpi b{display:block;font-size:16px}
