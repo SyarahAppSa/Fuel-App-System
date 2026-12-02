@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, FileStack, Receipt as ReceiptIcon, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import '@fontsource-variable/readex-pro';
 import './styles.css';
@@ -32,6 +32,7 @@ import Soon from './pages/Soon.jsx';
 import Contracts from './pages/Contracts.jsx';
 import { DriversList, VehiclesList, InvoicesList } from './pages/Lists.jsx';
 import { PurchaseOrders, PurchaseOrderPage } from './pages/Purchase.jsx';
+import { ClientRatings, CarrierRatings } from './pages/Ratings.jsx';
 import { Team, InviteAccept, WalletPage, UnifiedReport, AdminPayments } from './pages/Accounts.jsx';
 import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
@@ -46,6 +47,7 @@ const CLIENT_NAV = [
   { to: '/purchase-orders', label: 'أوامر الشراء المفتوحة', icon: FileStack, cap: 'order.view' },
   { to: '/recurring', label: 'الطلبات المتكررة', icon: Repeat, cap: 'order.view' },
   { to: '/carriers', label: 'دليل الناقلين', icon: Building2, cap: ['order.create', 'order.view'] },
+  { to: '/ratings', label: 'تقييم الناقلين', icon: Star, cap: ['order.create', 'receipt.confirm', 'org.manage'] },
   { to: '/contracts', label: 'العقود والباقات', icon: FileSignature, cap: ['order.create', 'report.view', 'finance.view'] },
   { grp: 'الموقع والمعدات' },
   { to: '/projects', label: 'المشاريع والمواقع', icon: MapPin, cap: 'asset.view' },
@@ -80,6 +82,7 @@ const CARRIER_NAV = [
   { to: '/fleet', label: 'الأسعار والتغطية والشعار', icon: Route },
   { to: '/contracts', label: 'العقود والباقات والسعة', icon: FileSignature },
   { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
+  { to: '/ratings', label: 'تقييمات العملاء', icon: Star },
   { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
 ];
 const DRIVER_NAV = [{ grp: 'السائق' }, { to: '/', label: 'رحلاتي', icon: Truck }];
@@ -93,12 +96,12 @@ function routes(me) {
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
     ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }
@@ -151,7 +154,7 @@ function Shell({ me, reloadMe, openDemo }) {
           </div>
         </aside>
         <div className="main">
-          <div className="rolebar"><UserCog size={18} /><span className="grow">أنت تستخدم حساب {me.role_ar} في {me.company.name}{openDemo && ' — وضع العرض: الدخول بلا كلمة مرور'}</span><span className="demo-badge" style={{ background: 'rgba(255,255,255,.16)', color: '#fff', borderColor: 'rgba(255,255,255,.25)' }}>بيانات تجريبية</span><button onClick={logout}>خروج</button></div>
+          <div className="rolebar"><UserCog size={18} /><span className="grow">أنت تستخدم حساب {me.role_ar} في {me.company.name}{openDemo && <span className="rb-long"> — وضع العرض: الدخول بلا كلمة مرور</span>}</span><span className="demo-badge" style={{ background: 'rgba(255,255,255,.16)', color: '#fff', borderColor: 'rgba(255,255,255,.25)' }}>بيانات تجريبية</span><button onClick={logout}>خروج</button></div>
           <div className="top">
             <button className="circle-btn menu-btn" onClick={() => setOpen(!open)} aria-label="القائمة"><Menu size={20} /></button>
             <div id="page-title" className="grow" />
@@ -170,7 +173,7 @@ function Shell({ me, reloadMe, openDemo }) {
               )}
             </div>
             {openDemo && accounts.data && (
-              <select className="input" style={{ width: 'auto', maxWidth: 260, borderRadius: 22 }} value={me.user.email} onChange={(e) => enterAs(e.target.value)} aria-label="تبديل الحساب بلا كلمة مرور" title="وضع العرض: تبديل الحساب بلا كلمة مرور">
+              <select className="input demo-switch" style={{ width: 'auto', maxWidth: 260, borderRadius: 22 }} value={me.user.email} onChange={(e) => enterAs(e.target.value)} aria-label="تبديل الحساب بلا كلمة مرور" title="وضع العرض: تبديل الحساب بلا كلمة مرور">
                 {[...new Map(accounts.data.map((a) => [a.email, a])).values()].map((a) => <option key={a.email} value={a.email}>{a.name} — {a.role_ar} · {a.company}</option>)}
               </select>
             )}

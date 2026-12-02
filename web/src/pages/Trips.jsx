@@ -4,6 +4,7 @@ import { api, useApi, navigate, liters, sar, dt, ago, fail, toast, query, auth, 
 import { Card, Chip, Spinner, Empty, Modal, Field, Alert, Steps } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
 import { Stars } from './Booking.jsx';
+import { RateForm, CRITERIA } from './Ratings.jsx';
 import { SlotPicker } from './Operations.jsx';
 import { BookingPanel } from './Accounts.jsx';
 import { Repeat, Star as StarI, Navigation, Clock } from 'lucide-react';
@@ -22,15 +23,7 @@ function CounterModal({ trip, onClose, onDone }) {
 }
 
 function RatingCard({ trip, onDone }) {
-  const [v, setV] = useState({ on_time: 0, communication: 0, documentation: 0 });
-  const [comment, setComment] = useState('');
-  const send = async () => { try { await api(`/trips/${trip.id}/rating`, { method: 'POST', body: { ...v, comment } }); toast('شكرًا — سُجّل التقييم في ملف الناقل'); onDone(); } catch (e) { fail(e); } };
-  return <Card title={`قيّم ${trip.carrier_name}`} icon={<StarI size={17} color="#c28a12" />}>
-    {[['on_time', 'الالتزام بالموعد'], ['communication', 'التواصل'], ['documentation', 'اكتمال التوثيق']].map(([k, l]) => <div key={k} className="row mb"><span className="grow small">{l}</span>
-      {[1, 2, 3, 4, 5].map((i) => <button key={i} type="button" className="btn ghost sm" style={{ padding: 2 }} aria-label={`${l} ${i}`} data-rate={`${k}-${i}`} onClick={() => setV({ ...v, [k]: i })}><StarI size={22} fill={v[k] >= i ? '#e0a92a' : 'none'} color={v[k] >= i ? '#c28a12' : 'var(--line-2)'} /></button>)}</div>)}
-    <input className="input mb" placeholder="تعليق (اختياري)" value={comment} onChange={(e) => setComment(e.target.value)} />
-    <button className="btn primary block" disabled={!v.on_time || !v.communication || !v.documentation} onClick={send}>إرسال التقييم</button>
-    <div className="tiny muted mt">التقييم متاح مرة واحدة بعد التسليم وتأكيد المستلم.</div></Card>;
+  return <Card title={`قيّم ${trip.carrier_name}`} icon={<StarI size={17} color="#c28a12" />}><RateForm trip={trip} onDone={onDone} /></Card>;
 }
 
 export function SiteAccess({ s }) {
@@ -207,7 +200,7 @@ export function TripDetail({ id }) {
         </div>
         <div className="stack">
           {isClient && t.can_rate && <RatingCard trip={t} onDone={r.reload} />}
-          {t.rating && <Card title="تقييم الرحلة"><div className="grid g3">{[['الموعد', t.rating.on_time], ['التواصل', t.rating.communication], ['التوثيق', t.rating.documentation]].map(([l, v]) => <div key={l}><div className="tiny muted">{l}</div><Stars v={v} size={12} /></div>)}</div>{t.rating.comment && <div className="small mt">«{t.rating.comment}»</div>}</Card>}
+          {t.rating && <Card title="تقييم الرحلة"><div className="grid g2">{CRITERIA.filter(([k]) => t.rating[k] != null).map(([k, l]) => <div key={k}><div className="tiny muted">{l}</div><Stars v={t.rating[k]} size={12} /></div>)}</div>{t.rating.comment && <div className="small mt">«{t.rating.comment}»</div>}{t.rating.reply && <div className="reply">رد الناقل: {t.rating.reply}</div>}</Card>}
           <div id="order"><Card title={`الطلب الأصلي ${t.order_number}`}>
             <dl className="kv"><dt>أنشأه</dt><dd>{t.order_created_by || '—'}</dd><dt>وقت الطلب</dt><dd>{dt(t.order_created_at)}</dd>
               <dt>الكمية المطلوبة</dt><dd className="num">{liters(t.quantity_ml)} لتر</dd><dt>المشروع</dt><dd>{t.project_name || '—'}</dd>

@@ -8,6 +8,7 @@ import { PRODUCTS } from './documents.js';
 import { fuelingRows } from './reports.js';
 import { projectScope } from '../auth.js';
 import { poAlerts, optionsFor } from './purchase.js';
+import { clientRatings, carrierRatings } from './booking.js';
 
 const riyadhDate = (d = new Date()) => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
 const addDaysStr = (s, n) => new Date(new Date(s + 'T12:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
@@ -439,6 +440,8 @@ export function briefing(ctx) {
     const fc = tankForecast(ctx);
     const crit = fc.filter((t) => ['critical', 'order_now'].includes(t.level));
     push(crit.length, 'bad', `${crit.length} خزان يحتاج طلبًا اليوم`, crit.map((t) => `${t.code} (${t.days_left ?? '—'} يوم)`).join('، '), '/forecast', crit.length);
+    const toRate = clientRatings(ctx).stats.pending;
+    push(toRate && (ctx.can('order.create') || ctx.can('receipt.confirm')), 'info', `${toRate} رحلة بانتظار تقييمك للناقل`, 'تقييمك يرفع جودة الناقلين ويظهر لبقية العملاء', '/ratings', toRate);
     const pos = poAlerts(ctx);
     push(pos.length, 'warn', `${pos.length} أمر شراء يحتاج متابعة`, pos.map((p) => `${p.po_ref}: متاح ${L(Math.max(0, p.available_ml)).toLocaleString('en')} لتر${p.level === 'expiring' ? ' · ينتهي ' + p.valid_to : ''}`).join('، '), '/purchase-orders', pos.length);
     const rec = listRecurring(ctx).filter((r) => r.due);
@@ -471,6 +474,8 @@ export function briefing(ctx) {
     push(docs.length, 'warn', `${docs.length} وثيقة تنتهي خلال 30 يومًا`, docs.join('، '), '/fleet', docs.length);
     const qr = q.get("SELECT COUNT(*) n FROM quote_requests WHERE carrier_id = ? AND status = 'pending'", ctx.companyId).n;
     push(qr, 'warn', `${qr} طلب عرض سعر بانتظارك`, null, '/quotes', qr);
+    const rt = carrierRatings(ctx);
+    push(rt.unanswered_low, 'warn', `${rt.unanswered_low} تقييم منخفض بلا رد`, 'الرد يظهر للعميل بجانب تقييمه', '/ratings', rt.unanswered_low);
     const st = carrierStatement(ctx); push(st.totals.due_halalas, 'info', 'مستحقات لم تُدفع بعد', `${(st.totals.due_halalas / 100).toLocaleString('en')} ر.س`, '/statement', null);
   }
   const greeting = new Date(Date.now() + 3 * 3600e3).getUTCHours() < 12 ? 'صباح الخير' : 'مساء الخير';

@@ -38,6 +38,7 @@ export default function register(api) {
   api.get('/projects/:id', ...C, h((req) => Bk.projectView(req.ctx, req.params.id)));
   api.get('/sites/:id', ...C, h((req) => Bk.siteView(req.ctx, req.params.id)));
   api.put('/sites/:id/access', ...C, requireCap('org.manage', 'inventory.manage', 'receipt.confirm'), h((req) => Bk.updateSiteAccess(req.ctx, req.params.id, req.body)));
+  api.get('/ratings', ...C, requireCap('order.create', 'receipt.confirm', 'org.manage', 'order.view'), h((req) => Bk.clientRatings(req.ctx)));
   api.post('/trips/:id/rating', ...C, requireCap('order.create', 'receipt.confirm', 'org.manage'), h((req) => Bk.rateTrip(req.ctx, req.params.id, req.body)));
   api.post('/carrier/trips/:id/counter', requireAuth, requireCap('carrier.dispatch'), h((req) => Bk.proposeCounter(req.ctx, req.params.id, req.body)));
   api.post('/counters/:id/:decision(accept|decline)', ...C, requireCap('order.create'), h((req) => Bk.decideCounter(req.ctx, req.params.id, req.params.decision === 'accept', req.body.note)));

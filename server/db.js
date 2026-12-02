@@ -31,6 +31,8 @@ function migrate(d) {
   if (!cols('sites').includes('max_trucks_per_hour')) d.exec('ALTER TABLE sites ADD COLUMN max_trucks_per_hour INTEGER NOT NULL DEFAULT 2');
   const tsc = cols('trip_stops');
   for (const c of ['slot_start TEXT', 'slot_set_by TEXT']) if (!tsc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE trip_stops ADD COLUMN ${c}`);
+  const rc = cols('trip_ratings');
+  for (const c of ['safety INTEGER', 'would_rehire INTEGER', 'reply TEXT', 'reply_by TEXT', 'reply_at TEXT']) if (!rc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE trip_ratings ADD COLUMN ${c}`);
   if (!cols('orders').includes('po_id')) d.exec('ALTER TABLE orders ADD COLUMN po_id TEXT');
   if (!cols('orders').includes('recurring_id')) d.exec('ALTER TABLE orders ADD COLUMN recurring_id TEXT');
   const mc = cols('memberships');

@@ -9,23 +9,80 @@ import { PRODUCTS } from './documents.js';
 /* ------------------------------------------------------------------ */
 /* التقييم                                                              */
 /* ------------------------------------------------------------------ */
+// المعايير: الالتزام بالموعد، التواصل، اكتمال التوثيق، السلامة وحالة الصهريج (اختياري للتقييمات القديمة)
+const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
+/** التقييم منخفض إذا كان أي معيار 2 أو أقل */
+export const isLow = (r) => [r.on_time, r.communication, r.documentation, r.safety].some((x) => x != null && x <= 2);
+export const rowOverall = (r) => { const v = [r.on_time, r.communication, r.documentation, r.safety].filter((x) => x != null); return r1(v.reduce((a, x) => a + x, 0) / v.length); };
+
 export function ratingSummary(carrierId) {
-  const r = q.get(`SELECT COUNT(*) n, AVG(on_time) t, AVG(communication) c, AVG(documentation) d FROM trip_ratings WHERE carrier_id = ?`, carrierId);
-  const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
-  return { count: r.n, on_time: r1(r.t), communication: r1(r.c), documentation: r1(r.d), overall: r.n ? r1((r.t + r.c + r.d) / 3) : null };
+  const r = q.get(`SELECT COUNT(*) n, AVG(on_time) t, AVG(communication) c, AVG(documentation) d, AVG(safety) s,
+      AVG((on_time + communication + documentation + COALESCE(safety, (on_time + communication + documentation) / 3.0)) / 4.0) o,
+      SUM(CASE WHEN would_rehire = 1 THEN 1 ELSE 0 END) yes, SUM(CASE WHEN would_rehire IS NOT NULL THEN 1 ELSE 0 END) asked FROM trip_ratings WHERE carrier_id = ?`, carrierId);
+  return { count: r.n, on_time: r1(r.t), communication: r1(r.c), documentation: r1(r.d), safety: r1(r.s), overall: r.n ? r1(r.o) : null, rehire_pct: r.asked ? Math.round((r.yes / r.asked) * 100) : null };
 }
 
 export function rateTrip(ctx, tripId, b) {
   const t = q.get('SELECT * FROM trips WHERE id = ? AND company_id = ?', tripId, ctx.companyId);
   if (!t) throw new HttpError(404, 'الرحلة غير موجودة');
+  if (ctx.scoped && !ctx.inScope(q.get('SELECT project_id FROM orders WHERE id = ?', t.order_id)?.project_id)) throw new HttpError(404, 'الرحلة غير موجودة');
   if (!t.delivered_at || !['delivered', 'under_review', 'closed'].includes(t.status)) throw new HttpError(409, 'التقييم بعد التسليم فقط');
   if (q.get("SELECT 1 FROM trip_stops WHERE trip_id = ? AND receiver_ack IS NULL", t.id)) throw new HttpError(409, 'التقييم بعد تأكيد المستلم للكمية');
   if (q.get('SELECT 1 FROM trip_ratings WHERE trip_id = ?', t.id)) throw new HttpError(409, 'قُيّمت هذه الرحلة سابقًا');
   const v = ['on_time', 'communication', 'documentation'].map((k) => Number(b[k]));
   if (v.some((x) => !(x >= 1 && x <= 5))) throw new HttpError(400, 'قيّم كل معيار من 1 إلى 5');
-  q.run('INSERT INTO trip_ratings(trip_id,client_id,carrier_id,on_time,communication,documentation,comment,rated_by) VALUES (?,?,?,?,?,?,?,?)', t.id, ctx.companyId, t.carrier_id, ...v, b.comment || null, ctx.userId);
-  audit(ctx, 'trip.rate', 'trip', t.id, { on_time: v[0], communication: v[1], documentation: v[2] });
-  notify(t.carrier_id, 'carrier_admin', `تقييم جديد للرحلة ${t.number}`, `${Math.round((v[0] + v[1] + v[2]) / 3 * 10) / 10} من 5`, '/trips/' + t.id, `rate:${t.id}`);
+  const safety = b.safety == null || b.safety === '' ? null : Number(b.safety);
+  if (safety != null && !(safety >= 1 && safety <= 5)) throw new HttpError(400, 'قيّم السلامة من 1 إلى 5');
+  const rehire = b.would_rehire == null || b.would_rehire === '' ? null : (b.would_rehire === true || b.would_rehire === 1 || b.would_rehire === '1' || b.would_rehire === 'yes') ? 1 : 0;
+  const low = isLow({ on_time: v[0], communication: v[1], documentation: v[2], safety });
+  if (low && String(b.comment || '').trim().length < 5) throw new HttpError(400, 'اذكر سبب التقييم المنخفض في التعليق ليتمكن الناقل من التحسين');
+  q.run('INSERT INTO trip_ratings(trip_id,client_id,carrier_id,on_time,communication,documentation,safety,would_rehire,comment,rated_by) VALUES (?,?,?,?,?,?,?,?,?,?)', t.id, ctx.companyId, t.carrier_id, ...v, safety, rehire, b.comment || null, ctx.userId);
+  const overall = rowOverall({ on_time: v[0], communication: v[1], documentation: v[2], safety });
+  audit(ctx, 'trip.rate', 'trip', t.id, { on_time: v[0], communication: v[1], documentation: v[2], safety, would_rehire: rehire });
+  notify(t.carrier_id, 'carrier_admin', `${low ? 'تقييم منخفض' : 'تقييم جديد'} للرحلة ${t.number}`, `${overall} من 5${b.comment ? ' — ' + String(b.comment).slice(0, 80) : ''}`, '/ratings', `rate:${t.id}`);
+  return { ok: true, overall };
+}
+
+/** صفحة «تقييم الناقلين» للعميل: رحلات بانتظار التقييم، وما قيّمه، وملخص لكل ناقل */
+export function clientRatings(ctx) {
+  const scope = (pid) => !ctx.scoped || ctx.inScope(pid);
+  const since = new Date(Date.now() - 60 * 864e5).toISOString();
+  const pending = q.all(`SELECT t.id, t.number, t.delivered_at, o.number order_number, o.project_id, p.code project_code, ca.id carrier_id, ca.name_ar carrier_name, v.plate, d.name driver_name,
+      (SELECT COALESCE(SUM(delivered_ml),0) FROM trip_stops WHERE trip_id = t.id) delivered_ml, (SELECT GROUP_CONCAT(s.name, '، ') FROM trip_stops st JOIN sites s ON s.id = st.site_id WHERE st.trip_id = t.id) sites
+    FROM trips t JOIN orders o ON o.id = t.order_id JOIN companies ca ON ca.id = t.carrier_id LEFT JOIN projects p ON p.id = o.project_id LEFT JOIN vehicles v ON v.id = t.vehicle_id LEFT JOIN drivers d ON d.id = t.driver_id
+    WHERE t.company_id = ? AND t.delivered_at IS NOT NULL AND t.delivered_at >= ? AND t.status IN ('delivered','under_review','closed')
+      AND NOT EXISTS (SELECT 1 FROM trip_ratings r WHERE r.trip_id = t.id) AND NOT EXISTS (SELECT 1 FROM trip_stops s WHERE s.trip_id = t.id AND s.receiver_ack IS NULL)
+    ORDER BY t.delivered_at DESC`, ctx.companyId, since).filter((x) => scope(x.project_id));
+  const given = q.all(`SELECT r.*, t.number trip_number, t.delivered_at, o.project_id, p.code project_code, ca.name_ar carrier_name, u.name rated_by_name, ru.name reply_by_name
+    FROM trip_ratings r JOIN trips t ON t.id = r.trip_id JOIN orders o ON o.id = t.order_id JOIN companies ca ON ca.id = r.carrier_id LEFT JOIN projects p ON p.id = o.project_id LEFT JOIN users u ON u.id = r.rated_by LEFT JOIN users ru ON ru.id = r.reply_by
+    WHERE r.client_id = ? ORDER BY r.created_at DESC LIMIT 300`, ctx.companyId).filter((x) => scope(x.project_id)).map((r) => ({ ...r, overall: rowOverall(r), low: isLow(r) }));
+  const by = {};
+  for (const r of given) { const c = (by[r.carrier_id] ||= { carrier_id: r.carrier_id, carrier_name: r.carrier_name, count: 0, sum: 0, low: 0, yes: 0, asked: 0 }); c.count++; c.sum += r.overall; if (isLow(r)) c.low++; if (r.would_rehire != null) { c.asked++; c.yes += r.would_rehire; } }
+  const by_carrier = Object.values(by).map((c) => ({ ...c, avg: r1(c.sum / c.count), rehire_pct: c.asked ? Math.round((c.yes / c.asked) * 100) : null, platform: ratingSummary(c.carrier_id) })).sort((a, b) => b.avg - a.avg);
+  return { stats: { pending: pending.length, given: given.length, avg: given.length ? r1(given.reduce((a, r) => a + r.overall, 0) / given.length) : null, low: given.filter(isLow).length }, pending, given, by_carrier };
+}
+
+/** صفحة «تقييمات العملاء» للناقل */
+export function carrierRatings(ctx) {
+  const rows = q.all(`SELECT r.*, t.number trip_number, t.delivered_at, cl.name_ar client_name, v.plate, d.name driver_name, ru.name reply_by_name
+    FROM trip_ratings r JOIN trips t ON t.id = r.trip_id JOIN companies cl ON cl.id = r.client_id LEFT JOIN vehicles v ON v.id = t.vehicle_id LEFT JOIN drivers d ON d.id = t.driver_id LEFT JOIN users ru ON ru.id = r.reply_by
+    WHERE r.carrier_id = ? ORDER BY r.created_at DESC`, ctx.companyId).map((r) => ({ ...r, overall: rowOverall(r), low: isLow(r) }));
+  const dist = [5, 4, 3, 2, 1].map((s) => ({ stars: s, count: rows.filter((r) => Math.round(r.overall) === s).length }));
+  const byDriver = Object.values(rows.reduce((m, r) => { if (!r.driver_name) return m; const x = (m[r.driver_name] ||= { driver_name: r.driver_name, count: 0, sum: 0 }); x.count++; x.sum += r.overall; return m; }, {})).map((x) => ({ ...x, avg: r1(x.sum / x.count) })).sort((a, b) => b.avg - a.avg);
+  const month = (m) => rows.filter((r) => r.created_at >= new Date(Date.now() - m * 30 * 864e5).toISOString() && r.created_at < new Date(Date.now() - (m - 1) * 30 * 864e5).toISOString());
+  const trend = [3, 2, 1].map((m) => { const x = month(m); return { label: m === 1 ? 'آخر 30 يومًا' : m === 2 ? 'قبل شهر' : 'قبل شهرين', count: x.length, avg: x.length ? r1(x.reduce((a, r) => a + r.overall, 0) / x.length) : null }; });
+  return { summary: ratingSummary(ctx.companyId), distribution: dist, by_driver: byDriver, trend, rows, unanswered_low: rows.filter((r) => r.low && !r.reply).length };
+}
+
+export function replyRating(ctx, tripId, reply) {
+  const r = q.get('SELECT * FROM trip_ratings WHERE trip_id = ? AND carrier_id = ?', tripId, ctx.companyId);
+  if (!r) throw new HttpError(404, 'التقييم غير موجود');
+  if (r.reply) throw new HttpError(409, 'تم الرد على هذا التقييم سابقًا');
+  const text = String(reply || '').trim();
+  if (text.length < 5 || text.length > 600) throw new HttpError(400, 'الرد من 5 إلى 600 حرف');
+  q.run('UPDATE trip_ratings SET reply = ?, reply_by = ?, reply_at = ? WHERE trip_id = ?', text, ctx.userId, now(), tripId);
+  audit(ctx, 'rating.reply', 'trip', tripId);
+  notify(r.client_id, 'procurement', `رد ${ctx.companyName} على تقييمك`, text.slice(0, 120), '/ratings', `rate-reply:${tripId}`);
   return { ok: true };
 }
 
@@ -72,7 +129,7 @@ export function carrierProfile(ctx, id) {
     .map((r) => ({ id: r.id, loading_point_id: r.loading_point_id, loading_point_name: r.loading_point_name, delivery_city: r.delivery_city, product: r.product, product_ar: PRODUCTS[r.product], pricing_type: r.pricing_type,
       price_halalas: r.price_halalas, waiting_fee_halalas_per_hour: r.waiting_fee_halalas_per_hour, free_waiting_hours: r.free_waiting_hours, cancel_fee_halalas: r.cancel_fee_halalas, accept_within_minutes: r.accept_within_minutes }));
   const fleet = q.all("SELECT capacity_ml, products, status FROM vehicles WHERE company_id = ? ORDER BY capacity_ml DESC", id).map((v) => ({ capacity_l: L(v.capacity_ml), products: v.products.split(',').map((p) => PRODUCTS[p] || p), status: v.status }));
-  const reviews = q.all('SELECT r.on_time, r.communication, r.documentation, r.comment, r.created_at, cl.name_ar client_name FROM trip_ratings r JOIN companies cl ON cl.id = r.client_id WHERE r.carrier_id = ? ORDER BY r.created_at DESC LIMIT 6', id)
+  const reviews = q.all('SELECT r.on_time, r.communication, r.documentation, r.safety, r.would_rehire, r.reply, r.reply_at, r.comment, r.created_at, cl.name_ar client_name FROM trip_ratings r JOIN companies cl ON cl.id = r.client_id WHERE r.carrier_id = ? ORDER BY r.created_at DESC LIMIT 6', id)
     .map((r) => ({ ...r, client_name: ctx.companyId === undefined ? null : r.client_name.replace(/\s*\(.*\)$/, '').split(' ').slice(0, 2).join(' ') }));
   const myTrips = ctx.companyType === 'client' ? q.all(`SELECT t.id, t.number, t.status, t.delivered_at FROM trips t WHERE t.company_id = ? AND t.carrier_id = ? AND t.accepted_at IS NOT NULL ORDER BY t.created_at DESC LIMIT 8`, ctx.companyId, id).map((t) => ({ ...t, status_ar: TRIP_STATUS_AR[t.status] })) : [];
   const contracts = ctx.companyType === 'client' ? q.all("SELECT number, type, start_date, end_date, status FROM contracts WHERE client_id = ? AND carrier_id = ?", ctx.companyId, id) : [];

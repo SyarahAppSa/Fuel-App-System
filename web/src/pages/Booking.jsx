@@ -108,9 +108,10 @@ export function CarrierProfile({ id }) {
         </Card>
         <Card title="التقييمات بعد رحلات موثقة">
           {c.rating.count ? <>
-            <div className="grid g3 mb">{[['الالتزام بالموعد', c.rating.on_time], ['التواصل', c.rating.communication], ['اكتمال التوثيق', c.rating.documentation]].map(([l, v]) => <div key={l}><div className="small muted">{l}</div><Stars v={v} /></div>)}</div>
+            <div className="grid g3 mb">{[['الالتزام بالموعد', c.rating.on_time], ['التواصل', c.rating.communication], ['اكتمال التوثيق', c.rating.documentation], ['السلامة', c.rating.safety]].filter(([, v]) => v != null).map(([l, v]) => <div key={l}><div className="small muted">{l}</div><Stars v={v} /></div>)}</div>
             <div className="tiny muted mb">مبني على {c.rating.count} رحلة مقيّمة بعد التسليم وتأكيد المستلم</div>
-            {c.reviews.filter((x) => x.comment).map((x, i) => <div key={i} className="small mb">«{x.comment}» <span className="tiny muted">— {dOnly(x.created_at)}</span></div>)}</>
+            {c.rating.rehire_pct != null && <div className="small mb">يتعامل معه مجددًا <b>{c.rating.rehire_pct}٪</b> من العملاء</div>}
+            {c.reviews.filter((x) => x.comment).map((x, i) => <div key={i} className="small mb">«{x.comment}» <span className="tiny muted">— {dOnly(x.created_at)}</span>{x.reply && <div className="reply">رد الناقل: {x.reply}</div>}</div>)}</>
             : <Empty>لا توجد تقييمات بعد</Empty>}
         </Card>
       </div>

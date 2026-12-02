@@ -55,6 +55,8 @@ export default function register(api) {
     coverage: q.all('SELECT * FROM carrier_coverage WHERE carrier_id = ?', req.ctx.companyId),
     logo_url: q.get('SELECT logo_file_id FROM companies WHERE id = ?', req.ctx.companyId).logo_file_id ? `/api/public/logos/${req.ctx.companyId}` : null,
   })));
+  api.get('/carrier/ratings', ...K, h((req) => Bk.carrierRatings(req.ctx)));
+  api.post('/carrier/ratings/:tripId/reply', ...K, requireCap('carrier.dispatch'), h((req) => Bk.replyRating(req.ctx, req.params.tripId, req.body.reply)));
   api.post('/carrier/vehicles', ...K, requireCap('carrier.fleet'), h((req) => Fleet.saveVehicle(req.ctx, req.body)));
 ;
   api.post('/carrier/drivers', ...K, requireCap('carrier.fleet'), h((req) => Fleet.saveDriver(req.ctx, req.body)));

@@ -224,6 +224,12 @@ table.t tr:last-child td { border-bottom: 0; }
   .side { position: fixed; inset-block: 0; inset-inline-start: 0; width: 280px; z-index: 60; transform: translateX(110%); transition: .2s; margin: 0; height: 100vh; border-radius: 0 0 0 0; top: 0; }
   .rolebar { margin: 10px 12px 0; } .top { padding: 12px; } .top h1 { font-size: 20px; } .who span.nm { display: none; }
   .side.open { transform: none; box-shadow: -10px 0 40px rgba(0,0,0,.3); }
+  .side:not(.open) { visibility: hidden; transition: transform .2s, visibility 0s .2s; }
+  html, body { overflow-x: clip; }
+  .top { flex-wrap: wrap; row-gap: 8px; }
+  .top #page-title { order: 10; flex-basis: 100%; min-width: 0; }
+  .top .demo-switch { max-width: 150px !important; min-width: 0; font-size: 12px; padding-inline: 10px; }
+  .rolebar { font-size: 12px; } .rolebar .rb-long { display: none; }
   .menu-btn { display: inline-flex; }
   .content { padding: 8px 12px 60px; }
   .g2, .g3 { grid-template-columns: 1fr; } .photos { grid-template-columns: repeat(2, 1fr); }
@@ -471,3 +477,8 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 .po-hero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 18px; }
 .po-num b { font-size: 28px; font-weight: 800; } .po-num.d b { color: var(--brand); } .po-num.r b { color: var(--warn); } .po-num.a b { color: var(--good); }
 @media (max-width: 860px) { .po-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } .po-num b { font-size: 21px; } }
+
+/* ===== التقييمات ===== */
+.crit { display: flex; flex-wrap: wrap; gap: 4px 10px; max-width: 260px; }
+.reply { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--brand-soft); color: var(--brand-2); font-size: 12px; }
+.rate-row { flex-wrap: nowrap; }
