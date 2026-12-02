@@ -28,6 +28,19 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
   }
 }
 
+// ترحيل بيانات قائمة: كود تفعيل لكل سائق بلا كود، وتاريخ إضافة للسجلات القديمة
+{
+  const { randomInt } = await import('node:crypto');
+  for (const d of q.all('SELECT id, company_id FROM drivers WHERE activation_code IS NULL')) {
+    let c; do c = String(randomInt(100000, 1000000)); while (q.get('SELECT 1 FROM drivers WHERE company_id = ? AND activation_code = ?', d.company_id, c));
+    q.run('UPDATE drivers SET activation_code = ? WHERE id = ?', c, d.id);
+  }
+  q.run("UPDATE drivers SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE created_at IS NULL");
+  q.run("UPDATE vehicles SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE created_at IS NULL");
+  // نسخة العرض فقط: رقم ضريبي تجريبي للمنصة حتى تظهر الفاتورة الضريبية ورمزها كاملة
+  q.run("UPDATE companies SET vat_number = '310000000000003' WHERE id = 'co_fuelapp' AND is_demo = 1 AND vat_number IS NULL");
+}
+
 // نسخة احتياطية يومية متسقة (VACUUM INTO) بجانب قاعدة البيانات، مع الاحتفاظ بآخر 14 نسخة
 const backupDir = process.env.FUELAPP_BACKUPS || path.join(path.dirname(dbFile), 'backups');
 function backup() {
