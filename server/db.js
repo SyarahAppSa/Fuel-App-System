@@ -37,6 +37,11 @@ function migrate(d) {
   const oc2 = cols('orders');
   for (const c of ['payment_method TEXT', 'payment_branch_id TEXT', 'payment_hold_halalas INTEGER', 'aramco_booking_status TEXT', 'aramco_booking_mode TEXT', 'aramco_booking_ref TEXT', 'aramco_booked_by TEXT', 'aramco_booked_at TEXT', 'aramco_booking_note TEXT'])
     if (!oc2.includes(c.split(' ')[0])) d.exec(`ALTER TABLE orders ADD COLUMN ${c}`);
+  const dc = cols('drivers');
+  for (const c of ['national_id TEXT', 'internal_no TEXT', 'activation_code TEXT', 'created_at TEXT']) if (!dc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE drivers ADD COLUMN ${c}`);
+  const vc = cols('vehicles');
+  for (const c of ['vehicle_type TEXT', 'make TEXT', 'model TEXT', 'internal_no TEXT', 'created_at TEXT']) if (!vc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE vehicles ADD COLUMN ${c}`);
+  d.exec('CREATE INDEX IF NOT EXISTS ix_drivers_code ON drivers(phone, activation_code)');
   const lc = cols('loading_points');
   for (const c of ['products TEXT', 'kind TEXT', 'hours TEXT']) if (!lc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE loading_points ADD COLUMN ${c}`);
 }

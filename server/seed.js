@@ -515,6 +515,11 @@ function seedAccounts() {
   // الدفع الآجل: حد معتمد من مالية فيول آب وسقوف الفروع
   q.run("INSERT INTO credit_accounts(company_id,limit_halalas,terms_days,status,approved_by,approved_at,note) VALUES ('co_cli1',?,45,'active',?,?,'حد مبدئي بعد دراسة القوائم المالية')", 500000 * 100, admin, ago(30));
   q.run("INSERT INTO credit_branch_caps(company_id,branch_id,cap_halalas) VALUES ('co_cli1','br_1',?), ('co_cli1','br_2',?)", 300000 * 100, 150000 * 100);
+  // أكواد تفعيل السائقين، ورقم ضريبي تجريبي للمنصة لفواتير الزكاة
+  let c = 482910; for (const d of q.all('SELECT id FROM drivers ORDER BY rowid')) q.run('UPDATE drivers SET activation_code = ?, created_at = COALESCE(created_at, ?) WHERE id = ?', String(c += 7319), ago(40), d.id);
+  q.run("UPDATE vehicles SET created_at = COALESCE(created_at, ?), vehicle_type = COALESCE(vehicle_type, 'صهريج'), make = COALESCE(make, 'مرسيدس'), model = COALESCE(model, 'أكتروس')", ago(40));
+  q.run("UPDATE companies SET vat_number = '310000000000003', cr_number = COALESCE(cr_number, '1010000000') WHERE id = 'co_fuelapp'");
+  q.run("UPDATE companies SET vat_number = COALESCE(vat_number, '300000000100003') WHERE id = 'co_cli1'");
   // تفويض الحجز لدى أرامكو (معتمد) يغطي فرع الرياض فقط
   q.run("INSERT INTO aramco_authorizations(id,company_id,aramco_customer_no,authorized_name,branches,valid_until,status,submitted_by,reviewed_by,reviewed_at,created_at) VALUES ('aza_1','co_cli1','ARC-778120','م. عبدالرحمن الراشد','br_1',?, 'approved',?,?,?,?)",
     new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10), cadmin, admin, ago(28), ago(29));

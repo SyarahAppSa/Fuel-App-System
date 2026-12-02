@@ -15,6 +15,7 @@ import * as Mk from '../services/market.js';
 import * as Bk from '../services/booking.js';
 import { hashPassword } from '../auth.js';
 import { sampleAramcoPdf } from '../samples.js';
+import * as Fleet from '../services/fleet.js';
 import { h, upload, client, C, CK, K, D, V, XP, A } from './_http.js';
 
 /** العقود والناقل والسائق */
@@ -54,14 +55,9 @@ export default function register(api) {
     coverage: q.all('SELECT * FROM carrier_coverage WHERE carrier_id = ?', req.ctx.companyId),
     logo_url: q.get('SELECT logo_file_id FROM companies WHERE id = ?', req.ctx.companyId).logo_file_id ? `/api/public/logos/${req.ctx.companyId}` : null,
   })));
-  api.post('/carrier/vehicles', ...K, requireCap('carrier.fleet'), h((req) => {
-    const b = req.body; if (!b.plate || !b.capacity_liters) throw new HttpError(400, 'اللوحة والسعة مطلوبتان');
-    const id = uid('veh_'); q.run('INSERT INTO vehicles(id,company_id,plate,capacity_ml,products,docs_valid_until) VALUES (?,?,?,?,?,?)', id, req.ctx.companyId, b.plate, ML(b.capacity_liters), (b.products || ['diesel']).join(','), b.docs_valid_until || null); return { id };
-  }));
-  api.post('/carrier/drivers', ...K, requireCap('carrier.fleet'), h((req) => {
-    const b = req.body; if (!b.name) throw new HttpError(400, 'الاسم مطلوب');
-    const id = uid('drv_'); q.run('INSERT INTO drivers(id,company_id,name,phone,license_no,license_expiry) VALUES (?,?,?,?,?,?)', id, req.ctx.companyId, b.name, b.phone || null, b.license_no || null, b.license_expiry || null); return { id };
-  }));
+  api.post('/carrier/vehicles', ...K, requireCap('carrier.fleet'), h((req) => Fleet.saveVehicle(req.ctx, req.body)));
+;
+  api.post('/carrier/drivers', ...K, requireCap('carrier.fleet'), h((req) => Fleet.saveDriver(req.ctx, req.body)));
   api.post('/carrier/prices', ...K, requireCap('carrier.prices'), h((req) => {
     const b = req.body; if (!b.loading_point_id || !b.delivery_city || !b.price_sar) throw new HttpError(400, 'أكمل بيانات المسار والسعر');
     const id = uid('rp_');

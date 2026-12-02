@@ -39,7 +39,7 @@ test('تسجيل ثلاثة ناقلين جدد، اعتمادهم، وإعدا�
     tok[key] = (await call('POST', '/auth/login', { email: `${key}@test.demo`, password: 'Carrier@2026' })).body.token;
     ok(await call('POST', `/admin/companies/${r.company_id}/approve`, {}, 'admin'));
     ok(await call('POST', '/carrier/vehicles', { plate: 'ت س ت ' + plate, capacity_liters: 32000, products: ['diesel'], docs_valid_until: '2028-01-01' }, key));
-    ok(await call('POST', '/carrier/drivers', { name: 'سائق ' + key, phone: '0599' + plate, license_expiry: '2028-01-01' }, key));
+    ok(await call('POST', '/carrier/drivers', { name: 'سائق ' + key, phone: '0599' + plate + '00', license_expiry: '2028-01-01' }, key));
     ok(await call('POST', '/carrier/prices', { loading_point_id: 'lp_ryd', delivery_city: 'الرياض', product: 'diesel', pricing_type: 'fixed', price_sar: price }, key));
     const fd = new FormData(); fd.append('logo', new Blob([makePng(64, 64, [20, 60, 160])], { type: 'image/png' }), 'logo.png');
     ok(await call('POST', '/carrier/logo', undefined, key, fd));

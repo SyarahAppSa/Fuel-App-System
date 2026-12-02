@@ -49,6 +49,7 @@ export default function Login({ onDone, open }) {
           <input className="input" type="password" placeholder="كلمة المرور" value={password} onChange={(e) => setPassword(e.target.value)} required />
           <button className="btn primary lg" disabled={busy}><LogIn size={18} /> دخول</button>
         </form>
+        <DriverCode onDone={onDone} />
         <div className="small" style={{ marginTop: 10 }}>شركة نقل؟ <a href="/register" style={{ color: 'var(--brand)', fontWeight: 600 }}>سجّل شركتك في فيول آب</a></div>
         <div className="sep" style={{ margin: '22px 0 14px' }} />
         {open && <button className="btn primary lg block mb" disabled={busy} onClick={async () => { setBusy(true); try { await demoEnter(); history.replaceState(null, '', '/'); onDone(); } catch (err) { fail(err); } finally { setBusy(false); } }}>دخول بوابة الإدارة مباشرة (بلا كلمة مرور)</button>}
@@ -77,5 +78,25 @@ export default function Login({ onDone, open }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** دخول السائق برقم الجوال وكود التفعيل الذي تعطيه له شركة النقل */
+function DriverCode({ onDone }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const go = async (e) => {
+    e.preventDefault(); setBusy(true);
+    try { const r = await api('/auth/driver', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); auth.token = r.token; history.replaceState(null, '', '/'); onDone(); } catch (err) { fail(err); } finally { setBusy(false); }
+  };
+  if (!open) return <button type="button" className="btn block mt" onClick={() => setOpen(true)}>سائق؟ ادخل بالجوال وكود التفعيل</button>;
+  return (
+    <form onSubmit={go} className="stack mt card" style={{ padding: 14 }}>
+      <b className="small">دخول السائق</b>
+      <input className="input" name="phone" inputMode="tel" placeholder="رقم الجوال 05XXXXXXXX" required style={{ direction: 'ltr', textAlign: 'right' }} />
+      <input className="input" name="code" inputMode="numeric" maxLength={6} placeholder="كود التفعيل (6 أرقام)" required style={{ direction: 'ltr', textAlign: 'right', letterSpacing: 4 }} />
+      <button className="btn primary" disabled={busy}>دخول</button>
+      <div className="tiny muted">الكود يصلك من شركة النقل التي تعمل لديها.</div>
+    </form>
   );
 }

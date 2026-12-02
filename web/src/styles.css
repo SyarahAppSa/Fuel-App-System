@@ -447,3 +447,24 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 .dotk { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 2px; vertical-align: middle; }
 .dotk.ok { background: #1baf7a; } .dotk.no { background: #c9ccd8; }
 @media (max-width: 860px) { .lp-map { grid-template-columns: 1fr; } .lp-canvas { height: 260px; } }
+
+/* ===== صفحات القوائم الموحدة ===== */
+.statbar { display: inline-flex; align-items: center; gap: 18px; flex-wrap: wrap; background: linear-gradient(135deg, var(--ink, #14163a), var(--brand-2, #1a2bd0)); color: #fff; padding: 10px 18px; border-radius: 14px; font-size: 14px; }
+.statbar .sb-ico { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+.statbar .sb-item b { font-size: 18px; margin-inline-start: 4px; }
+.fcard { padding: 18px; margin-bottom: 14px; }
+.fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; }
+.fbtns { justify-content: flex-end; margin-top: 14px; }
+.btn.wide { min-width: 140px; }
+.btn.outline { border-color: var(--brand); color: var(--brand); background: var(--surface); }
+.btn.outline-good { border-color: var(--good); color: var(--good); background: var(--surface); }
+.toolbar { margin-bottom: 10px; }
+.dtable td, .dtable th { white-space: nowrap; }
+.dtable tr.sel td { background: var(--brand-soft); }
+.icon-btn { padding: 5px 7px; }
+.pdf-btn { display: inline-block; border: 1.5px solid var(--ink, #14163a); border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 800; color: var(--ink, #14163a); text-decoration: none; }
+.pdf-btn:hover { background: var(--ink, #14163a); color: #fff; }
+.steps3 { display: flex; gap: 8px; flex-wrap: wrap; } .steps3 span { padding: 4px 12px; border-radius: 20px; background: var(--surface-2); font-size: 12px; color: var(--muted); } .steps3 span.on { background: var(--brand-soft); color: var(--brand-2); font-weight: 700; }
+@media (max-width: 1100px) { .fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .fgrid { grid-template-columns: 1fr; } .fbtns .btn { flex: 1; min-width: 0; } .statbar { gap: 10px; font-size: 12.5px; } .statbar .sb-item b { font-size: 15px; } }
+@media print { .dtable { box-shadow: none; border: 0; } .dtable td, .dtable th { white-space: normal; font-size: 11px; } }

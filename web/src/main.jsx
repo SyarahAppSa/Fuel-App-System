@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, Receipt as ReceiptIcon, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import './styles.css';
 import { api, auth, usePath, navigate, match, useApi, ago, demoEnter, fail, applyPalette, getPalette } from './lib.js';
@@ -29,6 +29,7 @@ import { AdminHome, AdminRecords, AdminCompanies, AdminCompany, AdminSearch, Adm
 import Receipt from './pages/Receipt.jsx';
 import Soon from './pages/Soon.jsx';
 import Contracts from './pages/Contracts.jsx';
+import { DriversList, VehiclesList, InvoicesList } from './pages/Lists.jsx';
 import { Team, InviteAccept, WalletPage, UnifiedReport, AdminPayments } from './pages/Accounts.jsx';
 import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
@@ -53,7 +54,8 @@ const CLIENT_NAV = [
   { to: '/nfc', label: 'شرائح NFC', icon: Nfc, cap: 'nfc.manage' },
   { grp: 'المالية والرقابة' },
   { to: '/wallet', label: 'المحفظة والدفع الآجل', icon: Wallet, cap: ['wallet.manage', 'finance.view'] },
-  { to: '/finance', label: 'الفواتير والمطابقة', icon: FileText, cap: 'finance.view' },
+  { to: '/invoices', label: 'الفواتير الضريبية', icon: ReceiptIcon, cap: 'finance.view' },
+  { to: '/finance', label: 'المطابقة الثلاثية', icon: FileText, cap: 'finance.view' },
   { to: '/budgets', label: 'الميزانيات', icon: PiggyBank, cap: 'report.view' },
   { to: '/approvals', label: 'الموافقات والاستثناءات', icon: CheckSquare, cap: ['exception.decide', 'fueling.view'] },
   { to: '/reports/unified', label: 'التقرير الموحد', icon: FileSpreadsheet, cap: ['report.view', 'finance.view'] },
@@ -68,9 +70,11 @@ const CARRIER_NAV = [
   { grp: 'التشغيل' },
   { to: '/trips', label: 'الطلبات والرحلات', icon: Route },
   { to: '/calendar', label: 'تقويم الأسطول', icon: CalendarDays },
+  { to: '/drivers', label: 'السائقون', icon: Users },
+  { to: '/vehicles', label: 'المركبات', icon: Truck },
   { to: '/quotes', label: 'طلبات عروض الأسعار', icon: FileText },
   { grp: 'الأعمال' },
-  { to: '/fleet', label: 'الأسطول والأسعار', icon: Truck },
+  { to: '/fleet', label: 'الأسعار والتغطية والشعار', icon: Route },
   { to: '/contracts', label: 'العقود والباقات والسعة', icon: FileSignature },
   { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
   { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
@@ -86,12 +90,12 @@ function routes(me) {
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
     ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/statement', Statement], ['/trips/:id/chain', Chain]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }
