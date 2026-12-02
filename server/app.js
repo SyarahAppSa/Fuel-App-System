@@ -11,6 +11,7 @@ import reports from './routes/reports.js';
 import carrier from './routes/carrier.js';
 import admin from './routes/admin.js';
 import operations from './routes/operations.js';
+import accounts from './routes/accounts.js';
 
 export function createApp() {
   const app = express();
@@ -22,7 +23,7 @@ export function createApp() {
   app.use('/api', api);
 
   // المسارات مقسمة حسب المجال: الحساب، الموقع والمعدات، النقل، التقارير، الناقل، الإدارة
-  for (const register of [core, site, transport, reports, carrier, operations, admin]) register(api);
+  for (const register of [core, site, transport, reports, carrier, operations, accounts, admin]) register(api);
 
   /* ---------------- معالجة الأخطاء ---------------- */
   api.use((_req, _res, next) => next(new HttpError(404, 'المسار غير موجود')));

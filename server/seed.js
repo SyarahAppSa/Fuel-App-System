@@ -295,6 +295,7 @@ async function seedHistory({ ctx, admin, supervisor }) {
   normalizeTimes();
   seedBooking();
   seedSiteOps();
+  seedAccounts();
 }
 
 /** بيانات تجربة الحجز: بطاقة دخول الموقع، مفضلو المشاريع، وتقييمات رحلات موثقة */
@@ -483,4 +484,38 @@ function seedSiteOps() {
   }
   const up = q.get("SELECT st.id, t.window_start FROM trip_stops st JOIN trips t ON t.id = st.trip_id WHERE t.company_id = 'co_cli1' AND t.status IN ('assigned','awaiting_assignment') AND st.site_id = 'sit_1' ORDER BY t.window_start LIMIT 1");
   if (up) { const h = new Date(up.window_start); h.setUTCMinutes(0, 0, 0); q.run('UPDATE trip_stops SET slot_start = ? WHERE id = ?', h.toISOString(), up.id); }
+}
+
+/** المستخدمون والفروع والمحفظة والآجل وتفويض أرامكو ونقاط التحميل المؤهلة */
+function seedAccounts() {
+  const admin = q.get("SELECT id FROM users WHERE email = 'admin@fuelapp.demo'")?.id;
+  const cadmin = q.get("SELECT id FROM users WHERE email = 'client1@fuelapp.demo'")?.id;
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
+  // فرع ثانٍ يملك مشروع الملقا
+  q.run("INSERT INTO branches(id,company_id,name,city) VALUES ('br_2','co_cli1','فرع شمال الرياض','الرياض')");
+  q.run("UPDATE projects SET branch_id = 'br_2' WHERE id = 'prj_2'");
+  const bu = uid('usr_');
+  q.run('INSERT INTO users(id,name,email,phone,password_hash) VALUES (?,?,?,?,?)', bu, 'فيصل الدوسري', 'branch2@fuelapp.demo', '0560000009', q.get("SELECT password_hash FROM users WHERE email = 'client1@fuelapp.demo'").password_hash);
+  q.run("INSERT INTO memberships(id,user_id,company_id,role,scope_branch_id,invited_by,created_at) VALUES (?,?,'co_cli1','procurement','br_2',?,?)", uid('mem_'), bu, cadmin, ago(20));
+  // نقاط تحميل إضافية على الخريطة (مواقع تقريبية للعرض)
+  for (const l of [['lp_mdn', 'MBP', 'محطة توزيع المدينة المنورة', 'المدينة المنورة', 24.52, 39.57], ['lp_tbk', 'TBP', 'محطة توزيع تبوك', 'تبوك', 28.38, 36.57], ['lp_abh', 'ABP', 'محطة توزيع خميس مشيط', 'خميس مشيط', 18.30, 42.73], ['lp_jzn', 'ZBP', 'محطة توزيع جازان', 'جازان', 16.89, 42.55]])
+    q.run('INSERT OR IGNORE INTO loading_points(id,code,name,city,lat,lng) VALUES (?,?,?,?,?,?)', ...l);
+  q.run("UPDATE loading_points SET products = 'diesel,gasoline91,gasoline95', hours = '24 ساعة', kind = 'محطة توزيع'");
+  q.run("UPDATE loading_points SET products = 'diesel,gasoline91', hours = '05:00 – 23:00' WHERE id IN ('lp_qsm','lp_tbk','lp_jzn')");
+  for (const [lp, products, no] of [['lp_ryd', 'diesel,gasoline91', 'ARC-778120'], ['lp_qsm', 'diesel', 'ARC-778120'], ['lp_dmm', 'diesel', 'ARC-778120']])
+    q.run('INSERT INTO client_loading_points(client_id,loading_point_id,products,aramco_customer_no) VALUES (?,?,?,?)', 'co_cli1', lp, products, no);
+  // المحفظة: شحن معتمد ثم توزيع على الفرعين
+  const top = (n, sarAmt, ref, d) => { const id = uid('top_'); q.run("INSERT INTO wallet_topups(id,number,company_id,amount_halalas,bank_ref,status,requested_by,decided_by,decided_at,created_at) VALUES (?,?,'co_cli1',?,?,'approved',?,?,?,?)", id, n, sarAmt * 100, ref, cadmin, admin, ago(d), ago(d));
+    q.run("INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note,created_by,created_at) VALUES (?,'co_cli1',NULL,'topup',?,'wallet_topup',?,?,?,?)", uid('wl_'), sarAmt * 100, id, `شحن ${n} · مرجع ${ref}`, admin, ago(d)); };
+  top('FA-TOP-000001', 150000, 'SNB-TRF-55120', 25); top('FA-TOP-000002', 50000, 'RJH-TRF-90812', 6);
+  const move = (br, name, sarAmt, d) => { q.run("INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note,created_by,created_at) VALUES (?,'co_cli1',NULL,'allocate',?,'branch',?,?,?,?)", uid('wl_'), -sarAmt * 100, br, `توزيع إلى ${name}`, cadmin, ago(d));
+    q.run("INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note,created_by,created_at) VALUES (?,'co_cli1',?,'allocate',?,'branch',?,?,?,?)", uid('wl_'), br, sarAmt * 100, br, 'توزيع من الرئيسية', cadmin, ago(d)); };
+  move('br_1', 'فرع الرياض', 80000, 24); move('br_2', 'فرع شمال الرياض', 40000, 24);
+  q.run("INSERT OR IGNORE INTO counters(name,value) VALUES ('topup', 2)");
+  // الدفع الآجل: حد معتمد من مالية فيول آب وسقوف الفروع
+  q.run("INSERT INTO credit_accounts(company_id,limit_halalas,terms_days,status,approved_by,approved_at,note) VALUES ('co_cli1',?,45,'active',?,?,'حد مبدئي بعد دراسة القوائم المالية')", 500000 * 100, admin, ago(30));
+  q.run("INSERT INTO credit_branch_caps(company_id,branch_id,cap_halalas) VALUES ('co_cli1','br_1',?), ('co_cli1','br_2',?)", 300000 * 100, 150000 * 100);
+  // تفويض الحجز لدى أرامكو (معتمد) يغطي فرع الرياض فقط
+  q.run("INSERT INTO aramco_authorizations(id,company_id,aramco_customer_no,authorized_name,branches,valid_until,status,submitted_by,reviewed_by,reviewed_at,created_at) VALUES ('aza_1','co_cli1','ARC-778120','م. عبدالرحمن الراشد','br_1',?, 'approved',?,?,?,?)",
+    new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10), cadmin, admin, ago(28), ago(29));
 }

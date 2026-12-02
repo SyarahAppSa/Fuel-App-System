@@ -62,7 +62,7 @@ export default function register(api) {
   }));
   api.get('/trips', requireAuth, h((req) => {
     const c = req.ctx; const where = []; const p = [];
-    if (c.companyType === 'client') { if (!c.can('order.view')) throw new HttpError(403, 'غير مصرح'); where.push('t.company_id = ?'); p.push(c.companyId); if (c.scopeProjectId) { where.push('o.project_id = ?'); p.push(c.scopeProjectId); } }
+    if (c.companyType === 'client') { if (!c.can('order.view')) throw new HttpError(403, 'غير مصرح'); where.push('t.company_id = ?'); p.push(c.companyId); { const sc = projectScope(c, 'o.project_id'); if (sc.sql) { where.push(sc.sql.slice(5)); p.push(...sc.params); } } }
     else if (c.role === 'driver') { where.push('t.driver_id = ?'); p.push(c.driverId); }
     else if (c.companyType === 'carrier') { where.push("(t.carrier_id = ? OR (t.status = 'awaiting_acceptance' AND EXISTS (SELECT 1 FROM order_offers f WHERE f.order_id = t.order_id AND f.carrier_id = ? AND f.status = 'pending')))"); p.push(c.companyId, c.companyId); }
     else if (c.can('platform.view')) where.push('1=1');

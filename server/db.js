@@ -32,6 +32,13 @@ function migrate(d) {
   const tsc = cols('trip_stops');
   for (const c of ['slot_start TEXT', 'slot_set_by TEXT']) if (!tsc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE trip_stops ADD COLUMN ${c}`);
   if (!cols('orders').includes('recurring_id')) d.exec('ALTER TABLE orders ADD COLUMN recurring_id TEXT');
+  const mc = cols('memberships');
+  for (const c of ['scope_branch_id TEXT', 'suspended_at TEXT', 'suspended_by TEXT', 'suspend_reason TEXT', 'invited_by TEXT', 'created_at TEXT']) if (!mc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE memberships ADD COLUMN ${c}`);
+  const oc2 = cols('orders');
+  for (const c of ['payment_method TEXT', 'payment_branch_id TEXT', 'payment_hold_halalas INTEGER', 'aramco_booking_status TEXT', 'aramco_booking_mode TEXT', 'aramco_booking_ref TEXT', 'aramco_booked_by TEXT', 'aramco_booked_at TEXT', 'aramco_booking_note TEXT'])
+    if (!oc2.includes(c.split(' ')[0])) d.exec(`ALTER TABLE orders ADD COLUMN ${c}`);
+  const lc = cols('loading_points');
+  for (const c of ['products TEXT', 'kind TEXT', 'hours TEXT']) if (!lc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE loading_points ADD COLUMN ${c}`);
 }
 
 export function getDb() {

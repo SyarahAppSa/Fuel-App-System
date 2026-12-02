@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import './styles.css';
 import { api, auth, usePath, navigate, match, useApi, ago, demoEnter, fail, applyPalette, getPalette } from './lib.js';
@@ -29,6 +29,7 @@ import { AdminHome, AdminRecords, AdminCompanies, AdminCompany, AdminSearch, Adm
 import Receipt from './pages/Receipt.jsx';
 import Soon from './pages/Soon.jsx';
 import Contracts from './pages/Contracts.jsx';
+import { Team, InviteAccept, WalletPage, UnifiedReport, AdminPayments } from './pages/Accounts.jsx';
 import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
 
@@ -51,10 +52,14 @@ const CLIENT_NAV = [
   { to: '/assets', label: 'سجل المعدات', icon: Tractor, cap: 'asset.view' },
   { to: '/nfc', label: 'شرائح NFC', icon: Nfc, cap: 'nfc.manage' },
   { grp: 'المالية والرقابة' },
-  { to: '/finance', label: 'المالية والمطابقة', icon: Wallet, cap: 'finance.view' },
+  { to: '/wallet', label: 'المحفظة والدفع الآجل', icon: Wallet, cap: ['wallet.manage', 'finance.view'] },
+  { to: '/finance', label: 'الفواتير والمطابقة', icon: FileText, cap: 'finance.view' },
   { to: '/budgets', label: 'الميزانيات', icon: PiggyBank, cap: 'report.view' },
   { to: '/approvals', label: 'الموافقات والاستثناءات', icon: CheckSquare, cap: ['exception.decide', 'fueling.view'] },
+  { to: '/reports/unified', label: 'التقرير الموحد', icon: FileSpreadsheet, cap: ['report.view', 'finance.view'] },
   { to: '/reports', label: 'التقارير', icon: BarChart3, cap: ['report.view', 'inventory.view'] },
+  { grp: 'الإدارة' },
+  { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
   { to: '/settings', label: 'الإعدادات', icon: Cog, cap: 'org.manage' },
 ];
 const CARRIER_NAV = [
@@ -68,28 +73,30 @@ const CARRIER_NAV = [
   { to: '/fleet', label: 'الأسطول والأسعار', icon: Truck },
   { to: '/contracts', label: 'العقود والباقات والسعة', icon: FileSignature },
   { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
+  { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
 ];
 const DRIVER_NAV = [{ grp: 'السائق' }, { to: '/', label: 'رحلاتي', icon: Truck }];
 const RECEIVER_NAV = [{ grp: 'مستلم الموقع' }, { to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }];
 const ADMIN_NAV = [{ grp: 'إدارة فيول آب' }, { to: '/', label: 'مركز التشغيل', icon: LayoutDashboard }, { to: '/admin/search', label: 'الطلبات والرحلات', icon: Route },
-  { to: '/admin/companies', label: 'الشركات', icon: Building2 }, { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
+  { to: '/admin/companies', label: 'الشركات', icon: Building2 }, { to: '/admin/payments', label: 'المدفوعات وحجوزات أرامكو', icon: Wallet }, { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
   { grp: 'الحوكمة' }, { to: '/admin/approvals', label: 'الاعتماد والوثائق', icon: ShieldCheck, cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق', icon: ClipboardCheck }];
 
 function routes(me) {
   const t = me.company.type, role = me.role;
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
-    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/approvals', Admin], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
+    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/statement', Statement], ['/trips/:id/chain', Chain]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }
 
+let activeNav = null;
 function Shell({ me, reloadMe, openDemo }) {
   const accounts = useApi(openDemo ? '/demo-accounts' : null, [openDemo]);
   const enterAs = async (email) => { try { await demoEnter(email); navigate('/'); reloadMe(); } catch (e) { fail(e); } };
@@ -113,8 +120,9 @@ function Shell({ me, reloadMe, openDemo }) {
           <div className="logo"><div><b>فيول آب</b><small>نقل وإدارة الوقود للشركات</small></div><img src="/brand/logo-mark.png" className="brand-logo" alt="فيول آب" /></div>
           <div className="org"><div className="av">{initials}</div><div><b>{me.company.name}</b><small>{{ client: 'شركة عميلة', carrier: 'شركة نقل', platform: 'إدارة المنصة' }[me.company.type]}</small></div></div>
           <nav>
+            {(() => { const pp = path.split('?')[0]; const hit = nav.filter((x) => x.to && (x.to === '/' ? pp === '/' : pp === x.to.replace('/new', '') || pp.startsWith(x.to.replace('/new', '') + '/') || pp === x.to)).sort((x, y) => y.to.length - x.to.length)[0]; activeNav = hit?.to; return null; })()}
             {nav.map((it, i) => it.grp ? <div className="grp" key={i}>{it.grp}</div> : has(it.cap) && (
-              <a key={it.to} href={it.to} className={'item' + ((it.to === '/' ? path === '/' : path.startsWith(it.to.replace('/new', ''))) ? ' on' : '') + (it.soon ? ' soon' : '')}
+              <a key={it.to} href={it.to} className={'item' + (activeNav === it.to ? ' on' : '') + (it.soon ? ' soon' : '')}
                 onClick={(e) => { e.preventDefault(); navigate(it.to); }}>
                 <it.icon size={19} />{it.label}{it.soon && <span className="tag">نسخة الشركات</span>}
               </a>
@@ -203,6 +211,8 @@ function App() {
   const r = match('/r/:token', path);
   if (r) return <Receipt token={r.token} />;
   if (path.split('?')[0] === '/register') return <Register />;
+  const iv = match('/invite/:token', path);
+  if (iv) return <InviteAccept token={iv.token} />;
   if (me === undefined) return <Spinner />;
   if (!me) return <Login onDone={load} open={open} />;
   return <Shell me={me} reloadMe={load} openDemo={open} />;

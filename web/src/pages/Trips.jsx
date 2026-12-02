@@ -5,6 +5,7 @@ import { Card, Chip, Spinner, Empty, Modal, Field, Alert, Steps } from '../ui.js
 import { Title, useMe, can } from '../ctx.jsx';
 import { Stars } from './Booking.jsx';
 import { SlotPicker } from './Operations.jsx';
+import { BookingPanel } from './Accounts.jsx';
 import { Repeat, Star as StarI, Navigation, Clock } from 'lucide-react';
 
 function CounterModal({ trip, onClose, onDone }) {
@@ -161,6 +162,7 @@ export function TripDetail({ id }) {
       {t.needs_carrier && <div className="mb"><Alert tone="bad"><div className="row"><span className="grow"><b>{t.offers.find((f) => f.status === 'rejected' && f.carrier_id === t.carrier_id) ? `اعتذر ${t.carrier_name} عن الطلب` : `انتهت مهلة رد ${t.carrier_name}`}</b>{t.offers.find((f) => f.carrier_id === t.carrier_id)?.reason ? ` — ${t.offers.find((f) => f.carrier_id === t.carrier_id).reason}` : ''}. يمكنك إرسال الطلب نفسه لناقل آخر.</span>
         {can(me, 'order.create') && <button className="btn primary" onClick={() => navigate('/orders/new?reoffer=' + t.order_id)}>اختر ناقلًا آخر</button>}</div></Alert></div>}
       {isClient && !t.needs_carrier && t.status === 'awaiting_acceptance' && <div className="mb"><Alert tone="info">أُرسل الطلب إلى <b>{t.carrier_name}</b> وحده — بانتظار رده حتى {dt(t.offers.find((f) => f.carrier_id === t.carrier_id && f.status === 'pending')?.deadline || t.accept_deadline)}.</Alert></div>}
+      {(isClient || isCarrier) && <BookingPanel trip={t} onDone={r.reload} />}
       {t.counter && t.counter.status === 'pending' && <div className="mb"><Alert tone="warn"><div className="row"><span className="grow"><b>عرض بديل من {t.counter.carrier_name}:</b>{' '}
         {[t.counter.proposed_date && `موعد ${t.counter.proposed_date}${t.counter.window_start ? ` ${t.counter.window_start}–${t.counter.window_end}` : ''}`, t.counter.proposed_ml && `سعة ${liters(t.counter.proposed_ml)} لتر بدل ${liters(t.quantity_ml)}`, `أجرة ${sar(t.counter.price_halalas)} ر.س قبل الخدمة والضريبة`].filter(Boolean).join(' · ')}
         {t.counter.note && <span className="muted"> — {t.counter.note}</span>}{isCarrier && <span className="muted"> — بانتظار قرار العميل</span>}</span>

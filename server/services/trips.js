@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import * as Pay from './payments.js';
 import { q, tx, uid, now, nextNumber, audit, notify, HttpError, L, ML } from '../db.js';
 import { createReceiptForStop, createDirectBatchForStop } from './inventory.js';
 import * as K from './contracts.js';
@@ -220,7 +221,8 @@ export function createOrder(ctx, body) {
       if (doc.loading_point_id !== rp.loading_point_id) throw new HttpError(409, 'نقطة التحميل في المستند لا تطابق السعر المختار');
       const qty = documentQuantities(doc.id);
       if (totalMl > qty.available_ml) throw new HttpError(409, `الكمية تتجاوز المتاح من المستند (${L(qty.available_ml)} لتر)`, qty);
-    } else {
+    } else if (body.payment_method !== 'credit') {
+      // الطلب الآجل يُحجز لدى أرامكو بعد اعتماده (فريق العمليات بتفويض، أو العميل ويرفع المرجع)
       throw new HttpError(400, 'ارفع مستند أرامكو واعتمده قبل الطلب');
     }
 
@@ -291,6 +293,7 @@ export function createOrder(ctx, body) {
     }
     const tripId = created[0].tripId, tripNo = created[0].tripNo;
     audit(ctx, 'order.create', 'order', orderId, { trips: created.map((x) => x.tripNo), carriers: [rp, ...extras].map((c) => c.carrier_id), total: quote.total_halalas });
+    Pay.onOrderCreated(ctx, orderId, body); // الرصيد/الحد ومسار حجز أرامكو — يُلغى الطلب كله إن لم يكفِ
     return { order_id: orderId, order_number: orderNo, trip_id: tripId, trip_number: tripNo, trip_ids: created.map((x) => x.tripId) };
   });
 }
@@ -387,6 +390,7 @@ export function needsCarrier(orderId) {
 
 /** إرسال الطلب نفسه إلى ناقل آخر بنفس البيانات والمستند */
 export function reofferOrder(ctx, orderId, body) {
+  Pay.assertStillFunded(ctx, orderId);
   return tx(() => {
     const o = q.get('SELECT * FROM orders WHERE id = ? AND company_id = ?', orderId, ctx.companyId);
     if (!o) throw new HttpError(404, 'الطلب غير موجود');
@@ -478,6 +482,7 @@ export function driverAdvance(ctx, tripId, body) {
   }
   return tx(() => {
     const t = driverTrip(ctx, tripId);
+    if (to === 'to_loading') Pay.assertBookedForLoading(t.order_id);
     const extra = { lat, lng, captured_at, client_op_id, note, stop_id };
     if (to === 'on_hold') {
       if (!ACTIVE_TRIP.includes(t.status) || t.status === 'on_hold') throw new HttpError(409, 'لا يمكن إيقاف الرحلة');
@@ -637,7 +642,7 @@ export function maybeCloseTrip(ctx, tripId) {
 
 /** عرض الرحلة مع إخفاء ما لا يحتاجه الدور (السعر/المستلم/المستند) */
 export function tripView(ctx, tripId) {
-  const t = q.get(`SELECT t.*, o.number order_number, o.product, o.quantity_ml, o.loading_point_id, o.aramco_document_id, o.price_snapshot_json,
+  const t = q.get(`SELECT t.*, o.number order_number, o.product, o.quantity_ml, o.loading_point_id, o.aramco_document_id, o.payment_method, o.aramco_booking_status, o.aramco_booking_ref, o.aramco_booking_note, o.price_snapshot_json,
       o.transport_halalas, o.fuel_price_halalas_per_l, o.notes, o.project_id, o.created_at order_created_at, o.contract_id, o.package_id, o.reservation_id, (SELECT number FROM contracts WHERE id = o.contract_id) contract_number, (SELECT number FROM trip_packages WHERE id = o.package_id) package_number, (SELECT number FROM capacity_reservations WHERE id = o.reservation_id) reservation_number, o.requested_date, o.quote_request_id, (SELECT name FROM users WHERE id = o.created_by) order_created_by, lp.name loading_point_name, lp.city loading_city,
       cl.name_ar client_name, ca.name_ar carrier_name, v.plate, v.capacity_ml vehicle_capacity_ml, d.name driver_name, d.phone driver_phone,
       ad.doc_number, ad.file_id doc_file_id, p.name project_name
@@ -653,7 +658,7 @@ export function tripView(ctx, tripId) {
   const isDriver = ctx.role === 'driver' && t.driver_id === ctx.driverId;
   const isAdmin = ctx.can('platform.view');
   if (!isClient && !isCarrier && !isDriver && !isAdmin) throw new HttpError(404, 'الرحلة غير موجودة');
-  if (isClient && ctx.scopeProjectId && t.project_id !== ctx.scopeProjectId) throw new HttpError(404, 'الرحلة غير موجودة');
+  if (isClient && ctx.scoped && !ctx.inScope(t.project_id)) throw new HttpError(404, 'الرحلة غير موجودة');
   const accepted = !['awaiting_acceptance', 'rejected'].includes(t.status);
   const stops = q.all(`SELECT s.*, st.name site_name, st.city, st.lat, st.lng, st.gate_lat, st.gate_lng, st.receiving_hours, st.receiving_days, st.access_updated_at, tk.code tank_code, tk.name tank_name
       FROM trip_stops s JOIN sites st ON st.id = s.site_id LEFT JOIN tanks tk ON tk.id = s.tank_id WHERE s.trip_id = ? ORDER BY seq`, tripId);

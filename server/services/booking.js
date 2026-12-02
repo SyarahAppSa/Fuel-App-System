@@ -179,7 +179,7 @@ export function daysLeft(tankId, bookMl) {
 export function siteView(ctx, siteId) {
   const s = q.get(`SELECT s.*, p.code project_code, p.name project_name, u.name access_updated_by_name FROM sites s LEFT JOIN projects p ON p.id = s.project_id LEFT JOIN users u ON u.id = s.access_updated_by
       WHERE s.id = ? AND s.company_id = ?`, siteId, ctx.companyId);
-  if (!s || (ctx.scopeProjectId && s.project_id !== ctx.scopeProjectId) || (ctx.scopeSiteId && ctx.scopeSiteId !== s.id)) throw new HttpError(404, 'الموقع غير موجود');
+  if (!s || (ctx.scoped && !ctx.inScope(s.project_id)) || (ctx.scopeSiteId && ctx.scopeSiteId !== s.id)) throw new HttpError(404, 'الموقع غير موجود');
   const tanks = q.all('SELECT * FROM tanks WHERE site_id = ?', s.id).map((t) => { const b = tankBalance(t.id); return { id: t.id, code: t.code, name: t.name, product: t.product, capacity_ml: t.capacity_ml, reorder_ml: t.reorder_ml, book_ml: b.book_ml, ...daysLeft(t.id, b.book_ml) }; });
   const tripRows = q.all(`SELECT t.id, t.number, t.status, t.window_start, t.window_end, t.loaded_ml, t.delivered_at, ca.name_ar carrier_name, v.plate, d.name driver_name, o.number order_number, o.product,
       st.requested_ml, st.delivered_ml, st.returned_ml, st.mode, st.receiver_name, st.receiver_ack, st.receiver_ack_by, st.receiver_ack_at, st.receiver_note, st.id stop_id, tk.code tank_code,
@@ -210,7 +210,7 @@ export function updateSiteAccess(ctx, siteId, b) {
 
 export function projectView(ctx, projectId) {
   const p = q.get('SELECT p.*, cc.code cost_center_code FROM projects p LEFT JOIN cost_centers cc ON cc.id = p.cost_center_id WHERE p.id = ? AND p.company_id = ?', projectId, ctx.companyId);
-  if (!p || (ctx.scopeProjectId && ctx.scopeProjectId !== p.id)) throw new HttpError(404, 'المشروع غير موجود');
+  if (!p || (ctx.scoped && !ctx.inScope(p.id))) throw new HttpError(404, 'المشروع غير موجود');
   const sites = q.all('SELECT id, name, city, receiver_name, receiving_hours, gate_lat FROM sites WHERE project_id = ?', p.id).map((s) => ({ ...s, tanks: q.all('SELECT id, code FROM tanks WHERE site_id = ?', s.id).map((t) => ({ ...t, book_ml: tankBalance(t.id).book_ml })) }));
   const preferred = q.all(`SELECT pc.carrier_id, pc.priority, c.name_ar, c.logo_file_id FROM preferred_carriers pc JOIN companies c ON c.id = pc.carrier_id WHERE pc.client_id = ? AND pc.project_id = ? ORDER BY pc.priority`, ctx.companyId, p.id)
     .map((x) => ({ ...x, logo_url: x.logo_file_id ? `/api/public/logos/${x.carrier_id}` : null }));

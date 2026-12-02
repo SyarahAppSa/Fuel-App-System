@@ -6,10 +6,11 @@ import { daysLeft } from './booking.js';
 import { TRIP_STATUS_AR, ACTIVE_TRIP } from './trips.js';
 import { PRODUCTS } from './documents.js';
 import { fuelingRows } from './reports.js';
+import { projectScope } from '../auth.js';
 
 const riyadhDate = (d = new Date()) => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
 const addDaysStr = (s, n) => new Date(new Date(s + 'T12:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
-const scopeSql = (ctx, col) => (ctx.scopeProjectId ? [` AND ${col} = ?`, [ctx.scopeProjectId]] : ['', []]);
+const scopeSql = (ctx, col) => { const s = projectScope(ctx, col); return [s.sql, s.params]; };
 const LEAD_DAYS = 2; // مهلة الطلب حتى التسليم
 
 /* ================================================================== */
@@ -55,7 +56,7 @@ export function listRecurring(ctx) {
 export function saveRecurring(ctx, b, id) {
   const site = q.get('SELECT * FROM sites WHERE id = ? AND company_id = ?', b.site_id, ctx.companyId);
   if (!site) throw new HttpError(400, 'اختر موقع التسليم');
-  if (ctx.scopeProjectId && site.project_id !== ctx.scopeProjectId) throw new HttpError(403, 'الموقع خارج مشروعك');
+  if (ctx.scoped && !ctx.inScope(site.project_id)) throw new HttpError(403, 'الموقع خارج مشروعك');
   const mode = b.mode === 'direct' ? 'direct' : 'tank';
   const tank = mode === 'tank' ? q.get('SELECT * FROM tanks WHERE id = ? AND site_id = ?', b.tank_id, site.id) : null;
   if (mode === 'tank' && !tank) throw new HttpError(400, 'اختر خزان الموقع');
@@ -375,7 +376,7 @@ export function shipmentChain(ctx, tripId) {
       add(m.effective_at, 'inventory', m.tank_id ? `قيد استلام في المخزون (${st.tank_code})` : 'دفعة تزويد مباشر', `${L(m.quantity_ml).toLocaleString('en')} لتر`);
   }
   // التعبئة من هذه الشحنة: الصرف المباشر من الدفعة، أو الصرف من الخزان الذي كانت هذه الرحلة آخر استلام فيه
-  const fuelings = isClient || isAdmin ? fuelingRows({ ...ctx, companyId: t.company_id, scopeProjectId: isClient ? ctx.scopeProjectId : null, can: ctx.can }, { limit: 5000 }).filter((r) => r.trip_ref_id === t.id && r.status === 'approved') : [];
+  const fuelings = isClient || isAdmin ? fuelingRows({ ...ctx, companyId: t.company_id, scopeProjects: isClient ? ctx.scopeProjects : null, can: ctx.can }, { limit: 5000 }).filter((r) => r.trip_ref_id === t.id && r.status === 'approved') : [];
   for (const f of fuelings.slice().reverse()) add(f.created_at, 'fueling', `تعبئة ${f.asset_code} — ${f.asset_name}`, `${L(f.quantity_ml).toLocaleString('en')} لتر · ${{ nfc: 'NFC', qr: 'QR', manual: 'يدوي' }[f.verification]} · ${f.operator_name}${f.source_via_tank ? ' · من الخزان ' + f.tank_code : ''}`, { fueling_id: f.id, number: f.number });
   if (t.status === 'closed') add(t.closed_at || null, 'close', 'إغلاق الرحلة', null);
   const inv = q.get('SELECT * FROM invoices WHERE trip_id = ?', t.id);
@@ -396,7 +397,7 @@ export function shipmentChain(ctx, tripId) {
 /* ================================================================== */
 export function financeView(ctx, f = {}) {
   const where = ['i.client_id = ?']; const p = [ctx.companyId];
-  if (ctx.scopeProjectId) { where.push('o.project_id = ?'); p.push(ctx.scopeProjectId); }
+  { const sc = projectScope(ctx, 'o.project_id'); if (sc.sql) { where.push(sc.sql.slice(5)); p.push(...sc.params); } }
   if (f.status) { where.push('i.status = ?'); p.push(f.status); }
   const rows = q.all(`SELECT i.*, t.number trip_number, t.status trip_status, o.number order_number, o.price_snapshot_json, o.quantity_ml order_ml, ca.name_ar carrier_name, pr.code project_code,
       (SELECT COALESCE(SUM(requested_ml),0) FROM trip_stops WHERE trip_id = t.id) requested_ml, (SELECT COALESCE(SUM(delivered_ml),0) FROM trip_stops WHERE trip_id = t.id) delivered_ml,

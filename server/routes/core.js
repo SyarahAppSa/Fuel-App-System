@@ -18,10 +18,23 @@ import { sampleAramcoPdf } from '../samples.js';
 import { h, upload, client, C, CK, K, D, V, XP, A } from './_http.js';
 
 /** الحساب والجلسة والملفات والعرض التجريبي */
+/**
+ * فصل العرض عن الإنتاج: الدخول بلا كلمة مرور يعمل فقط عندما
+ * (١) FUELAPP_OPEN_DEMO=1، و(٢) FUELAPP_ENV ليس production، و(٣) لا توجد في القاعدة أي شركة حقيقية (is_demo = 0).
+ * وجود شركة حقيقية واحدة يطفئه تلقائيًا حتى لو بقي المتغير مفعّلًا بالخطأ.
+ */
+let demoCache = { at: 0, v: false };
+export const resetDemoCache = () => { demoCache = { at: 0, v: false }; };
+export function openDemo() {
+  if (process.env.FUELAPP_OPEN_DEMO !== '1' || process.env.FUELAPP_ENV === 'production') return false;
+  if (Date.now() - demoCache.at > 30_000) demoCache = { at: Date.now(), v: !q.get('SELECT 1 FROM companies WHERE is_demo = 0 LIMIT 1') };
+  return demoCache.v;
+}
+
 export default function register(api) {
   /* ---------------- عام ---------------- */
   api.get('/health', h(() => ({ ok: true, time: now() })));
-  api.get('/demo-accounts', h(() => q.all(`SELECT u.email, u.name, m.role, c.name_ar company, c.type FROM memberships m JOIN users u ON u.id = m.user_id JOIN companies c ON c.id = m.company_id
+  api.get('/demo-accounts', h(() => !openDemo() ? [] : q.all(`SELECT u.email, u.name, m.role, c.name_ar company, c.type FROM memberships m JOIN users u ON u.id = m.user_id JOIN companies c ON c.id = m.company_id
       WHERE c.is_demo = 1 ORDER BY c.type, c.name_ar, m.role`).map((r) => ({ ...r, role_ar: ROLE_LABELS[r.role] }))));
 
   // تسجيل شركة نقل جديدة (تبقى بانتظار اعتماد إدارة فيول آب)
@@ -32,7 +45,7 @@ export default function register(api) {
     if (q.get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, 'البريد مسجل مسبقًا');
     return tx(() => {
       const cid = uid('co_'); const usr = uid('usr_');
-      q.run("INSERT INTO companies(id,type,name_ar,city,cr_number,status,is_demo) VALUES (?, 'carrier', ?, ?, ?, 'pending', 1)", cid, b.company_name.trim(), b.city || null, b.cr_number || null);
+      q.run("INSERT INTO companies(id,type,name_ar,city,cr_number,status,is_demo) VALUES (?, 'carrier', ?, ?, ?, 'pending', ?)", cid, b.company_name.trim(), b.city || null, b.cr_number || null, openDemo() ? 1 : 0);
       q.run('INSERT INTO users(id,name,email,phone,password_hash) VALUES (?,?,?,?,?)', usr, b.admin_name.trim(), email, b.phone || null, hashPassword(String(b.password)));
       q.run("INSERT INTO memberships(id,user_id,company_id,role) VALUES (?,?,?,'carrier_admin')", uid('mem_'), usr, cid);
       if (b.cr_number) q.run("INSERT INTO company_documents(id,company_id,doc_type,number,status) VALUES (?, ?, 'cr', ?, 'pending')", uid('cd_'), cid, b.cr_number);
@@ -61,7 +74,6 @@ export default function register(api) {
     return { token, memberships: ms.map((x) => ({ ...x, role_ar: ROLE_LABELS[x.role] })) };
   }));
   // وضع العرض المفتوح: دخول بلا بريد ولا كلمة مرور — للنسخة التجريبية فقط ويُفعَّل بمتغير بيئة
-  const openDemo = () => process.env.FUELAPP_OPEN_DEMO === '1';
   api.get('/demo/config', h(() => ({ open: openDemo() })));
   api.post('/demo/enter', h((req) => {
     if (!openDemo()) throw new HttpError(404, 'المسار غير موجود');
@@ -86,7 +98,7 @@ export default function register(api) {
     const unread = q.get('SELECT COUNT(*) n FROM notifications WHERE company_id = ? AND read = 0 AND (role IS NULL OR role = ? OR ? = \'client_admin\' OR ? = \'carrier_admin\')', c.companyId, c.role, c.role, c.role).n;
     const company = q.get('SELECT settings_json FROM companies WHERE id = ?', c.companyId);
     return { user: { id: c.userId, name: c.userName, email: c.email }, company: { id: c.companyId, name: c.companyName, type: c.companyType, status: c.companyStatus, settings: JSON.parse(company.settings_json) },
-      role: c.role, role_ar: ROLE_LABELS[c.role], caps: [...c.caps], scope_project_id: c.scopeProjectId, driver_id: c.driverId, memberships, current_membership: c.membershipId, unread };
+      role: c.role, role_ar: ROLE_LABELS[c.role], caps: [...c.caps], scope_project_id: c.scopeProjectId, scope_branch_id: c.scopeBranchId, driver_id: c.driverId, memberships, current_membership: c.membershipId, unread };
   }));
   api.get('/notifications', requireAuth, h((req) => q.all(`SELECT * FROM notifications WHERE company_id = ? AND (role IS NULL OR role = ? OR ? IN ('client_admin','carrier_admin')) ORDER BY id DESC LIMIT 40`, req.ctx.companyId, req.ctx.role, req.ctx.role)));
   api.post('/notifications/read', requireAuth, h((req) => { q.run('UPDATE notifications SET read = 1 WHERE company_id = ?', req.ctx.companyId); return { ok: true }; }));

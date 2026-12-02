@@ -66,7 +66,7 @@ export default function register(api) {
   }));
   api.get('/assets/:id', ...C, requireCap('asset.view', 'fueling.create'), h((req) => {
     const a = q.get(`${assetSelect} WHERE a.id = ? AND a.company_id = ?`, monthStart(), req.params.id, req.ctx.companyId);
-    if (!a || (req.ctx.scopeProjectId && a.project_id !== req.ctx.scopeProjectId)) throw new HttpError(404, 'الأصل غير موجود'); return a;
+    if (!a || (req.ctx.scoped && !req.ctx.inScope(a.project_id))) throw new HttpError(404, 'الأصل غير موجود'); return a;
   }));
   const assetFields = ['code', 'name', 'category', 'fuel_type', 'plate_or_serial', 'project_id', 'site_id', 'cost_center_id', 'status', 'meter_type'];
   function upsertAsset(ctx, b, id) {

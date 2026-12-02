@@ -1,0 +1,58 @@
+import { requireAuth, requireCap } from '../auth.js';
+import { HttpError } from '../db.js';
+import * as Team from '../services/team.js';
+import * as Pay from '../services/payments.js';
+import { h, C, CK, sendXlsx } from './_http.js';
+
+const TM = [requireAuth, (req, _r, n) => (['client', 'carrier'].includes(req.ctx.companyType) ? n() : n(new HttpError(403, 'غير مصرح'))), requireCap('team.manage')];
+
+/** المستخدمون والصلاحيات، المحفظة والآجل، حجز أرامكو، والتقرير الموحد */
+export default function register(api) {
+  // الفريق
+  api.get('/team', ...TM, h((req) => Team.listTeam(req.ctx)));
+  api.post('/team/invite', ...TM, h((req) => Team.invite(req.ctx, req.body)));
+  api.post('/team/invites/:id/revoke', ...TM, h((req) => Team.revokeInvite(req.ctx, req.params.id)));
+  api.put('/team/:id', ...TM, h((req) => Team.updateMember(req.ctx, req.params.id, req.body)));
+  api.post('/team/:id/:action(suspend|reactivate)', ...TM, h((req) => Team.setSuspended(req.ctx, req.params.id, req.params.action === 'suspend', req.body?.reason)));
+  api.get('/public/invite/:token', h((req) => Team.inviteInfo(req.params.token)));
+  api.post('/public/invite/:token/accept', h((req) => Team.acceptInvite(req.params.token, req.body || {})));
+
+  // المحفظة والآجل (العميل)
+  api.get('/wallet', ...C, requireCap('wallet.manage', 'finance.view', 'order.create'), h((req) => ({ wallet: Pay.walletView(req.ctx), credit: Pay.creditView(req.ctx), authorizations: Pay.authorizations(req.ctx.companyId) })));
+  api.post('/wallet/topups', ...C, requireCap('wallet.manage'), h((req) => Pay.requestTopup(req.ctx, req.body)));
+  api.post('/wallet/allocate', ...C, requireCap('wallet.manage'), h((req) => Pay.allocate(req.ctx, req.body)));
+  api.post('/wallet/withdraw', ...C, requireCap('wallet.manage'), h((req) => Pay.withdraw(req.ctx, req.body)));
+  api.put('/credit/caps', ...C, requireCap('wallet.manage'), h((req) => Pay.setBranchCaps(req.ctx, req.body.caps)));
+  api.get('/payment-options', ...C, requireCap('order.create'), h((req) => Pay.paymentOptions(req.ctx, req.query.project_id || null, req.query.total_halalas ? Number(req.query.total_halalas) : null)));
+  api.post('/aramco/authorizations', ...C, requireCap('team.manage'), h((req) => Pay.submitAuthorization(req.ctx, req.body)));
+  api.post('/orders/:id/aramco-booking', requireAuth, h((req) => Pay.recordBooking(req.ctx, req.params.id, req.body)));
+  api.get('/loading-map', ...C, h((req) => Pay.loadingMap(req.ctx)));
+
+  // التقرير الموحد داخل المنصة
+  api.get('/reports/unified', ...C, requireCap('report.view', 'finance.view', 'order.view'), h(async (req, res) => {
+    const r = Pay.unifiedReport(req.ctx, req.query);
+    if (req.query.format !== 'xlsx') return { ...r, orders: r.orders.slice(0, 200), trips: r.trips.slice(0, 200), ledger: r.ledger.slice(0, 200), dues: r.dues.slice(0, 200) };
+    const note = [r.filters.from && `من ${r.filters.from}`, r.filters.to && `إلى ${r.filters.to}`, r.filters.branch_id && 'فرع محدد', r.filters.project_id && 'مشروع محدد'].filter(Boolean).join(' · ') || 'كل الفترات';
+    const sheets = [
+      { name: 'الملخص', title: `التقرير الموحد — ${req.ctx.companyName}`, note, columns: [['k', 'البند'], ['v', 'القيمة']], rows: [
+        { k: 'الطلبات', v: r.summary.orders }, { k: 'الكمية المطلوبة (لتر)', v: r.summary.ordered_ml / 1000 }, { k: 'الرحلات', v: r.summary.trips }, { k: 'الكمية المسلّمة (لتر)', v: r.summary.delivered_ml / 1000 },
+        { k: 'حجوزات أرامكو', v: r.summary.bookings }, { k: 'حجوزات بانتظار التنفيذ', v: r.summary.pending_bookings },
+        ...(r.can_money ? [{ k: 'وارد المحافظ (ر.س)', v: r.summary.ledger_in_halalas / 100 }, { k: 'منصرف المحافظ (ر.س)', v: r.summary.ledger_out_halalas / 100 }, { k: 'إجمالي الاستحقاقات (ر.س)', v: r.summary.dues_total_halalas / 100 }, { k: 'المتبقي (ر.س)', v: r.summary.dues_outstanding_halalas / 100 }] : [])] },
+      { name: 'الطلبات', note, title: 'الطلبات', columns: [['number', 'الطلب'], ['created_at', 'التاريخ', 'dt'], ['branch_name', 'الفرع'], ['project_code', 'المشروع'], ['product', 'الوقود', 'prod'], ['quantity_ml', 'الكمية (لتر)', 'l'], ['carrier_name', 'الناقل'], ['loading_point_name', 'نقطة التحميل'], ['payment_ar', 'الدفع'], ['booking_ar', 'حجز أرامكو'], ...(r.show_price ? [['total_halalas', 'الإجمالي (ر.س)', 'sar']] : []), ['status_ar', 'الحالة'], ['created_by_name', 'أنشأه']], rows: r.orders },
+      { name: 'الرحلات', note, title: 'الرحلات', columns: [['number', 'الرحلة'], ['order_number', 'الطلب'], ['branch_name', 'الفرع'], ['project_code', 'المشروع'], ['carrier_name', 'الناقل'], ['plate', 'الصهريج'], ['driver_name', 'السائق'], ['planned_start', 'الموعد', 'dt'], ['requested_ml', 'المطلوب (لتر)', 'l'], ['delivered_ml', 'المسلّم (لتر)', 'l'], ['receiver_ack', 'المستلم'], ['delivered_at', 'التسليم', 'dt'], ['status_ar', 'الحالة']], rows: r.trips },
+      { name: 'حجوزات أرامكو', note, title: 'حجوزات أرامكو', columns: [['number', 'الطلب'], ['created_at', 'التاريخ', 'dt'], ['branch_name', 'الفرع'], ['loading_point_name', 'نقطة التحميل'], ['product', 'الوقود', 'prod'], ['quantity_ml', 'الكمية (لتر)', 'l'], ['booking_ar', 'الحالة'], ['by_ar', 'الحاجز'], ['ref', 'المرجع'], ['booked_at', 'وقت الحجز', 'dt']], rows: r.bookings },
+      ...(r.can_money ? [
+        { name: 'حركات المحافظ', note, title: 'حركات المحافظ', columns: [['created_at', 'التاريخ', 'dt'], ['wallet_name', 'المحفظة'], ['kind_ar', 'النوع'], ['amount_halalas', 'المبلغ (ر.س)', 'sar'], ['note', 'البيان'], ['by_name', 'بواسطة']], rows: r.ledger },
+        { name: 'الاستحقاقات', note, title: 'الاستحقاقات', columns: [['number', 'الفاتورة'], ['order_number', 'الطلب'], ['branch_name', 'الفرع'], ['project_code', 'المشروع'], ['carrier_name', 'الناقل'], ['payment_ar', 'الدفع'], ['issued_at', 'الإصدار', 'dt'], ['due_at', 'الاستحقاق', 'dt'], ['total_halalas', 'الإجمالي', 'sar'], ['paid_halalas', 'المدفوع', 'sar'], ['outstanding_halalas', 'المتبقي', 'sar'], ['status_ar', 'الحالة']], rows: r.dues }] : []),
+    ];
+    return sendXlsx(res, 'fuelapp-unified', sheets);
+  }));
+
+  // إدارة فيول آب: الحد الآجل، الشحن، التفويضات، وطابور حجوزات أرامكو
+  api.get('/admin/payments', requireAuth, requireCap('platform.view'), h((req) => ({
+    topups: Pay.pendingTopups(), credit: Pay.creditAccounts(req.ctx), authorizations: Pay.authorizations(null), bookings: Pay.bookingQueue(req.query.status || 'pending_ops'),
+  })));
+  api.put('/admin/companies/:id/credit', requireAuth, requireCap('platform.finance'), h((req) => Pay.setCreditAccount(req.ctx, req.params.id, req.body)));
+  api.post('/admin/topups/:id/:d(approve|reject)', requireAuth, requireCap('platform.finance'), h((req) => Pay.decideTopup(req.ctx, req.params.id, req.params.d === 'approve', req.body?.note)));
+  api.post('/admin/aramco-authorizations/:id/:d(approve|reject)', requireAuth, requireCap('platform.manage', 'platform.admin'), h((req) => Pay.reviewAuthorization(req.ctx, req.params.id, req.params.d === 'approve', req.body?.note)));
+}

@@ -156,7 +156,7 @@ export function authorize(ctx, { uid: tagUid, asset_id, verification = 'nfc', so
     warnings.push({ code: 'alt_verification', msg: verification === 'qr' ? 'تحقق بديل عبر QR - يُسجل كاستثناء' : 'إدخال يدوي - يُسجل كاستثناء' });
   }
   if (!ctx.can('fueling.create')) reasons.push({ code: 'operator', msg: 'المشغّل غير مخول بالتزويد' });
-  if (ctx.scopeProjectId && asset && asset.project_id !== ctx.scopeProjectId) reasons.push({ code: 'operator_scope', msg: 'الأصل خارج نطاق مشروع المشغّل' });
+  if (ctx.scoped && asset && !ctx.inScope(asset.project_id)) reasons.push({ code: 'operator_scope', msg: 'الأصل خارج نطاق مشروع المشغّل' });
   let source = null;
   if (source_type && source_id) source = resolveSource(ctx, source_type, source_id);
   if (asset) {

@@ -2,6 +2,7 @@ import { q, HttpError, L, now } from '../db.js';
 import { tankBalance, batchBalance } from './inventory.js';
 import { tripView, TRIP_STATUS_AR, documentQuantities } from './trips.js';
 import { PRODUCTS } from './documents.js';
+import { projectScope } from '../auth.js';
 
 const SAR = (h) => (h == null ? 'غير متوفرة' : (h / 100).toLocaleString('ar-SA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س');
 const LIT = (ml) => (ml == null ? '—' : (ml / 1000).toLocaleString('ar-SA', { maximumFractionDigits: 3 }) + ' لتر');
@@ -19,7 +20,7 @@ export function fuelingRows(ctx, f = {}) {
   const { from, to } = range(f.from, f.to);
   const where = ['f.company_id = ?', 'f.created_at BETWEEN ? AND ?'];
   const p = [ctx.companyId, from, to];
-  if (ctx.scopeProjectId) { where.push('f.project_id = ?'); p.push(ctx.scopeProjectId); }
+  { const sc = projectScope(ctx, 'f.project_id'); if (sc.sql) { where.push(sc.sql.slice(5)); p.push(...sc.params); } }
   for (const [k, col] of [['asset_id', 'f.asset_id'], ['project_id', 'f.project_id'], ['site_id', 'f.site_id'], ['tank_id', 'f.tank_id'], ['trip_id', 'f.trip_id'], ['status', 'f.status'], ['verification', 'f.verification'], ['product', 'f.product']]) {
     if (f[k]) { where.push(`${col} = ?`); p.push(f[k]); }
   }
@@ -69,7 +70,7 @@ export function assetReport(ctx, assetId, f = {}) {
     FROM assets a LEFT JOIN projects p ON p.id = a.project_id LEFT JOIN sites s ON s.id = a.site_id LEFT JOIN cost_centers cc ON cc.id = a.cost_center_id
     LEFT JOIN nfc_tags tg ON tg.asset_id = a.id AND tg.status = 'active' WHERE a.id = ? AND a.company_id = ?`, assetId, ctx.companyId);
   if (!a) throw new HttpError(404, 'الأصل غير موجود');
-  if (ctx.scopeProjectId && a.project_id !== ctx.scopeProjectId) throw new HttpError(404, 'الأصل غير موجود');
+  if (ctx.scoped && !ctx.inScope(a.project_id)) throw new HttpError(404, 'الأصل غير موجود');
   const rows = fuelingRows(ctx, { ...f, asset_id: assetId, limit: 5000 });
   const ok = rows.filter((r) => r.status === 'approved');
   const liters = ok.reduce((s, r) => s + r.quantity_ml, 0);
@@ -104,55 +105,57 @@ export function assetReport(ctx, assetId, f = {}) {
 export function dashboard(ctx, f = {}) {
   const { from, to } = range(f.from, f.to);
   const c = ctx.companyId;
-  const projectFilter = ctx.scopeProjectId || f.project_id || null;
+  // نطاق المشاريع: فلتر المستخدم ضمن نطاق عضويته (شركة/فرع/مشروع)
+  const pfList = f.project_id ? (ctx.inScope(f.project_id) ? [f.project_id] : ['__none__']) : (ctx.scopeProjects || []);
+  const PF = (col) => (pfList.length ? ` AND ${col} IN (${pfList.map(() => '?').join(',')})` : ctx.scoped ? ' AND 1 = 0' : '');
   const received = q.get(`SELECT COALESCE(SUM(m.quantity_ml),0) s, COUNT(*) n FROM fuel_movements m JOIN fuel_batches b ON b.trip_stop_id = m.ref_id
       JOIN sites st ON st.id = b.site_id
-      WHERE m.company_id = ? AND m.kind IN ('receipt','direct_allocation') AND m.status='approved' AND m.created_at BETWEEN ? AND ?` + (projectFilter ? ' AND st.project_id = ?' : ''),
-    ...[c, from, to, projectFilter].filter((x) => x !== null));
+      WHERE m.company_id = ? AND m.kind IN ('receipt','direct_allocation') AND m.status='approved' AND m.created_at BETWEEN ? AND ?` + PF('st.project_id'),
+    ...[c, from, to, ...pfList].filter((x) => x !== null));
   const issued = q.get(`SELECT COALESCE(SUM(quantity_ml),0) s, COUNT(*) n, SUM(CASE WHEN cost_halalas IS NULL THEN 1 ELSE 0 END) unknown, COALESCE(SUM(cost_halalas),0) cost
-      FROM fuelings WHERE company_id = ? AND status='approved' AND created_at BETWEEN ? AND ?` + (projectFilter ? ' AND project_id = ?' : ''),
-    ...[c, from, to, projectFilter].filter((x) => x !== null));
-  const tanks = q.all('SELECT t.*, s.name site_name, s.project_id FROM tanks t JOIN sites s ON s.id = t.site_id WHERE t.company_id = ?' + (projectFilter ? ' AND s.project_id = ?' : ''), ...[c, projectFilter].filter(Boolean))
+      FROM fuelings WHERE company_id = ? AND status='approved' AND created_at BETWEEN ? AND ?` + PF('project_id'),
+    ...[c, from, to, ...pfList].filter((x) => x !== null));
+  const tanks = q.all('SELECT t.*, s.name site_name, s.project_id FROM tanks t JOIN sites s ON s.id = t.site_id WHERE t.company_id = ?' + PF('s.project_id'), ...[c, ...pfList].filter(Boolean))
     .map((t) => ({ id: t.id, code: t.code, name: t.name, site_name: t.site_name, product: t.product, capacity_ml: t.capacity_ml, reorder_ml: t.reorder_ml, ...tankBalance(t.id) }));
   const directBatches = q.all("SELECT id FROM fuel_batches WHERE company_id = ? AND mode='direct'", c).map((b) => batchBalance(b.id).balance_ml).reduce((a, b) => a + b, 0);
-  const spend = q.get(`SELECT COALESCE(SUM(o.transport_halalas),0) transport, COUNT(*) n FROM orders o WHERE o.company_id = ? AND o.status NOT IN ('cancelled','rejected') AND o.created_at BETWEEN ? AND ?` + (projectFilter ? ' AND o.project_id = ?' : ''),
-    ...[c, from, to, projectFilter].filter((x) => x !== null));
-  const fuelSpend = q.get(`SELECT COALESCE(SUM(b.fuel_cost_halalas),0) s, SUM(CASE WHEN b.fuel_cost_halalas IS NULL THEN 1 ELSE 0 END) unknown FROM fuel_batches b JOIN sites st ON st.id=b.site_id WHERE b.company_id = ? AND b.created_at BETWEEN ? AND ?` + (projectFilter ? ' AND st.project_id = ?' : ''),
-    ...[c, from, to, projectFilter].filter((x) => x !== null));
+  const spend = q.get(`SELECT COALESCE(SUM(o.transport_halalas),0) transport, COUNT(*) n FROM orders o WHERE o.company_id = ? AND o.status NOT IN ('cancelled','rejected') AND o.created_at BETWEEN ? AND ?` + PF('o.project_id'),
+    ...[c, from, to, ...pfList].filter((x) => x !== null));
+  const fuelSpend = q.get(`SELECT COALESCE(SUM(b.fuel_cost_halalas),0) s, SUM(CASE WHEN b.fuel_cost_halalas IS NULL THEN 1 ELSE 0 END) unknown FROM fuel_batches b JOIN sites st ON st.id=b.site_id WHERE b.company_id = ? AND b.created_at BETWEEN ? AND ?` + PF('st.project_id'),
+    ...[c, from, to, ...pfList].filter((x) => x !== null));
   // نسبة التسليم في الموعد = المسلّمة ضمن النافذة ÷ المسلّمة ذات النافذة المسجلة
-  const deliveredTrips = q.all(`SELECT t.id, t.number, t.window_end, t.delivered_at FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.company_id = ? AND t.delivered_at IS NOT NULL AND t.delivered_at BETWEEN ? AND ?` + (projectFilter ? ' AND o.project_id = ?' : ''),
-    ...[c, from, to, projectFilter].filter((x) => x !== null));
+  const deliveredTrips = q.all(`SELECT t.id, t.number, t.window_end, t.delivered_at FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.company_id = ? AND t.delivered_at IS NOT NULL AND t.delivered_at BETWEEN ? AND ?` + PF('o.project_id'),
+    ...[c, from, to, ...pfList].filter((x) => x !== null));
   const withWindow = deliveredTrips.filter((t) => t.window_end);
   const onTime = withWindow.filter((t) => t.delivered_at <= t.window_end).length;
-  const tripsByStatus = q.all(`SELECT t.status, COUNT(*) n FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.company_id = ?` + (projectFilter ? ' AND o.project_id = ?' : '') + ' GROUP BY t.status', ...[c, projectFilter].filter(Boolean));
+  const tripsByStatus = q.all(`SELECT t.status, COUNT(*) n FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.company_id = ?` + PF('o.project_id') + ' GROUP BY t.status', ...[c, ...pfList].filter(Boolean));
   const openEx = q.all("SELECT type, COUNT(*) n FROM exceptions WHERE company_id = ? AND status='open' GROUP BY type", c);
   const needsCarrier = q.all(`SELECT o.id, o.number, (SELECT t.id FROM trips t WHERE t.order_id = o.id LIMIT 1) trip_id FROM orders o WHERE o.company_id = ? AND (o.status = 'rejected'
       OR (o.status = 'pending_carrier' AND NOT EXISTS (SELECT 1 FROM order_offers f WHERE f.order_id = o.id AND f.status = 'pending' AND f.deadline >= ?)))`, c, now());
   const awaitingConfirm = q.get("SELECT COUNT(*) n FROM trip_stops s JOIN trips t ON t.id = s.trip_id WHERE t.company_id = ? AND s.status='delivered'", c).n;
   const lowTanks = tanks.filter((t) => t.book_ml <= t.reorder_ml);
-  const daily = q.all(`SELECT substr(datetime(created_at,'+3 hours'),1,10) d, SUM(quantity_ml) ml FROM fuelings WHERE company_id = ? AND status='approved' AND created_at >= ?` + (projectFilter ? ' AND project_id = ?' : '') + ' GROUP BY d ORDER BY d',
-    ...[c, new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10), projectFilter].filter(Boolean));
+  const daily = q.all(`SELECT substr(datetime(created_at,'+3 hours'),1,10) d, SUM(quantity_ml) ml FROM fuelings WHERE company_id = ? AND status='approved' AND created_at >= ?` + PF('project_id') + ' GROUP BY d ORDER BY d',
+    ...[c, new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10), ...pfList].filter(Boolean));
   const byProject = q.all(`SELECT p.id, p.name, p.code, p.budget_ml, p.budget_halalas, COALESCE(SUM(f.quantity_ml),0) ml, COALESCE(SUM(f.cost_halalas),0) cost, SUM(CASE WHEN f.cost_halalas IS NULL AND f.id IS NOT NULL THEN 1 ELSE 0 END) unknown
-      FROM projects p LEFT JOIN fuelings f ON f.project_id = p.id AND f.status='approved' AND f.created_at BETWEEN ? AND ? WHERE p.company_id = ?` + (projectFilter ? ' AND p.id = ?' : '') + ' GROUP BY p.id ORDER BY ml DESC',
-    ...[from, to, c, projectFilter].filter((x) => x !== null));
+      FROM projects p LEFT JOIN fuelings f ON f.project_id = p.id AND f.status='approved' AND f.created_at BETWEEN ? AND ? WHERE p.company_id = ?` + PF('p.id') + ' GROUP BY p.id ORDER BY ml DESC',
+    ...[from, to, c, ...pfList].filter((x) => x !== null));
   const topAssets = q.all(`SELECT a.id, a.code, a.name, a.category, SUM(f.quantity_ml) ml, COUNT(*) n FROM fuelings f JOIN assets a ON a.id = f.asset_id
-      WHERE f.company_id = ? AND f.status='approved' AND f.created_at BETWEEN ? AND ?` + (projectFilter ? ' AND f.project_id = ?' : '') + ' GROUP BY a.id ORDER BY ml DESC LIMIT 6',
-    ...[c, from, to, projectFilter].filter((x) => x !== null));
+      WHERE f.company_id = ? AND f.status='approved' AND f.created_at BETWEEN ? AND ?` + PF('f.project_id') + ' GROUP BY a.id ORDER BY ml DESC LIMIT 6',
+    ...[c, from, to, ...pfList].filter((x) => x !== null));
   const showMoney = ctx.can('price.view') || ctx.can('finance.view');
   const one = (sql, ...a) => q.get(sql, ...a).n;
   const counts = {
-    projects: one('SELECT COUNT(*) n FROM projects WHERE company_id = ?' + (projectFilter ? ' AND id = ?' : ''), ...[c, projectFilter].filter(Boolean)),
-    sites: one('SELECT COUNT(*) n FROM sites WHERE company_id = ?' + (projectFilter ? ' AND project_id = ?' : ''), ...[c, projectFilter].filter(Boolean)),
-    assets: one("SELECT COUNT(*) n FROM assets WHERE company_id = ? AND status = 'active'" + (projectFilter ? ' AND project_id = ?' : ''), ...[c, projectFilter].filter(Boolean)),
-    active_tags: one("SELECT COUNT(*) n FROM nfc_tags t JOIN assets a ON a.id = t.asset_id WHERE t.company_id = ? AND t.status = 'active'" + (projectFilter ? ' AND a.project_id = ?' : ''), ...[c, projectFilter].filter(Boolean)),
+    projects: one('SELECT COUNT(*) n FROM projects WHERE company_id = ?' + PF('id'), ...[c, ...pfList].filter(Boolean)),
+    sites: one('SELECT COUNT(*) n FROM sites WHERE company_id = ?' + PF('project_id'), ...[c, ...pfList].filter(Boolean)),
+    assets: one("SELECT COUNT(*) n FROM assets WHERE company_id = ? AND status = 'active'" + PF('project_id'), ...[c, ...pfList].filter(Boolean)),
+    active_tags: one("SELECT COUNT(*) n FROM nfc_tags t JOIN assets a ON a.id = t.asset_id WHERE t.company_id = ? AND t.status = 'active'" + PF('a.project_id'), ...[c, ...pfList].filter(Boolean)),
     users: one('SELECT COUNT(DISTINCT user_id) n FROM memberships WHERE company_id = ? AND active = 1', c),
-    active_trips: one(`SELECT COUNT(*) n FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.company_id = ? AND t.status IN ('awaiting_acceptance','awaiting_assignment','assigned','to_loading','at_loading','loaded','to_delivery','at_site','on_hold')` + (projectFilter ? ' AND o.project_id = ?' : ''), ...[c, projectFilter].filter(Boolean)),
+    active_trips: one(`SELECT COUNT(*) n FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.company_id = ? AND t.status IN ('awaiting_acceptance','awaiting_assignment','assigned','to_loading','at_loading','loaded','to_delivery','at_site','on_hold')` + PF('o.project_id'), ...[c, ...pfList].filter(Boolean)),
   };
-  const month = q.get(`SELECT COALESCE(SUM(quantity_ml),0) s FROM fuelings WHERE company_id = ? AND status='approved' AND created_at >= ?` + (projectFilter ? ' AND project_id = ?' : ''),
-    ...[c, new Date(Date.now() - 30 * 864e5).toISOString(), projectFilter].filter(Boolean)).s;
+  const month = q.get(`SELECT COALESCE(SUM(quantity_ml),0) s FROM fuelings WHERE company_id = ? AND status='approved' AND created_at >= ?` + PF('project_id'),
+    ...[c, new Date(Date.now() - 30 * 864e5).toISOString(), ...pfList].filter(Boolean)).s;
   const recent = [
     ...q.all(`SELECT 'fueling' kind, f.id, f.number ref, f.created_at at, f.quantity_ml, a.code subject, u.name actor FROM fuelings f JOIN assets a ON a.id = f.asset_id JOIN users u ON u.id = f.operator_user_id
-        WHERE f.company_id = ? AND f.status = 'approved'` + (projectFilter ? ' AND f.project_id = ?' : '') + ' ORDER BY f.created_at DESC LIMIT 6', ...[c, projectFilter].filter(Boolean)),
+        WHERE f.company_id = ? AND f.status = 'approved'` + PF('f.project_id') + ' ORDER BY f.created_at DESC LIMIT 6', ...[c, ...pfList].filter(Boolean)),
     ...q.all(`SELECT 'trip' kind, t.id, t.number ref, e.received_at at, e.to_status status, NULL quantity_ml, ca.name_ar subject, u.name actor FROM trip_events e JOIN trips t ON t.id = e.trip_id
         JOIN companies ca ON ca.id = t.carrier_id LEFT JOIN users u ON u.id = e.actor_user_id WHERE t.company_id = ? AND e.to_status IS NOT NULL ORDER BY e.received_at DESC LIMIT 6`, c),
   ].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 8).map((r) => ({ ...r, status_ar: r.status ? TRIP_STATUS_AR[r.status] : undefined }));

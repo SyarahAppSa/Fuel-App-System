@@ -1,5 +1,6 @@
 // الفوترة ومستحقات الناقلين: فاتورة للعميل ومستحق للناقل لكل رحلة مسلّمة (مرة واحدة)
 import { q, tx, uid, now, nextNumber, audit, HttpError } from '../db.js';
+import * as Pay from './payments.js';
 
 const addDays = (iso, d) => new Date(new Date(iso).getTime() + d * 864e5).toISOString();
 
@@ -13,10 +14,12 @@ export function onTripDelivered(trip, at = now()) {
   const transport = Math.round((snap.base_halalas || 0) * share);
   const fee = Math.round((snap.platform_fee_halalas || 0) * share);
   const vat = Math.round((transport + fee) * 0.15);
+  const invId = uid('inv_');
   q.run(`INSERT INTO invoices(id,number,client_id,carrier_id,order_id,trip_id,transport_halalas,platform_fee_halalas,vat_halalas,total_halalas,issued_at,due_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    uid('inv_'), nextNumber('invoice', 'FA-INV'), o.company_id, trip.carrier_id, o.id, trip.id, transport, fee, vat, transport + fee + vat, at, addDays(at, 30));
+    invId, nextNumber('invoice', 'FA-INV'), o.company_id, trip.carrier_id, o.id, trip.id, transport, fee, vat, transport + fee + vat, at, addDays(at, 30));
   q.run('INSERT INTO carrier_settlements(id,number,carrier_id,trip_id,amount_halalas,due_at) VALUES (?,?,?,?,?,?)',
     uid('set_'), nextNumber('settlement', 'FA-SET'), trip.carrier_id, trip.id, transport, addDays(at, 15));
+  Pay.onInvoiceIssued(invId); // سداد فوري من المحفظة أو استحقاق حسب أيام الآجل
 }
 
 export function payInvoice(ctx, id, amountSar) {

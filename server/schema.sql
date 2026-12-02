@@ -767,3 +767,86 @@ CREATE TABLE IF NOT EXISTS maintenance_events (
   done_by TEXT,
   done_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- ===== المستخدمون والدعوات =====
+CREATE TABLE IF NOT EXISTS invitations (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  email TEXT NOT NULL,
+  name TEXT,
+  phone TEXT,
+  role TEXT NOT NULL,
+  scope_branch_id TEXT,
+  scope_project_id TEXT,
+  token TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','revoked','expired')),
+  invited_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at TEXT NOT NULL,
+  accepted_at TEXT,
+  membership_id TEXT
+);
+
+-- ===== نقاط تحميل أرامكو المؤهلة لكل عميل =====
+CREATE TABLE IF NOT EXISTS client_loading_points (
+  client_id TEXT NOT NULL REFERENCES companies(id),
+  loading_point_id TEXT NOT NULL REFERENCES loading_points(id),
+  products TEXT NOT NULL,           -- أنواع الوقود المؤهلة مفصولة بفواصل
+  aramco_customer_no TEXT,
+  PRIMARY KEY (client_id, loading_point_id)
+);
+
+-- ===== المحفظة: حساب رئيسي وفروع، دفتر حركات غير قابل للتعديل =====
+CREATE TABLE IF NOT EXISTS wallet_ledger (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  branch_id TEXT,                   -- NULL = المحفظة الرئيسية
+  kind TEXT NOT NULL CHECK (kind IN ('topup','allocate','return','hold','release','capture','withdraw')),
+  amount_halalas INTEGER NOT NULL,  -- موجب يزيد المتاح، سالب ينقصه
+  ref_type TEXT, ref_id TEXT,
+  note TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_wallet_company ON wallet_ledger(company_id, branch_id);
+CREATE TABLE IF NOT EXISTS wallet_topups (
+  id TEXT PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  amount_halalas INTEGER NOT NULL CHECK (amount_halalas > 0),
+  method TEXT NOT NULL DEFAULT 'bank_transfer',
+  bank_ref TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  requested_by TEXT, decided_by TEXT, decided_at TEXT, decision_note TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- ===== الدفع الآجل =====
+CREATE TABLE IF NOT EXISTS credit_accounts (
+  company_id TEXT PRIMARY KEY REFERENCES companies(id),
+  limit_halalas INTEGER NOT NULL CHECK (limit_halalas >= 0),
+  terms_days INTEGER NOT NULL CHECK (terms_days BETWEEN 1 AND 180),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended')),
+  approved_by TEXT, approved_at TEXT, note TEXT
+);
+CREATE TABLE IF NOT EXISTS credit_branch_caps (
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  cap_halalas INTEGER NOT NULL CHECK (cap_halalas >= 0),
+  PRIMARY KEY (company_id, branch_id)
+);
+
+-- ===== تفويض الحجز لدى أرامكو =====
+CREATE TABLE IF NOT EXISTS aramco_authorizations (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  aramco_customer_no TEXT NOT NULL,
+  authorized_name TEXT NOT NULL,
+  letter_file_id TEXT,
+  branches TEXT,                    -- فروع مشمولة (فارغ = كل الفروع)
+  loading_points TEXT,              -- نقاط مشمولة (فارغ = كل النقاط المؤهلة)
+  valid_until TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','revoked')),
+  submitted_by TEXT, reviewed_by TEXT, reviewed_at TEXT, review_note TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
