@@ -169,11 +169,27 @@ function Shell({ me, reloadMe, openDemo }) {
   );
 }
 
+const PORTALS = {
+  '/portal/admin': { email: 'admin@fuelapp.demo', home: '/' },
+  '/portal/company': { email: 'client1@fuelapp.demo', home: '/' },
+  '/portal/carrier': { email: 'carrier1@fuelapp.demo', home: '/' },
+  '/portal/driver': { email: 'driver1@fuelapp.demo', home: '/' },
+  '/portal/site': { email: 'receiver1@fuelapp.demo', home: '/' },
+};
+
 function App() {
   const path = usePath();
   const [me, setMe] = useState(undefined);
   const [open, setOpen] = useState(false);
   const load = async () => {
+    // روابط مباشرة لكل بوابة: /portal/admin · /portal/company · /portal/carrier · /portal/driver
+    const portal = PORTALS[location.pathname.replace(/\/+$/, '')];
+    if (portal) {
+      const cfg = await api('/demo/config').catch(() => ({ open: false }));
+      setOpen(cfg.open);
+      if (cfg.open) { try { await demoEnter(portal.email); history.replaceState(null, '', portal.home); } catch { return setMe(null); } }
+      else { auth.token = null; history.replaceState(null, '', '/?email=' + encodeURIComponent(portal.email)); return setMe(null); }
+    }
     if (!auth.token) {
       const cfg = await api('/demo/config').catch(() => ({ open: false }));
       setOpen(cfg.open);

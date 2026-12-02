@@ -6,7 +6,7 @@ import { PalettePicker } from '../ui.jsx';
 const TYPE = { client: ['الشركات العميلة', Building2], carrier: ['الناقلون والسائقون', Truck], platform: ['إدارة فيول آب', ShieldCheck] };
 
 export default function Login({ onDone, open }) {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => new URLSearchParams(location.search).get('email') || '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const demo = useApi('/demo-accounts');
