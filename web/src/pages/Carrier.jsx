@@ -4,6 +4,7 @@ import { Logo } from './NewOrder.jsx';
 import { api, useApi, navigate, liters, sar, dOnly, fail, toast, PRODUCTS, TRIP_TONE } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Kpi } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
+import { Briefing } from './Operations.jsx';
 
 export function CarrierOverview() {
   const me = useMe();
@@ -15,6 +16,7 @@ export function CarrierOverview() {
   return (
     <>
       <Title sub={me.company.name}>لوحة الناقل</Title>
+      <div className="mb"><Briefing /></div>
       <div className="grid g4">
         <Kpi icon={Route} label="طلبات بانتظار القبول" value={by.awaiting_acceptance || 0} tone={by.awaiting_acceptance ? 'warn' : undefined} onClick={() => navigate('/trips')} />
         <Kpi icon={Truck} label="بانتظار الإسناد / قيد التنفيذ" value={`${by.awaiting_assignment || 0} / ${active}`} onClick={() => navigate('/trips')} />

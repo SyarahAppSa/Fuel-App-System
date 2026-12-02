@@ -107,6 +107,7 @@ export function DriverTrip({ id }) {
         {t.stops.map((s) => (
           <Card key={s.id} title={`التسليم ${s.seq}: ${s.site_name}`} icon={<MapPin size={16} />} actions={s.lat && <a className="btn sm" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`}><Navigation size={14} /> ملاحة</a>}>
             <SiteAccess s={s} />
+            {s.slot_start && <div className="mb"><Chip tone="info">موعد دخول الموقع {dt(s.slot_start)}</Chip></div>}
             <dl className="kv"><dt>الكمية</dt><dd className="num">{liters(s.requested_ml)} لتر · {s.mode === 'direct' ? 'تزويد مباشر للمعدات' : 'تفريغ في خزان'}</dd>
               <dt>المستلم</dt><dd>{s.receiver_name} {s.receiver_phone && <a href={'tel:' + s.receiver_phone} className="chip info"><Phone size={12} /> اتصال</a>}</dd>
               <dt>الحالة</dt><dd><Chip tone={{ delivered: 'brand', confirmed: 'good', disputed: 'bad' }[s.status]}>{{ pending: 'لم يصل', arrived: 'في الموقع', delivered: 'سُلّم — بانتظار المستلم', confirmed: 'أكد المستلم', disputed: 'اعتراض' }[s.status]}</Chip></dd></dl>

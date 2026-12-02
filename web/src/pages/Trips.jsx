@@ -4,6 +4,7 @@ import { api, useApi, navigate, liters, sar, dt, ago, fail, toast, query, auth, 
 import { Card, Chip, Spinner, Empty, Modal, Field, Alert, Steps } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
 import { Stars } from './Booking.jsx';
+import { SlotPicker } from './Operations.jsx';
 import { Repeat, Star as StarI, Navigation, Clock } from 'lucide-react';
 
 function CounterModal({ trip, onClose, onDone }) {
@@ -125,6 +126,7 @@ export function TripDetail({ id }) {
   if (!t) return <Spinner />;
   const isCarrier = me.company.type === 'carrier';
   const isClient = me.company.type === 'client';
+  const isDriverView = me.role === 'driver';
   const act = async (path, body, msg) => { try { await api(path, { method: 'POST', body }); toast(msg); r.reload(); } catch (e) { fail(e); } };
   const idx = t.status === 'under_review' ? ORDER.indexOf('delivered') + 0.5 : ORDER.indexOf(t.status);
   const done = FLOW.map((f) => f[0]).filter((k) => t.status === 'closed' || ORDER.indexOf(k) < idx);
@@ -152,6 +154,7 @@ export function TripDetail({ id }) {
         {isCarrier && ['awaiting_assignment', 'assigned'].includes(t.status) && <button className="btn primary" onClick={() => setModal({ type: 'assign' })}><UserCheck size={16} /> {t.vehicle_id ? 'إعادة الإسناد' : 'إسناد مركبة وسائق'}</button>}
         {isClient && can(me, 'order.create') && ['awaiting_acceptance', 'awaiting_assignment', 'assigned'].includes(t.status) &&
           <button className="btn danger" onClick={() => { const reason = prompt('سبب الإلغاء'); if (reason) act(`/trips/${t.id}/cancel`, { reason }, 'أُلغيت الرحلة وحُرر الحجز'); }}><Ban size={16} /> إلغاء</button>}
+        {!isDriverView && <button className="btn" onClick={() => navigate(`/trips/${t.id}/chain`)}><Link2 size={16} /> سجل الشحنة</button>}
         <a className="btn" href={`/api/trips/${t.id}/report?token=${auth.token}`} target="_blank" rel="noreferrer"><Printer size={16} /> تقرير التوثيق (PDF)</a>
       </div>
       {!['cancelled', 'rejected'].includes(t.status) && <div className="card mb" style={{ padding: '16px 16px 10px' }}><Steps steps={FLOW.map(([key, label]) => ({ key, label }))} current={t.status} done={done} /></div>}
@@ -184,6 +187,8 @@ export function TripDetail({ id }) {
                 <Chip tone={{ confirmed: 'good', disputed: 'bad', delivered: 'warn' }[s.status]}>{{ pending: 'لم يصل', arrived: 'وصل', delivered: 'بانتظار التأكيد', confirmed: 'مؤكد', disputed: 'معترض' }[s.status]}</Chip>
               </>}>
               {(isCarrier || isClient) && s.receiver_name && <SiteAccess s={s} />}
+              {((isClient && can(me, 'order.create', 'receipt.confirm', 'org.manage')) || (isCarrier && t.carrier_id === me.company.id && t.status !== 'awaiting_acceptance')) && !s.delivered_ml && ['awaiting_assignment', 'assigned', 'to_loading', 'at_loading', 'loaded', 'to_delivery'].includes(t.status) && <SlotPicker trip={t} stop={s} onDone={r.reload} />}
+              {s.slot_start && (s.delivered_ml || !['awaiting_assignment', 'assigned', 'to_loading', 'at_loading', 'loaded', 'to_delivery'].includes(t.status)) && <div className="small mb"><Chip tone="info">موعد الدخول {dt(s.slot_start)}</Chip></div>}
               <div className="grid g2 mb">
                 <dl className="kv"><dt>المطلوبة</dt><dd className="num">{liters(s.requested_ml)} لتر</dd><dt>المسلّمة</dt><dd><span className="num">{liters(s.delivered_ml)}</span> {s.measure_method && <span className="tiny muted">({s.measure_method})</span>}</dd>{s.returned_ml ? <><dt>المرتجعة</dt><dd className="num">{liters(s.returned_ml)}</dd></> : null}</dl>
                 <dl className="kv"><dt>المستلم</dt><dd>{s.receiver_name || <span className="muted small">يظهر بعد القبول</span>} <span className="tiny muted">{s.receiver_phone}</span></dd>

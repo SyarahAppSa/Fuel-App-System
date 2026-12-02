@@ -6,6 +6,7 @@ import {
 import { useApi, navigate, liters, sar, n, dt, ago, EXC_TYPE, CATEGORY } from '../lib.js';
 import { Card, Kpi, Bars, TankGauge, Meter, Spinner, Empty, Donut, SERIES } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
+import { Briefing } from './Operations.jsx';
 
 const RENEWAL = '2026-12-30T23:59:59+03:00';
 function Countdown() {
@@ -40,6 +41,7 @@ export default function Dashboard() {
     <>
       <Title sub={`آخر تحديث ${dt(d.generated_at)}`}>لوحة التحكم</Title>
       <div className="stack" style={{ gap: 18 }}>
+        <Briefing />
         {/* الباقة */}
         <div className="plan">
           <div className="grow">

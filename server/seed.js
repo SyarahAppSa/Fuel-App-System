@@ -294,6 +294,7 @@ async function seedHistory({ ctx, admin, supervisor }) {
   await seedOps({ ctx, procure, admin, supervisor, receiver, driver1, driver2, dispatcher });
   normalizeTimes();
   seedBooking();
+  seedSiteOps();
 }
 
 /** بيانات تجربة الحجز: بطاقة دخول الموقع، مفضلو المشاريع، وتقييمات رحلات موثقة */
@@ -467,4 +468,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await seedDemo();
   q.run('DELETE FROM sessions');
   console.log('✓ تم إنشاء البيانات التجريبية. كلمة المرور لكل الحسابات:', DEMO_PASSWORD);
+}
+
+/** بيانات إعادة الهيكلة: طلبات متكررة، خطط صيانة، حدود شهرية، ومواعيد دخول */
+function seedSiteOps() {
+  const by = q.get("SELECT id FROM users WHERE email = 'procure1@fuelapp.demo'")?.id;
+  const d = (n) => new Date(Date.now() + n * 864e5 + 3 * 3600e3).toISOString().slice(0, 10);
+  q.run(`INSERT INTO recurring_orders(id,company_id,site_id,tank_id,mode,loading_point_id,product,carrier_id,quantity_ml,every_days,window_start,window_end,next_date,created_by) VALUES
+    ('rec_1','co_cli1','sit_1','tnk_1','tank','lp_ryd','diesel','co_car1',?,7,'07:00','13:00',?,?), ('rec_2','co_cli1','sit_2','tnk_2','tank','lp_ryd','diesel',NULL,?,14,'08:00','14:00',?,?)`, ML(20000), d(1), by, ML(15000), d(6), by);
+  const meter = (code) => q.get("SELECT a.id, MAX(f.meter_value) v FROM assets a LEFT JOIN fuelings f ON f.asset_id = a.id WHERE a.code = ? GROUP BY a.id", code);
+  for (const [code, title, every, back] of [['EX-336-01', 'تغيير زيت المحرك والفلاتر', 250, 245], ['EX-336-01', 'فحص الهيدروليك', 1000, 400], ['LD-950-02', 'تغيير زيت المحرك والفلاتر', 250, 120], ['GEN-500-04', 'صيانة المولد الدورية', 500, 497], ['VH-HLX-05', 'صيانة دورية', 10000, 3000]]) {
+    const a = meter(code); if (!a?.v) continue;
+    q.run('INSERT INTO maintenance_plans(id,company_id,asset_id,title,every_value,last_done_value,last_done_at) VALUES (?,?,?,?,?,?,?)', uid('mp_'), 'co_cli1', a.id, title, every, Math.round(a.v - back), new Date(Date.now() - 20 * 864e5).toISOString());
+  }
+  const up = q.get("SELECT st.id, t.window_start FROM trip_stops st JOIN trips t ON t.id = st.trip_id WHERE t.company_id = 'co_cli1' AND t.status IN ('assigned','awaiting_assignment') AND st.site_id = 'sit_1' ORDER BY t.window_start LIMIT 1");
+  if (up) { const h = new Date(up.window_start); h.setUTCMinutes(0, 0, 0); q.run('UPDATE trip_stops SET slot_start = ? WHERE id = ?', h.toISOString(), up.id); }
 }

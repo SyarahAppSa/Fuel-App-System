@@ -169,7 +169,7 @@ export function decideCounter(ctx, counterId, accept, note) {
 /* ------------------------------------------------------------------ */
 /* صفحة المشروع وصفحة الموقع                                             */
 /* ------------------------------------------------------------------ */
-function daysLeft(tankId, bookMl) {
+export function daysLeft(tankId, bookMl) {
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   const used = -q.get("SELECT COALESCE(SUM(quantity_ml),0) s FROM fuel_movements WHERE tank_id = ? AND status = 'approved' AND quantity_ml < 0 AND kind IN ('issue','transfer_out') AND effective_at >= ?", tankId, since).s;
   const daily = used / 14;

@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import './styles.css';
 import { api, auth, usePath, navigate, match, useApi, ago, demoEnter, fail, applyPalette, getPalette } from './lib.js';
@@ -29,35 +29,45 @@ import { AdminHome, AdminRecords, AdminCompanies, AdminCompany, AdminSearch, Adm
 import Receipt from './pages/Receipt.jsx';
 import Soon from './pages/Soon.jsx';
 import Contracts from './pages/Contracts.jsx';
+import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
 
 
 const CLIENT_NAV = [
-  { grp: 'التشغيل' },
+  { grp: 'مركز القيادة' },
   { to: '/', label: 'نظرة عامة', icon: LayoutDashboard },
-  { to: '/orders/new', label: 'طلبات النقل والتوريد', icon: FileText, cap: 'order.create' },
+  { grp: 'النقل' },
+  { to: '/orders/new', label: 'طلب نقل جديد', icon: FileText, cap: 'order.create' },
   { to: '/trips', label: 'الرحلات', icon: Truck, cap: 'order.view' },
+  { to: '/recurring', label: 'الطلبات المتكررة', icon: Repeat, cap: 'order.view' },
   { to: '/carriers', label: 'دليل الناقلين', icon: Building2, cap: ['order.create', 'order.view'] },
-  { to: '/projects', label: 'المشاريع والمواقع', icon: MapPin, cap: 'asset.view' },
-  { grp: 'الوقود والأصول' },
-  { to: '/assets', label: 'المعدات والمركبات', icon: Tractor, cap: 'asset.view' },
-  { to: '/nfc', label: 'شرائح NFC', icon: Nfc, cap: 'nfc.manage' },
-  { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
-  { to: '/tanks', label: 'الخزانات والمخزون', icon: Container, cap: 'inventory.view' },
-  { grp: 'الإدارة' },
   { to: '/contracts', label: 'العقود والباقات', icon: FileSignature, cap: ['order.create', 'report.view', 'finance.view'] },
-  { to: '/approvals', label: 'الموافقات', icon: CheckSquare, cap: ['exception.decide', 'fueling.view'] },
+  { grp: 'الموقع والمعدات' },
+  { to: '/projects', label: 'المشاريع والمواقع', icon: MapPin, cap: 'asset.view' },
+  { to: '/tanks', label: 'الخزانات والمخزون', icon: Container, cap: 'inventory.view' },
+  { to: '/forecast', label: 'توقع النفاد', icon: Gauge, cap: 'inventory.view' },
+  { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
+  { to: '/equipment', label: 'المعدات والاستهلاك', icon: Activity, cap: 'asset.view' },
+  { to: '/assets', label: 'سجل المعدات', icon: Tractor, cap: 'asset.view' },
+  { to: '/nfc', label: 'شرائح NFC', icon: Nfc, cap: 'nfc.manage' },
+  { grp: 'المالية والرقابة' },
+  { to: '/finance', label: 'المالية والمطابقة', icon: Wallet, cap: 'finance.view' },
+  { to: '/budgets', label: 'الميزانيات', icon: PiggyBank, cap: 'report.view' },
+  { to: '/approvals', label: 'الموافقات والاستثناءات', icon: CheckSquare, cap: ['exception.decide', 'fueling.view'] },
   { to: '/reports', label: 'التقارير', icon: BarChart3, cap: ['report.view', 'inventory.view'] },
-  { to: '/finance', label: 'المالية', icon: Wallet, soon: true },
   { to: '/settings', label: 'الإعدادات', icon: Cog, cap: 'org.manage' },
 ];
 const CARRIER_NAV = [
-  { grp: 'الناقل' },
+  { grp: 'مركز القيادة' },
   { to: '/', label: 'نظرة عامة', icon: LayoutDashboard },
+  { grp: 'التشغيل' },
   { to: '/trips', label: 'الطلبات والرحلات', icon: Route },
-  { to: '/fleet', label: 'الأسطول والأسعار', icon: Truck },
+  { to: '/calendar', label: 'تقويم الأسطول', icon: CalendarDays },
   { to: '/quotes', label: 'طلبات عروض الأسعار', icon: FileText },
+  { grp: 'الأعمال' },
+  { to: '/fleet', label: 'الأسطول والأسعار', icon: Truck },
   { to: '/contracts', label: 'العقود والباقات والسعة', icon: FileSignature },
+  { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
 ];
 const DRIVER_NAV = [{ grp: 'السائق' }, { to: '/', label: 'رحلاتي', icon: Truck }];
 const RECEIVER_NAV = [{ grp: 'مستلم الموقع' }, { to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }];
@@ -68,14 +78,14 @@ const ADMIN_NAV = [{ grp: 'إدارة فيول آب' }, { to: '/', label: 'مر�
 function routes(me) {
   const t = me.company.type, role = me.role;
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
-    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/approvals', Admin], ['/trips', TripList], ['/trips/:id', TripDetail]];
+    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/approvals', Admin], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Soon],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }

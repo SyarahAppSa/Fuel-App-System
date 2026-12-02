@@ -411,3 +411,27 @@ dd.num { display: block; direction: ltr; text-align: right; }
 .pal-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; background: none; border-radius: 10px; cursor: pointer; font-size: 13px; text-align: start; }
 .pal-menu button:hover, .pal-menu button.on { background: var(--brand-softer); }
 .pal-menu .sw { width: 34px; height: 18px; border-radius: 9px; flex-shrink: 0; }
+
+/* ===== إعادة الهيكلة: الملخص، المسار، التقويم، المواعيد ===== */
+.brief { background: linear-gradient(135deg, var(--surface), var(--brand-softer, var(--surface-2))); }
+.brief-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.brief-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+.brief-item:hover { border-color: var(--brand); transform: translateY(-1px); }
+.brief-item .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--info); flex-shrink: 0; }
+.brief-item.bad .dot { background: var(--bad); } .brief-item.warn .dot { background: var(--warn); } .brief-item.good .dot { background: var(--good); }
+.funnel { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.funnel-step { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font: inherit; color: inherit; }
+.slot:hover:not(:disabled) { border-color: var(--brand); }
+.slot.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.slot.full { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+table.cal td, table.cal th { vertical-align: top; min-width: 112px; }
+table.cal td:first-child, table.cal th:first-child { min-width: 120px; position: sticky; right: 0; background: var(--surface); z-index: 1; }
+table.cal .today { background: var(--brand-softer, var(--surface-2)); }
+.cal-trip { display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 8px; margin-bottom: 4px; font-size: 11.5px; background: var(--info-soft); color: var(--info); text-decoration: none; }
+.cal-trip.good { background: var(--good-soft); color: var(--good); } .cal-trip.warn { background: var(--warn-soft); color: var(--warn); } .cal-trip.bad { background: var(--bad-soft); color: var(--bad); } .cal-trip.brand { background: var(--brand-soft); color: var(--brand-2); }
+.cal-trip span { color: var(--text-2); font-size: 10.5px; }
+.cal-free { font-size: 11px; color: var(--muted); }
+.nav-ws { font-size: 10.5px; letter-spacing: .3px; }
+@media (max-width: 640px) { .brief-grid { grid-template-columns: 1fr; } .funnel { grid-template-columns: repeat(2, 1fr); } }

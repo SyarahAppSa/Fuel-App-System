@@ -727,3 +727,43 @@ CREATE TABLE IF NOT EXISTS offer_counters (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   decided_by TEXT, decided_at TEXT, decision_note TEXT
 );
+
+-- ===== إعادة الهيكلة: الموقع والمعدات =====
+CREATE TABLE IF NOT EXISTS recurring_orders (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  site_id TEXT NOT NULL REFERENCES sites(id),
+  tank_id TEXT REFERENCES tanks(id),
+  mode TEXT NOT NULL DEFAULT 'tank' CHECK (mode IN ('tank','direct')),
+  loading_point_id TEXT NOT NULL REFERENCES loading_points(id),
+  product TEXT NOT NULL,
+  carrier_id TEXT REFERENCES companies(id),
+  quantity_ml INTEGER NOT NULL,
+  every_days INTEGER NOT NULL CHECK (every_days BETWEEN 1 AND 60),
+  window_start TEXT, window_end TEXT,
+  next_date TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  last_order_id TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS maintenance_plans (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  asset_id TEXT NOT NULL REFERENCES assets(id),
+  title TEXT NOT NULL,
+  every_value REAL NOT NULL,          -- كل كم ساعة تشغيل / كم كيلومتر
+  last_done_value REAL NOT NULL DEFAULT 0,
+  last_done_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS maintenance_events (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES maintenance_plans(id),
+  company_id TEXT NOT NULL,
+  asset_id TEXT NOT NULL,
+  meter_value REAL,
+  note TEXT,
+  done_by TEXT,
+  done_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);

@@ -28,6 +28,10 @@ function migrate(d) {
   const sc = cols('sites');
   for (const c of ['gate_lat REAL', 'gate_lng REAL', 'receiving_hours TEXT', 'receiving_days TEXT', 'access_updated_at TEXT', 'access_updated_by TEXT']) if (!sc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE sites ADD COLUMN ${c}`);
   if (!cols('companies').includes('logo_file_id')) d.exec('ALTER TABLE companies ADD COLUMN logo_file_id TEXT');
+  if (!cols('sites').includes('max_trucks_per_hour')) d.exec('ALTER TABLE sites ADD COLUMN max_trucks_per_hour INTEGER NOT NULL DEFAULT 2');
+  const tsc = cols('trip_stops');
+  for (const c of ['slot_start TEXT', 'slot_set_by TEXT']) if (!tsc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE trip_stops ADD COLUMN ${c}`);
+  if (!cols('orders').includes('recurring_id')) d.exec('ALTER TABLE orders ADD COLUMN recurring_id TEXT');
 }
 
 export function getDb() {

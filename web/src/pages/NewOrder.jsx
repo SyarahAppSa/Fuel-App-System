@@ -81,6 +81,16 @@ export function NewOrder() {
   const [busy, setBusy] = useState(false);
   const idem = useMemo(() => opId(), []);
 
+  const recur = useApi(qp.recurring ? `/recurring/${qp.recurring}/prefill` : null);
+  useEffect(() => { // طلب من جدول متكرر: كل البيانات جاهزة
+    if (!recur.data) return; const p = recur.data;
+    setD((x) => ({ ...x, loading_point_id: p.loading_point_id, product: p.product, date: p.date, window_start: p.window_start, window_end: p.window_end, stops: p.stops, recurring_id: p.recurring_id }));
+    if (p.carrier_id) setCmp([p.carrier_id]);
+  }, [recur.data]);
+  useEffect(() => { // من توقع النفاد: الموقع والخزان والكمية المقترحة
+    if (!org || !qp.tank) return; const t = org.tanks.find((x) => x.id === qp.tank); if (!t) return;
+    setD((x) => ({ ...x, product: t.product, stops: [{ site_id: t.site_id, mode: 'tank', tank_id: t.id, quantity_liters: qp.qty || '' }] }));
+  }, [org]);
   useEffect(() => { // طلب لمشروع محدد: اختر أول موقع فيه وخزانه
     if (!org || !qp.project || d.stops[0].site_id) return;
     const s = org.sites.find((x) => x.project_id === qp.project); if (!s) return;
@@ -129,6 +139,8 @@ export function NewOrder() {
     <>
       <Title sub={reofferId ? `إعادة طرح الطلب ${ctxo.data?.number || ''} على ناقل آخر — بنفس البيانات والمستند` : 'حدد الطلب، اختر شركة النقل، ثم أرسل'}>{reofferId ? 'اختر ناقلًا آخر' : 'طلب نقل جديد'}</Title>
       <div className="card mb" style={{ padding: '16px 16px 10px' }}><Steps steps={STEPS} current={step} done={done} /></div>
+      {d.recurring_id && <div className="mb"><Alert tone="info">طلب من جدول متكرر — بعد الإرسال يتقدم الموعد القادم تلقائيًا.</Alert></div>}
+      {qp.tank && step === 'details' && <div className="mb"><Alert tone="info">الكمية مقترحة من توقع النفاد لتعبئة الخزان حتى 90٪ من سعته بعد احتساب الرحلات القادمة.</Alert></div>}
 
       {step === 'details' && (
         <Card title="تفاصيل الطلب">

@@ -44,5 +44,8 @@ function backup() {
 }
 if (process.env.FUELAPP_BACKUPS !== 'off') { setTimeout(backup, 60_000); setInterval(backup, 6 * 3600_000); }
 
+// تذكير الطلبات المتكررة المستحقة (كل ساعة، والتنبيه لا يتكرر لنفس الموعد)
+import('./services/operations.js').then((Ops) => { const run = () => { try { Ops.notifyDueRecurring(); } catch (e) { console.error('تذكير الطلبات المتكررة:', e.message); } }; setTimeout(run, 30_000); setInterval(run, 3600_000); });
+
 const port = Number(process.env.PORT || 3000);
 createApp().listen(port, () => console.log(`فيول آب يعمل على http://localhost:${port} — البيانات: ${dbFile}`));
