@@ -5,7 +5,7 @@ import { Card, Field, Chip, Steps, Spinner, Alert, Empty, Modal, Meter } from '.
 import { Title } from '../ctx.jsx';
 import { DocumentReview } from './Orders.jsx';
 import { Stars } from './Booking.jsx';
-import { LoadingMap, PaymentPicker } from './Accounts.jsx';
+import { LoadingPointSelect, PaymentPicker } from './Accounts.jsx';
 
 const STEPS = [{ key: 'details', label: 'تفاصيل الطلب' }, { key: 'carrier', label: 'اختر شركة النقل' }, { key: 'summary', label: 'الملخص ومستند أرامكو' }];
 const QR_AR = { pending: 'بانتظار عرض السعر', quoted: 'وصل عرض السعر', declined: 'اعتذر عن التسعير', expired: 'انتهت صلاحية العرض', used: 'استُخدم' };
@@ -147,14 +147,13 @@ export function NewOrder() {
       {step === 'details' && (
         <Card title="تفاصيل الطلب">
           <div className="form-grid">
+            <Field label="نقطة التحميل (المؤهلة لحسابك)"><LoadingPointSelect value={d.loading_point_id} product={d.product} onPick={(p) => setD((x) => ({ ...x, loading_point_id: p.id }))} /></Field>
             <Field label="نوع الوقود"><select className="input" value={d.product} onChange={(e) => setD({ ...d, product: e.target.value })}>{Object.entries(PRODUCTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
             <Field label="تاريخ التسليم"><input type="date" className="input" value={d.date} min={today()} onChange={(e) => setD({ ...d, date: e.target.value })} /></Field>
             <Field label="بداية النافذة"><input type="time" className="input" value={d.window_start} onChange={(e) => setD({ ...d, window_start: e.target.value })} /></Field>
             <Field label="نهاية النافذة"><input type="time" className="input" value={d.window_end} onChange={(e) => setD({ ...d, window_end: e.target.value })} /></Field>
             <Field label="سعر لتر الوقود (ر.س)" hint="لاحتساب تكلفة الصرف؛ اتركه فارغًا إن لم يكن معلومًا"><input type="number" step="0.01" className="input" value={d.fuel_price_per_liter} onChange={(e) => setD({ ...d, fuel_price_per_liter: e.target.value })} /></Field>
           </div>
-          <h4 className="mt" style={{ marginBottom: 10 }}><MapPin size={15} /> نقطة التحميل من أرامكو — {lp ? <span style={{ color: 'var(--brand)' }}>{lp.name}</span> : 'اختر من الخريطة'}</h4>
-          <LoadingMap value={d.loading_point_id} product={d.product} onPick={(p) => setD({ ...d, loading_point_id: p.id })} />
           <h4 className="mt" style={{ marginBottom: 10 }}><MapPin size={15} /> موقع التسليم والكمية</h4>
           {d.stops.map((s, i) => { const tanks = (org?.tanks || []).filter((t) => t.site_id === s.site_id && t.product === d.product); return (
             <div key={i} className="card mb" style={{ padding: 14, background: 'var(--surface-2)' }}><div className="form-grid">

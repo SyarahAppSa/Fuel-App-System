@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import {
   UserPlus, Copy, PauseCircle, PlayCircle, Pencil, X, Wallet as WalletIcon, ArrowDownToLine, ArrowLeftRight, Landmark, CreditCard, ShieldCheck, Clock, Download,
-  Building2, FileSpreadsheet, MapPin, CheckCircle2, AlertTriangle, Fuel, Receipt, Truck, Users, Link2, FileCheck2,
+  Building2, FileSpreadsheet, CheckCircle2, AlertTriangle, Fuel, Receipt, Truck, Users, Link2, FileCheck2,
 } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, n, dt, dOnly, today, fail, toast, auth, PRODUCTS } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Alert, Meter, Kpi } from '../ui.jsx';
@@ -207,45 +205,16 @@ export function WalletPage() {
 }
 
 /* ================================================================== */
-/* خريطة نقاط تحميل أرامكو                                               */
+/* نقطة تحميل أرامكو: قائمة بالنقاط المؤهلة لحساب العميل ونوع الوقود       */
 /* ================================================================== */
-export function LoadingMap({ value, product, onPick }) {
+export function LoadingPointSelect({ value, product, onPick }) {
   const r = useApi('/loading-map');
-  const el = useRef(null), map = useRef(null), layer = useRef(null);
-  const points = r.data || [];
-  useEffect(() => {
-    if (!el.current || map.current) return;
-    map.current = L.map(el.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([24.2, 44.5], 5);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 12, attribution: '© OpenStreetMap' }).addTo(map.current);
-    layer.current = L.layerGroup().addTo(map.current);
-    return () => { map.current?.remove(); map.current = null; };
-  }, []);
-  useEffect(() => {
-    if (!layer.current) return;
-    layer.current.clearLayers();
-    for (const p of points.filter((x) => x.lat)) {
-      const ok = p.eligible && p.eligible_products.includes(product);
-      const sel = p.id === value;
-      const m = L.circleMarker([p.lat, p.lng], { radius: sel ? 13 : 9, weight: sel ? 4 : 2, color: sel ? '#000098' : ok ? '#1baf7a' : '#9aa0b4', fillColor: sel ? '#2a3fe0' : ok ? '#1baf7a' : '#c9ccd8', fillOpacity: 0.85 });
-      m.bindTooltip(`${p.name}${ok ? '' : p.eligible ? ' — الوقود غير مؤهل' : ' — غير مؤهلة لحسابك'}`, { direction: 'top' });
-      if (ok) m.on('click', () => onPick(p));
-      m.addTo(layer.current);
-    }
-  }, [points, value, product]);
-  const ok = points.filter((p) => p.eligible && p.eligible_products.includes(product));
-  return (
-    <div className="lp-map">
-      <div ref={el} className="lp-canvas" />
-      <div className="lp-list">
-        <div className="tiny muted" style={{ marginBottom: 6 }}>النقاط المؤهلة لحسابك ({PRODUCTS[product]})</div>
-        {!r.data ? <Spinner /> : ok.length ? ok.map((p) => (
-          <button type="button" key={p.id} className={'lp-item' + (p.id === value ? ' on' : '')} onClick={() => onPick(p)}>
-            <MapPin size={15} /><span className="grow"><b className="small">{p.name}</b><div className="tiny muted">{p.code} · {p.hours} · {p.eligible_products.map((x) => PRODUCTS[x]).join('، ')}</div></span>{p.id === value && <CheckCircle2 size={16} />}
-          </button>)) : <Alert tone="warn">لا توجد نقطة مؤهلة لهذا الوقود في حسابك.</Alert>}
-        <div className="tiny muted" style={{ marginTop: 8 }}><span className="dotk ok" /> مؤهلة <span className="dotk no" /> غير مؤهلة لحسابك · المواقع على الخريطة تقريبية</div>
-      </div>
-    </div>
-  );
+  const pts = (r.data || []).filter((p) => p.eligible && p.eligible_products.includes(product));
+  useEffect(() => { if (r.data && pts.length && !pts.some((p) => p.id === value)) onPick(pts[0]); }, [r.data, product]);
+  if (!r.data) return <Spinner />;
+  if (!pts.length) return <Alert tone="warn">لا توجد نقطة تحميل مؤهلة لحسابك لهذا الوقود.</Alert>;
+  return <select className="input" value={value} onChange={(e) => onPick(pts.find((p) => p.id === e.target.value))}>
+    {pts.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.code}) — {p.hours}</option>)}</select>;
 }
 
 /* ================================================================== */

@@ -436,17 +436,11 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 .nav-ws { font-size: 10.5px; letter-spacing: .3px; }
 @media (max-width: 640px) { .brief-grid { grid-template-columns: 1fr; } .funnel { grid-template-columns: repeat(2, 1fr); } }
 
-/* ===== خريطة نقاط التحميل وطرق الدفع ===== */
-.lp-map { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
-.lp-canvas { height: 340px; border-radius: 14px; border: 1px solid var(--line); overflow: hidden; direction: ltr; z-index: 0; }
-.lp-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; }
-.lp-item, .pay-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: inherit; font: inherit; color: inherit; }
-.lp-item:hover, .pay-opt:hover { border-color: var(--brand); }
-.lp-item.on, .pay-opt.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-2); }
+/* ===== طرق الدفع ===== */
+.pay-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: inherit; font: inherit; color: inherit; }
+.pay-opt:hover { border-color: var(--brand); }
+.pay-opt.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-2); }
 .pay-opt.off { opacity: .5; cursor: not-allowed; }
-.dotk { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 2px; vertical-align: middle; }
-.dotk.ok { background: #1baf7a; } .dotk.no { background: #c9ccd8; }
-@media (max-width: 860px) { .lp-map { grid-template-columns: 1fr; } .lp-canvas { height: 260px; } }
 
 /* ===== صفحات القوائم الموحدة ===== */
 .statbar { display: inline-flex; align-items: center; gap: 18px; flex-wrap: wrap; background: linear-gradient(135deg, var(--ink, #14163a), var(--brand-2, #1a2bd0)); color: #fff; padding: 10px 18px; border-radius: 14px; font-size: 14px; }
