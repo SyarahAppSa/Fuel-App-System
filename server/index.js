@@ -37,6 +37,10 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
   }
   q.run("UPDATE drivers SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE created_at IS NULL");
   q.run("UPDATE vehicles SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE created_at IS NULL");
+  // نسخة العرض فقط: أمر شراء تجريبي إن لم يوجد (للقواعد التي أنشئت قبل الميزة)
+  if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM purchase_orders LIMIT 1')) {
+    const { seedPurchaseOrders } = await import('./seed.js'); seedPurchaseOrders();
+  }
   // نسخة العرض فقط: رقم ضريبي تجريبي للمنصة حتى تظهر الفاتورة الضريبية ورمزها كاملة
   q.run("UPDATE companies SET vat_number = '310000000000003' WHERE id = 'co_fuelapp' AND is_demo = 1 AND vat_number IS NULL");
 }

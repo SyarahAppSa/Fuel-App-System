@@ -527,7 +527,7 @@ function seedAccounts() {
 }
 
 /** أمر شراء مفتوح بـ300 ألف لتر ديزل موزع على المشروعين، وربط الطلبات القائمة به */
-function seedPurchaseOrders() {
+export function seedPurchaseOrders() {
   const by = q.get("SELECT id FROM users WHERE email = 'procure1@fuelapp.demo'")?.id;
   const d = (n) => new Date(Date.now() + n * 864e5 + 3 * 3600e3).toISOString().slice(0, 10);
   q.run(`INSERT INTO purchase_orders(id,number,company_id,po_ref,title,supplier,product,total_ml,price_halalas_per_l,valid_from,valid_to,alert_pct,status,created_by,created_at)
