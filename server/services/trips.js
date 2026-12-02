@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import * as Pay from './payments.js';
+import * as PO from './purchase.js';
 import { q, tx, uid, now, nextNumber, audit, notify, HttpError, L, ML } from '../db.js';
 import { createReceiptForStop, createDirectBatchForStop } from './inventory.js';
 import * as K from './contracts.js';
@@ -294,6 +295,7 @@ export function createOrder(ctx, body) {
     const tripId = created[0].tripId, tripNo = created[0].tripNo;
     audit(ctx, 'order.create', 'order', orderId, { trips: created.map((x) => x.tripNo), carriers: [rp, ...extras].map((c) => c.carrier_id), total: quote.total_halalas });
     Pay.onOrderCreated(ctx, orderId, body); // الرصيد/الحد ومسار حجز أرامكو — يُلغى الطلب كله إن لم يكفِ
+    PO.onOrderCreated(ctx, orderId, body.po_id || null); // الخصم من أمر الشراء المفتوح
     return { order_id: orderId, order_number: orderNo, trip_id: tripId, trip_number: tripNo, trip_ids: created.map((x) => x.tripId) };
   });
 }

@@ -169,6 +169,10 @@ export function ProjectPage({ id }) {
             <button className="btn sm" disabled={!add} onClick={() => { save([...ids, add]); setAdd(''); }}><Plus size={14} /> إضافة</button></div>}
         </Card>
       </div>
+      {d.purchase_orders?.length > 0 && <Card className="mt" title="ما بقي للمشروع من أوامر الشراء" flush><table className="t"><tbody>{d.purchase_orders.map((po) => (
+        <tr key={po.id} className="click" onClick={() => navigate('/purchase-orders/' + po.id)}><td><b className="num">{po.po_ref}</b><div className="tiny muted">{po.product_ar} · حتى {po.valid_to}</div></td>
+          <td className="small">{po.allocated_ml ? <>الحصة <b className="num">{liters(po.allocated_ml)}</b> لتر</> : 'من غير الموزع'}</td><td className="small">مسلّم <span className="num">{liters(po.delivered_ml)}</span> · محجوز <span className="num">{liters(po.reserved_ml)}</span></td>
+          <td><b className="num" style={{ color: po.available_ml < (po.allocated_ml || Infinity) * 0.15 ? 'var(--bad)' : 'var(--good)' }}>{liters(po.available_ml)}</b> <span className="tiny muted">لتر متاح</span></td></tr>))}</tbody></table></Card>}
       <Card className="mt" title="آخر طلبات المشروع" flush>{d.orders.length ? <table className="t"><tbody>{d.orders.map((o) => <tr key={o.id} className="click" onClick={() => o.trip_id && navigate('/trips/' + o.trip_id)}><td className="num"><b>{o.number}</b></td><td>{o.carrier_name}</td><td className="num">{liters(o.quantity_ml)} لتر</td><td className="small">{dt(o.created_at)}</td></tr>)}</tbody></table> : <Empty />}</Card>
     </>
   );

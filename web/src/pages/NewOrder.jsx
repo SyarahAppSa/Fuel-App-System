@@ -6,6 +6,7 @@ import { Title } from '../ctx.jsx';
 import { DocumentReview } from './Orders.jsx';
 import { Stars } from './Booking.jsx';
 import { LoadingPointSelect, PaymentPicker } from './Accounts.jsx';
+import { PoPicker } from './Purchase.jsx';
 
 const STEPS = [{ key: 'details', label: 'تفاصيل الطلب' }, { key: 'carrier', label: 'اختر شركة النقل' }, { key: 'summary', label: 'الملخص ومستند أرامكو' }];
 const QR_AR = { pending: 'بانتظار عرض السعر', quoted: 'وصل عرض السعر', declined: 'اعتذر عن التسعير', expired: 'انتهت صلاحية العرض', used: 'استُخدم' };
@@ -162,6 +163,7 @@ export function NewOrder() {
               {s.mode === 'tank' && <Field label="الخزان"><select className="input" value={s.tank_id} onChange={(e) => setStop(i, { tank_id: e.target.value })}><option value="">اختر…</option>{tanks.map((t) => <option key={t.id} value={t.id}>{t.code} — فراغ {liters(t.capacity_ml - t.book_ml)} لتر</option>)}</select></Field>}
               <Field label="الكمية (لتر)"><input type="number" className="input" value={s.quantity_liters} onChange={(e) => setStop(i, { quantity_liters: e.target.value })} /></Field>
             </div>{d.stops.length > 1 && <button className="btn sm danger" style={{ marginTop: 8 }} onClick={() => setD({ ...d, stops: d.stops.filter((_, j) => j !== i) })}><Trash2 size={14} /> حذف</button>}</div>); })}
+          <div className="mb" style={{ maxWidth: 560 }}><PoPicker product={d.product} projectId={site0?.project_id} date={d.date} qty={total} value={d.po_id} onChange={(v) => setD((x) => ({ ...x, po_id: v }))} /></div>
           <div className="row"><button className="btn" onClick={() => setD({ ...d, stops: [...d.stops, { site_id: '', mode: 'tank', tank_id: '', quantity_liters: '' }] })}><Plus size={15} /> موقع آخر</button><div className="grow" />
             <span className="muted">الإجمالي <b className="num">{n(total)}</b> لتر</span><button className="btn primary" onClick={toCarrier}><Search size={16} /> اختر شركة النقل</button></div>
         </Card>
@@ -210,6 +212,7 @@ export function NewOrder() {
               <div className="row mb"><Logo name={pick.name} url={pick.logo_url} /><div><b style={{ fontSize: 17 }}>{pick.name}</b><div className="small muted">{pick.on_time_pct == null ? 'لا توجد عينة أداء بعد' : `${pick.on_time_pct}% في الموعد من ${pick.sample} رحلة`} · {pick.trips_done} رحلة منفذة</div></div></div>
               <dl className="kv"><dt>التحميل</dt><dd>{lp?.name}</dd><dt>المنتج</dt><dd>{PRODUCTS[d.product]}</dd><dt>الموعد</dt><dd>{dOnly(d.date + 'T12:00:00Z')} · {d.window_start} – {d.window_end}</dd>
                 <dt>التسليم</dt><dd>{d.stops.map((s, i) => <div key={i}>{org?.sites.find((x) => x.id === s.site_id)?.name} — <span className="num">{n(s.quantity_liters)}</span> لتر ({s.mode === 'tank' ? 'خزان ' + (org?.tanks.find((t) => t.id === s.tank_id)?.code || '') : 'تزويد مباشر'})</div>)}</dd>
+                {d.po_id && <><dt>أمر الشراء</dt><dd className="small">يُخصم من أمر الشراء المختار</dd></>}
                 <dt>الصهريج</dt><dd>{n(pick.suitable_capacity_l)} لتر{pick.trips_needed > 1 ? ` · ${pick.trips_needed} رحلات` : ''}</dd></dl>
             </Card>
             <Card title="مستند أرامكو">

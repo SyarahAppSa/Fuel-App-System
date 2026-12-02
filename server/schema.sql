@@ -850,3 +850,28 @@ CREATE TABLE IF NOT EXISTS aramco_authorizations (
   submitted_by TEXT, reviewed_by TEXT, reviewed_at TEXT, review_note TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- ===== أوامر الشراء المفتوحة =====
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  id TEXT PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  po_ref TEXT NOT NULL,                 -- رقم أمر الشراء لدى العميل
+  title TEXT,
+  supplier TEXT,
+  product TEXT NOT NULL,
+  total_ml INTEGER NOT NULL CHECK (total_ml > 0),
+  price_halalas_per_l INTEGER,
+  valid_from TEXT, valid_to TEXT NOT NULL,
+  alert_pct INTEGER NOT NULL DEFAULT 20,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('draft','active','closed')),
+  note TEXT,
+  created_by TEXT, closed_by TEXT, closed_at TEXT, close_reason TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS po_allocations (
+  po_id TEXT NOT NULL REFERENCES purchase_orders(id),
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  allocated_ml INTEGER NOT NULL CHECK (allocated_ml > 0),
+  PRIMARY KEY (po_id, project_id)
+);

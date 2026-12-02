@@ -462,3 +462,12 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 @media (max-width: 1100px) { .fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .fgrid { grid-template-columns: 1fr; } .fbtns .btn { flex: 1; min-width: 0; } .statbar { gap: 10px; font-size: 12.5px; } .statbar .sb-item b { font-size: 15px; } }
 @media print { .dtable { box-shadow: none; border: 0; } .dtable td, .dtable th { white-space: normal; font-size: 11px; } }
+
+/* ===== أوامر الشراء ===== */
+.pobar { display: flex; width: 100%; border-radius: 99px; overflow: hidden; background: var(--good-soft); }
+.pobar .d { background: var(--brand); } .pobar .r { background: var(--warn); }
+.lg { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; margin-inline-end: 4px; }
+.lg.d { background: var(--brand); } .lg.r { background: var(--warn); } .lg.a { background: var(--good-soft); border: 1px solid var(--good); }
+.po-hero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 18px; }
+.po-num b { font-size: 28px; font-weight: 800; } .po-num.d b { color: var(--brand); } .po-num.r b { color: var(--warn); } .po-num.a b { color: var(--good); }
+@media (max-width: 860px) { .po-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } .po-num b { font-size: 21px; } }

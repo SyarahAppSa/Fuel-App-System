@@ -331,9 +331,9 @@ export function unifiedReport(ctx, f = {}) {
   const W = ow.join(' AND ');
   const ST = { pending_carrier: 'بانتظار الناقل', accepted: 'مقبول', in_progress: 'قيد التنفيذ', completed: 'مكتمل', cancelled: 'ملغى', rejected: 'مرفوض' };
   const showPrice = ctx.can('price.view') || ctx.can('finance.view');
-  const orders = q.all(`SELECT o.*, p.code project_code, b.name branch_name, ca.name_ar carrier_name, lp.name loading_point_name, ad.doc_number, u.name created_by_name
+  const orders = q.all(`SELECT o.*, p.code project_code, b.name branch_name, ca.name_ar carrier_name, lp.name loading_point_name, ad.doc_number, u.name created_by_name, po.po_ref
       FROM orders o LEFT JOIN projects p ON p.id = o.project_id LEFT JOIN branches b ON b.id = p.branch_id LEFT JOIN companies ca ON ca.id = o.carrier_id
-      JOIN loading_points lp ON lp.id = o.loading_point_id LEFT JOIN aramco_documents ad ON ad.id = o.aramco_document_id LEFT JOIN users u ON u.id = o.created_by
+      JOIN loading_points lp ON lp.id = o.loading_point_id LEFT JOIN aramco_documents ad ON ad.id = o.aramco_document_id LEFT JOIN users u ON u.id = o.created_by LEFT JOIN purchase_orders po ON po.id = o.po_id
     WHERE ${W} ORDER BY o.created_at DESC`, ...op).map((o) => ({ ...o, status_ar: ST[o.status], payment_ar: PAYMENT_AR[o.payment_method || 'invoice'], booking_ar: BOOKING_AR[o.aramco_booking_status] || (o.doc_number ? 'المستند مرفق' : '—'),
       total_halalas: showPrice ? JSON.parse(o.price_snapshot_json || '{}').total_halalas ?? null : null, transport_halalas: showPrice ? o.transport_halalas : null }));
   const trips = q.all(`SELECT t.number, t.status, t.planned_start, t.delivered_at, o.number order_number, p.code project_code, b.name branch_name, ca.name_ar carrier_name, v.plate, d.name driver_name,

@@ -1,4 +1,5 @@
 // الدفعة الأولى — تجربة الحجز: دليل الناقلين وملفاتهم، المفضلون لكل مشروع، التقييم، العرض البديل، وصفحات المشروع والموقع
+import { poState } from './purchase.js';
 import { q, tx, uid, now, audit, notify, HttpError, L, ML } from '../db.js';
 import { performance } from './market.js';
 import { quotePrice, planWindow, TRIP_STATUS_AR, missingProofs } from './trips.js';
@@ -216,5 +217,10 @@ export function projectView(ctx, projectId) {
     .map((x) => ({ ...x, logo_url: x.logo_file_id ? `/api/public/logos/${x.carrier_id}` : null }));
   const orders = q.all(`SELECT o.id, o.number, o.status, o.quantity_ml, o.created_at, ca.name_ar carrier_name, (SELECT id FROM trips WHERE order_id = o.id LIMIT 1) trip_id FROM orders o LEFT JOIN companies ca ON ca.id = o.carrier_id WHERE o.project_id = ? ORDER BY o.created_at DESC LIMIT 10`, p.id);
   const used = q.get("SELECT COALESCE(SUM(quantity_ml),0) ml, COALESCE(SUM(cost_halalas),0) cost FROM fuelings WHERE project_id = ? AND status = 'approved'", p.id);
-  return { project: p, sites, preferred, orders, used };
+  const pos = q.all("SELECT * FROM purchase_orders WHERE company_id = ? AND status = 'active' ORDER BY valid_to", ctx.companyId).map((po) => {
+    const s = poState(po); const line = s.projects.find((x) => x.project_id === p.id && !x.from_pool);
+    return { id: po.id, number: po.number, po_ref: po.po_ref, product_ar: s.product_ar, valid_to: po.valid_to, allocated_ml: line?.allocated_ml ?? null, delivered_ml: line?.delivered_ml ?? s.projects.find((x) => x.project_id === p.id)?.delivered_ml ?? 0,
+      reserved_ml: line?.reserved_ml ?? s.projects.find((x) => x.project_id === p.id)?.reserved_ml ?? 0, available_ml: Math.min(s.available_ml, line ? line.available_ml : s.pool_available_ml), from_pool: !line, level: s.level };
+  }).filter((x) => x.allocated_ml || x.available_ml > 0);
+  return { project: p, sites, preferred, orders, used, purchase_orders: pos };
 }

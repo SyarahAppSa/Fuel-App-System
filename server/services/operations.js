@@ -7,6 +7,7 @@ import { TRIP_STATUS_AR, ACTIVE_TRIP } from './trips.js';
 import { PRODUCTS } from './documents.js';
 import { fuelingRows } from './reports.js';
 import { projectScope } from '../auth.js';
+import { poAlerts, optionsFor } from './purchase.js';
 
 const riyadhDate = (d = new Date()) => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
 const addDaysStr = (s, n) => new Date(new Date(s + 'T12:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
@@ -438,6 +439,8 @@ export function briefing(ctx) {
     const fc = tankForecast(ctx);
     const crit = fc.filter((t) => ['critical', 'order_now'].includes(t.level));
     push(crit.length, 'bad', `${crit.length} خزان يحتاج طلبًا اليوم`, crit.map((t) => `${t.code} (${t.days_left ?? '—'} يوم)`).join('، '), '/forecast', crit.length);
+    const pos = poAlerts(ctx);
+    push(pos.length, 'warn', `${pos.length} أمر شراء يحتاج متابعة`, pos.map((p) => `${p.po_ref}: متاح ${L(Math.max(0, p.available_ml)).toLocaleString('en')} لتر${p.level === 'expiring' ? ' · ينتهي ' + p.valid_to : ''}`).join('، '), '/purchase-orders', pos.length);
     const rec = listRecurring(ctx).filter((r) => r.due);
     push(rec.length, 'warn', `${rec.length} طلب متكرر مستحق`, rec.map((r) => `${r.site_name} ${r.next_date}`).join('، '), '/recurring', rec.length);
     const [sc, sp] = scopeSql(ctx, 'o.project_id');

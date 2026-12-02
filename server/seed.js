@@ -296,6 +296,7 @@ async function seedHistory({ ctx, admin, supervisor }) {
   seedBooking();
   seedSiteOps();
   seedAccounts();
+  seedPurchaseOrders();
 }
 
 /** بيانات تجربة الحجز: بطاقة دخول الموقع، مفضلو المشاريع، وتقييمات رحلات موثقة */
@@ -523,4 +524,15 @@ function seedAccounts() {
   // تفويض الحجز لدى أرامكو (معتمد) يغطي فرع الرياض فقط
   q.run("INSERT INTO aramco_authorizations(id,company_id,aramco_customer_no,authorized_name,branches,valid_until,status,submitted_by,reviewed_by,reviewed_at,created_at) VALUES ('aza_1','co_cli1','ARC-778120','م. عبدالرحمن الراشد','br_1',?, 'approved',?,?,?,?)",
     new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10), cadmin, admin, ago(28), ago(29));
+}
+
+/** أمر شراء مفتوح بـ300 ألف لتر ديزل موزع على المشروعين، وربط الطلبات القائمة به */
+function seedPurchaseOrders() {
+  const by = q.get("SELECT id FROM users WHERE email = 'procure1@fuelapp.demo'")?.id;
+  const d = (n) => new Date(Date.now() + n * 864e5 + 3 * 3600e3).toISOString().slice(0, 10);
+  q.run(`INSERT INTO purchase_orders(id,number,company_id,po_ref,title,supplier,product,total_ml,price_halalas_per_l,valid_from,valid_to,alert_pct,status,created_by,created_at)
+    VALUES ('po_1','FA-PO-000001','co_cli1','PO-2026-0418','توريد ديزل للمشاريع — الربع الرابع','أرامكو السعودية','diesel',?,166,?,?,20,'active',?,?)`, ML(300000), d(-45), d(75), by, new Date(Date.now() - 45 * 864e5).toISOString());
+  q.run("INSERT INTO po_allocations(po_id,project_id,allocated_ml) VALUES ('po_1','prj_1',?), ('po_1','prj_2',?)", ML(150000), ML(110000));
+  q.run("UPDATE orders SET po_id = 'po_1' WHERE company_id = 'co_cli1' AND product = 'diesel' AND status NOT IN ('cancelled','rejected')");
+  q.run("INSERT OR IGNORE INTO counters(name,value) VALUES ('purchase_order', 1)");
 }
