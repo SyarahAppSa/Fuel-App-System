@@ -49,6 +49,7 @@ function migrate(d) {
   d.exec('CREATE INDEX IF NOT EXISTS ix_fuelings_dist ON fuelings(dist_trip_id)');
   if (!cols('assets').includes('ref_rate')) d.exec('ALTER TABLE assets ADD COLUMN ref_rate REAL');
   if (!cols('support_sessions').includes('access_id')) { d.exec('ALTER TABLE support_sessions ADD COLUMN access_id TEXT'); d.exec("ALTER TABLE support_sessions ADD COLUMN perms_json TEXT"); }
+  { const wt = cols('wallet_topups'); for (const c of ['bank_account_id', 'transfer_date', 'receipt_path', 'receipt_name', 'receipt_type']) if (!wt.includes(c)) d.exec(`ALTER TABLE wallet_topups ADD COLUMN ${c} TEXT`); }
   if (!cols('notifications').includes('user_id')) d.exec('ALTER TABLE notifications ADD COLUMN user_id TEXT');
   if (!cols('sessions').includes('login_id')) d.exec('ALTER TABLE sessions ADD COLUMN login_id TEXT');
   if (!cols('audit_log').includes('login_id')) d.exec('ALTER TABLE audit_log ADD COLUMN login_id TEXT');

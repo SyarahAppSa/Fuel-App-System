@@ -42,6 +42,7 @@ import { SupportBar, SupportLog, SupportStaff, SupportHome } from './pages/Suppo
 import { UserActivity } from './pages/Activity.jsx';
 import { AssistantWidget, MySupport } from './pages/Assistant.jsx';
 import { SupportInbox } from './pages/SupportInbox.jsx';
+import { TopupPage } from './pages/Topup.jsx';
 
 
 // القائمة الجانبية: عناصر رئيسية قصيرة، وبعضها قائمة فرعية قابلة للطي (مثل لوحة سيارة آب)
@@ -69,6 +70,7 @@ const CLIENT_NAV = [
     { to: '/nfc', label: 'شرائح NFC', cap: 'nfc.manage' }] },
   { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
   { label: 'المالية', icon: Wallet, children: [
+    { to: '/wallet/topup', label: 'شحن المحفظة', cap: ['wallet.manage', 'finance.view'] },
     { to: '/wallet', label: 'المحفظة والدفع الآجل', cap: ['wallet.manage', 'finance.view'] },
     { to: '/invoices', label: 'الفواتير الضريبية', cap: 'finance.view' },
     { to: '/finance', label: 'المطابقة الثلاثية', cap: 'finance.view' },
@@ -154,7 +156,7 @@ function routes(me) {
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/wallet/topup', TopupPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];

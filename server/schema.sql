@@ -1005,3 +1005,9 @@ CREATE TABLE IF NOT EXISTS import_jobs (
   errors_json TEXT, status TEXT NOT NULL DEFAULT 'checked', created_at TEXT NOT NULL, committed_at TEXT, committed_count INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_import_jobs ON import_jobs(company_id, created_at);
+
+-- حسابات فيول آب البنكية التي يحوّل لها العملاء لشحن المحفظة (يديرها الأدمن)
+CREATE TABLE IF NOT EXISTS platform_bank_accounts (
+  id TEXT PRIMARY KEY, bank_name TEXT NOT NULL, beneficiary TEXT NOT NULL, iban TEXT NOT NULL, account_no TEXT, swift TEXT, note TEXT,
+  active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT
+);

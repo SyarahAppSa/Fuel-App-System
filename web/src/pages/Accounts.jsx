@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Wallets } from './Dashboard.jsx';
+import { BankAccountsAdmin } from './Topup.jsx';
 import {
   UserPlus, Copy, PauseCircle, PlayCircle, Pencil, X, Wallet as WalletIcon, ArrowDownToLine, ArrowLeftRight, Landmark, CreditCard, ShieldCheck, Clock, Download,
   Building2, FileSpreadsheet, CheckCircle2, AlertTriangle, Fuel, Receipt, Truck, Users, Link2, FileCheck2,
@@ -142,7 +143,7 @@ export function WalletPage() {
         <Kpi icon={CreditCard} tone={c.status === 'active' ? 'brand' : undefined} label="المتاح من الآجل" value={c.status === 'active' ? S(c.available_halalas) : '—'} unit={c.status === 'active' ? 'ر.س' : ''} foot={c.status === 'active' ? `من حد ${S(c.limit_halalas)} · سداد ${c.terms_days} يومًا` : 'لا يوجد حد آجل'} />
       </div>
       {manage && <div className="filters"><div className="grow" />
-        <button className="btn primary" onClick={() => setModal('topup')}><ArrowDownToLine size={15} /> شحن المحفظة</button>
+        <button className="btn primary" onClick={() => navigate('/wallet/topup')}><ArrowDownToLine size={15} /> شحن المحفظة</button>
         <button className="btn" onClick={() => setModal('allocate')}><ArrowLeftRight size={15} /> توزيع / استرجاع</button>
         <button className="btn" onClick={() => setModal('withdraw')}><Landmark size={15} /> سحب غير المحجوز</button></div>}
       <Wallets data={r.data} />
@@ -328,12 +329,13 @@ export function AdminPayments() {
             <td>{o.aramco_booking_status === 'pending_ops' && can(me, 'platform.manage') && <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}><button className="btn sm primary" onClick={() => book(o)}>تسجيل الحجز</button><button className="btn sm" onClick={() => failBook(o)}>تعذّر</button></div>}</td></tr>)}</tbody></table></div> : <Empty>لا توجد حجوزات في هذه الحالة</Empty>}
       </Card>
       <div className="grid g2 mt">
-        <Card title="طلبات شحن المحافظ" flush>{d.topups.length ? <table className="t"><tbody>{d.topups.map((t) => <tr key={t.id}><td><b className="num">{t.number}</b><div className="tiny muted">{t.company_name}</div></td><td className="num">{S(t.amount_halalas)} ر.س<div className="tiny muted">{t.bank_ref}</div></td>
+        <Card title="طلبات شحن المحافظ" flush>{d.topups.length ? <table className="t"><tbody>{d.topups.map((t) => <tr key={t.id}><td><b className="num">{t.number}</b><div className="tiny muted">{t.company_name}</div></td><td className="num">{S(t.amount_halalas)} ر.س<div className="tiny muted">{t.bank_name ? t.bank_name + ' · ' : ''}{t.bank_ref}{t.transfer_date ? ' · ' + t.transfer_date : ''}</div>{t.has_receipt && <a className="tiny" href={`/api/topups/${t.id}/receipt?token=${auth.token}`} target="_blank" rel="noreferrer">عرض الإيصال</a>}</td>
           <td>{t.status === 'pending' ? (can(me, 'platform.finance') ? <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}><button className="btn sm primary" onClick={() => act(`/admin/topups/${t.id}/approve`, {}, 'أُضيف للمحفظة')}>مطابق</button><button className="btn sm" onClick={() => { const note = prompt('سبب الرفض'); if (note) act(`/admin/topups/${t.id}/reject`, { note }, 'رُفض'); }}>رفض</button></div> : <Chip tone="warn">بانتظار المالية</Chip>) : <Chip tone={t.status === 'approved' ? 'good' : 'bad'}>{t.status === 'approved' ? 'معتمد' : 'مرفوض'}</Chip>}</td></tr>)}</tbody></table> : <Empty>لا توجد طلبات</Empty>}</Card>
         <Card title="تفويضات أرامكو" flush>{d.authorizations.length ? <table className="t"><tbody>{d.authorizations.map((a) => <tr key={a.id}><td><b>{a.company_name}</b><div className="tiny muted num">{a.aramco_customer_no} · {a.authorized_name}</div></td><td className="small">حتى {a.valid_until}</td>
           <td>{a.status === 'pending' && can(me, 'platform.manage') ? <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}><button className="btn sm primary" onClick={() => act(`/admin/aramco-authorizations/${a.id}/approve`, {}, 'اعتُمد التفويض')}>اعتماد</button><button className="btn sm" onClick={() => { const note = prompt('سبب الرفض'); if (note) act(`/admin/aramco-authorizations/${a.id}/reject`, { note }, 'رُفض'); }}>رفض</button></div>
             : <Chip tone={{ approved: 'good', pending: 'warn', rejected: 'bad', revoked: 'bad' }[a.status]}>{{ approved: a.expired ? 'منتهٍ' : 'معتمد', pending: 'قيد المراجعة', rejected: 'مرفوض', revoked: 'ملغى' }[a.status]}</Chip>}</td></tr>)}</tbody></table> : <Empty>لا توجد تفويضات</Empty>}</Card>
       </div>
+      <div className="mt"><BankAccountsAdmin /></div>
       <Card className="mt" title="الحدود الآجلة للعملاء" flush><div className="tscroll"><table className="t">
         <thead><tr><th>العميل</th><th>الحد</th><th>أيام السداد</th><th>المستخدم</th><th>المحجوز</th><th>المتاح</th><th>متأخر</th><th>الحالة</th><th></th></tr></thead>
         <tbody>{d.credit.map((c) => <tr key={c.company_id}><td><b>{c.name}</b></td><td className="num">{c.status === 'none' ? '—' : S(c.limit_halalas)}</td><td>{c.terms_days || '—'}</td><td className="num">{S(c.used_halalas)}</td><td className="num">{S(c.reserved_halalas)}</td><td className="num"><b>{c.status === 'none' ? '—' : S(c.available_halalas)}</b></td>
