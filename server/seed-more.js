@@ -7,6 +7,7 @@ import * as docs from './services/documents.js';
 import * as inv from './services/inventory.js';
 import * as market from './services/market.js';
 import * as booking from './services/booking.js';
+import * as fuel from './services/fueling.js';
 import { sampleAramcoPdf, makePng, PHOTO_COLORS } from './samples.js';
 
 export async function seedMore() {
@@ -82,6 +83,28 @@ export async function seedMore() {
     runTrip({ ...base, date: day(2), liters: 10000, stop: { ...base.stop, quantity_liters: 10000 }, upto: 'new' });
   });
 
+  /* ---------- مصنع الصفوة: معدات وعمليات صرف من الخزان خلال الأيام الماضية ---------- */
+  await step('مصنع الصفوة: معدات وعمليات تزويد', !q.get("SELECT 1 FROM tanks WHERE id = 'tnk_21'") || !!q.get("SELECT 1 FROM fuelings WHERE company_id = 'co_cli2'"), async () => {
+    const add = (id, code, name, cat, serial, meter) => { if (!q.get('SELECT 1 FROM assets WHERE id = ?', id)) q.run(`INSERT INTO assets(id,company_id,code,name,category,fuel_type,plate_or_serial,project_id,site_id,cost_center_id,meter_type,per_tx_limit_ml,daily_limit_ml) VALUES (?,'co_cli2',?,?,?,'diesel',?,'prj_21','sit_21','cc_21',?,?,?)`, id, code, name, cat, serial, meter, ML(1500), ML(3000)); };
+    add('ast_22', 'FLT-2201', 'رافعة شوكية تويوتا 5 طن', 'heavy_equipment', 'TY-5T-2201', 'hours');
+    add('ast_23', 'BLR-2302', 'غلاية البخار الرئيسية', 'fixed', 'BLR-2302', 'hours');
+    add('ast_24', 'TRK-2403', 'شاحنة نقل داخلي', 'vehicle', 'أ ر ص 2403', 'km');
+    const st = JSON.parse(q.get("SELECT settings_json FROM companies WHERE id = 'co_cli2'").settings_json || '{}');
+    q.run("UPDATE companies SET settings_json = ? WHERE id = 'co_cli2'", JSON.stringify({ ...st, allow_manual: true, allow_qr: true }));
+    const sup = ctx('fuel2@fuelapp.demo', 'co_cli2');
+    const meters = { ast_21: 4120, ast_22: 2210, ast_23: 8800, ast_24: 61200 };
+    const plan = [[-9, 'ast_21', 180, 6], [-9, 'ast_22', 60, 8], [-8, 'ast_24', 120, 340], [-7, 'ast_23', 260, 18], [-6, 'ast_21', 150, 5], [-5, 'ast_22', 55, 7],
+      [-4, 'ast_24', 110, 310], [-3, 'ast_23', 240, 16], [-2, 'ast_21', 170, 6], [-1, 'ast_22', 58, 8], [-1, 'ast_24', 125, 355], [0, 'ast_23', 230, 15]];
+    for (const [d, asset, liters, inc] of plan) {
+      meters[asset] += inc;
+      const at = new Date(new Date(day(d) + 'T07:30:00+03:00').getTime() + Math.random() * 6 * 3600e3);
+      const when = new Date(Math.min(at.getTime(), Date.now() - 120e3)).toISOString();
+      const r = fuel.createFueling(sup, { client_op_id: uid('op_'), asset_id: asset, verification: 'manual', manual_reason: 'المعدة بدون شريحة NFC بعد', source_type: 'tank', source_id: 'tnk_21', quantity_liters: liters, meter_value: meters[asset], measure_source: 'pump_meter', captured_at: when });
+      q.run('UPDATE fuelings SET created_at = ?, approved_at = COALESCE(approved_at, ?) WHERE id = ?', when, when, r.id);
+      q.run("UPDATE fuel_movements SET created_at = ?, effective_at = ? WHERE ref_type = 'fueling' AND ref_id = ?", when, when, r.id);
+    }
+  });
+
   /* ---------- ناقلات اليمامة تخدم شركة الراسخ في الرياض ---------- */
   await step('ناقلات اليمامة: رحلات منفذة ومقيّمة وقيد التنفيذ', !!q.get("SELECT 1 FROM trips WHERE carrier_id = 'co_car5'"), async () => {
     const procure = ctx('procure1@fuelapp.demo', 'co_cli1'); const receiver = ctx('receiver1@fuelapp.demo', 'co_cli1');
@@ -109,8 +132,16 @@ export async function seedMore() {
     runTrip({ by: procure, disp, drv: drvCtx, doc, rp: 'rp_c1_ryd', date: day(0), stop: { site_id: tank.site_id, mode: 'tank', tank_id: tank.id, quantity_liters: 9000 }, driver: drvRow.id, vehicle: veh, liters: 9000, upto: 'moving' });
   });
 
+  /* ---------- رحلة بانتظار الإسناد وطلب عرض سعر لدى ناقلات الوسطى ---------- */
+  await step('ناقلات الوسطى: رحلة بانتظار الإسناد', !!q.get("SELECT 1 FROM trips WHERE carrier_id = 'co_car1' AND status = 'awaiting_assignment'"), async () => {
+    const procure = ctx('procure1@fuelapp.demo', 'co_cli1'); const disp = ctx('dispatch1@fuelapp.demo', 'co_car1');
+    const doc = await freshDoc(procure, 'SA-FLA-2026-131520', 'lp_ryd', 'RBP', 'Riyadh Distribution Plant', 80000);
+    const tank = q.get("SELECT id, site_id FROM tanks WHERE company_id = 'co_cli1' AND product = 'diesel' ORDER BY id LIMIT 1");
+    runTrip({ by: procure, disp, drv: null, doc, rp: 'rp_c1_ryd', date: day(1), stop: { site_id: tank.site_id, mode: 'tank', tank_id: tank.id, quantity_liters: 10000 }, liters: 10000, upto: 'accepted' });
+  });
+
   /* ---------- طلب عرض سعر لناقلات النخبة (لا سعر منشور على المسار) ---------- */
-  await step('طلب عرض سعر لناقلات النخبة', !!q.get("SELECT 1 FROM quote_requests"), async () => {
+  await step('طلب عرض سعر لناقلات النخبة', !!q.get("SELECT 1 FROM quote_requests WHERE carrier_id = 'co_car4'"), async () => {
     const procure = ctx('procure1@fuelapp.demo', 'co_cli1');
     const site = q.get("SELECT id FROM sites WHERE company_id = 'co_cli1' AND city = 'الرياض' ORDER BY id LIMIT 1");
     market.requestQuote(procure, { carrier_id: 'co_car4', site_id: site.id, loading_point_id: 'lp_ryd', product: 'diesel', quantity_liters: 20000, date: day(3), window_start: '06:00', window_end: '12:00' });

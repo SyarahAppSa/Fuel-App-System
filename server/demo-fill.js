@@ -5,7 +5,7 @@ import ExcelJS from 'exceljs';
 import { q, now } from './db.js';
 import { DEMO_PASSWORD } from './seed.js';
 
-export const FILL_VERSION = 5;
+export const FILL_VERSION = 7;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
 const day = (d) => new Date(Date.now() + 3 * 3600e3 + d * 864e5).toISOString().slice(0, 10); // بتوقيت الرياض
@@ -37,7 +37,7 @@ export async function fillDemo(base) {
     if (skip) { log.push(`↷ ${name}`); return; }
     try { await fn(); log.push(`✓ ${name}`); } catch (e) { log.push(`✗ ${name}: ${e.message}`); }
   };
-  const has = (sql, ...p) => !!q.get(sql, ...p);
+  const has = (sql, ...p) => { try { return !!q.get(sql, ...p); } catch (e) { log.push(`✗ فحص: ${e.message}`); return true; } };
   const memberOf = (email, companyId) => q.get('SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = ? AND m.company_id = ? AND m.active = 1', email, companyId)?.id;
 
   const accounts = [['client', 'client1@fuelapp.demo', 'co_cli1'], ['client2', 'client2@fuelapp.demo', 'co_cli2'], ['emp', 'emp1@fuelapp.demo', 'co_cli1'], ['mgr', 'mgr1@fuelapp.demo', 'co_cli1'],
@@ -167,6 +167,26 @@ export async function fillDemo(base) {
     });
   }
 
+  await step('طلب تفعيل لمركبة بعد الورشة (ناقلات الوسطى)', !tok.disp || has("SELECT 1 FROM ops_requests WHERE company_id = 'co_car1'"), async () => {
+    const h = q.get("SELECT h.id, h.target_id FROM ops_holds h JOIN ops_reasons r ON r.id = h.reason_id WHERE h.company_id = 'co_car1' AND h.status = 'open' AND h.target_type = 'vehicle' AND r.kind = 'workshop' LIMIT 1"); if (!h) return;
+    await call('POST', '/ops/handovers', { target_type: 'vehicle', target_id: h.target_id, direction: 'out', from_party: 'ورشة النخبة للشاحنات', to_party: 'نواف الشمري', condition: 'سليمة بعد الصيانة', meter_value: 182410, files: [await upload('disp', '/ops/files', 'photo')] }, 'disp');
+    await call('POST', '/ops/requests', { hold_id: h.id, note: 'انتهت الصيانة — بانتظار اعتماد العودة للتشغيل', files: [await upload('disp', '/ops/files', 'maintenance_report', PDF, 'report.pdf', 'application/pdf')] }, 'disp');
+  });
+  await step('حركات المستودع (استلام أصناف)', !tok.store || has("SELECT 1 FROM cx_moves WHERE company_id = 'co_cli1'"), async () => {
+    for (const [item, qty, cost] of [['itm_demo_flt', 24, 35], ['itm_demo_oil', 40, 22], ['itm_demo_brk', 6, 180]])
+      if (has('SELECT 1 FROM cx_items WHERE id = ?', item)) await call('POST', '/cx/moves', { kind: 'receive', item_id: item, warehouse_id: 'wh_demo_1', qty, unit_cost: cost, note: 'توريد أمر الشراء PO-7781' }, 'store');
+  });
+  await step('طلبات تفعيل التتبع', has('SELECT 1 FROM tracking_requests'), async () => {
+    const a = q.all("SELECT id FROM assets WHERE company_id = 'co_cli1' ORDER BY id DESC LIMIT 2");
+    if (tok.client && a.length) await call('POST', '/tracking/requests', { targets: a.map((x) => `asset:${x.id}`), note: 'تتبع المعدات الثقيلة في موقع الخرج' }, 'client');
+    const v = q.get("SELECT id FROM vehicles WHERE company_id = 'co_car2' ORDER BY id LIMIT 1");
+    if (tok.carrier2 && v) await call('POST', '/tracking/requests', { targets: [`vehicle:${v.id}`], note: 'ربط جهاز تتبع الصهريج' }, 'carrier2');
+  });
+  await step('توحيد كلمة مرور الحساب المسجَّل حديثًا', !has("SELECT 1 FROM users WHERE email = 'sami@ofuq.demo'"), async () => {
+    const { hashPassword } = await import('./auth.js');
+    q.run("UPDATE users SET password_hash = ? WHERE email = 'sami@ofuq.demo'", hashPassword(DEMO_PASSWORD));
+  });
+
   /* ---------- الفريق: دعوة معلقة ---------- */
   await step('دعوة عضو جديد للفريق', !tok.client || has("SELECT 1 FROM invitations"), async () => {
     await call('POST', '/team/invite', { email: 'nora.finance@alrasekh.demo', role: 'finance', name: 'نورة العتيبي' }, 'client');
@@ -183,7 +203,7 @@ export async function fillDemo(base) {
     const code = ref.code || ref.referral_code; if (!code) throw new Error('لا يوجد رمز دعوة');
     for (const v of ['dev-a1', 'dev-a2', 'dev-a3', 'dev-a4']) await call('POST', `/public/ref/${code}/visit`, { visitor: v });
     if (!has("SELECT 1 FROM users WHERE email = 'sami@ofuq.demo'"))
-      { const reg = await call('POST', '/public/register', { type: 'client', company_name: 'مقاولات الأفق (تجريبي)', admin_name: 'سامي الدوسري', email: 'sami@ofuq.demo', password: 'Ofuq@Demo2026', city: 'الرياض', cr_number: '1010998877', ref: code, source: { utm_source: 'linkedin', utm_campaign: 'riyadh-contractors' } }); if (reg?.token) tok.reg = reg.token; }
+      { const reg = await call('POST', '/public/register', { type: 'client', company_name: 'مقاولات الأفق (تجريبي)', admin_name: 'سامي الدوسري', email: 'sami@ofuq.demo', password: DEMO_PASSWORD, city: 'الرياض', cr_number: '1010998877', ref: code, source: { utm_source: 'linkedin', utm_campaign: 'riyadh-contractors' } }); if (reg?.token) tok.reg = reg.token; }
   });
 
   /* ---------- صلاحية دعم فني مؤقتة لموظف الدعم ---------- */
@@ -192,6 +212,13 @@ export async function fillDemo(base) {
     const sup = q.get("SELECT id FROM users WHERE email = 'support1@fuelapp.demo'")?.id;
     const perms = cat.templates?.find((t) => t.key === 'view_only')?.perms || [];
     if (sup) await call('POST', `/admin/support-staff/${sup}/access`, { scope: 'company', company_id: 'co_cli1', perms, template: 'view_only', kind: 'temporary', days: 7, note: 'متابعة بلاغ تأخر الصهريج' }, 'admin');
+  });
+
+  await step('جلسة دعم فني داخل حساب عميل', !tok.support || has('SELECT 1 FROM support_sessions'), async () => {
+    const s = await call('POST', '/admin/companies/co_cli1/support', { reason: 'متابعة بلاغ تأخر الصهريج', minutes: 30 }, 'support');
+    tok.sup_s = s.token;
+    for (const u of ['/me', '/trips', '/wallet']) await call('GET', u, undefined, 'sup_s').catch(() => {});
+    await call('POST', '/support/end', {}, 'sup_s');
   });
 
   /* ---------- سجل الاستيراد: ملف أصول فيه صف مرفوض ---------- */
