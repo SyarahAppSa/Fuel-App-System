@@ -492,3 +492,8 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 .perm input { accent-color: var(--brand); margin: 0; }
 .perm.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-2); font-weight: 600; }
 .perm-matrix td { vertical-align: middle; }
+/* نشاط المستخدم */
+.act-list { display: flex; flex-direction: column; }
+.act-line { display: flex; gap: 14px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.act-line:last-child { border-bottom: 0; }
+.act-time { min-width: 72px; text-align: center; }

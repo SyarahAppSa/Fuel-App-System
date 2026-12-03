@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { q, uid, HttpError } from './db.js';
 
 export function hashPassword(pw) {
@@ -38,16 +39,62 @@ export const ROLE_LABELS = {
 
 import { capsFor, clean } from './services/supportperms.js';
 
-export function createSession(userId, membershipId) {
+/* ---------------- الجلسات وسجل الدخول ---------------- */
+// الطلب الحالي (لمعرفة IP والجهاز عند إنشاء الجلسة من أي مكان في الخادم)
+export const reqStore = new AsyncLocalStorage();
+export const clientIp = (req) => String((req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || req?.ip || req?.socket?.remoteAddress || '').replace(/^::ffff:/, '') || null;
+/** الجهاز ونظام التشغيل والمتصفح من User-Agent */
+export function parseUA(ua = '') {
+  const v = (re) => (ua.match(re) || [])[1]?.replace(/_/g, '.');
+  const os = /iPhone|iPad|iPod/.test(ua) ? `iOS ${v(/OS (\d+[_.]\d+)/) || ''}`.trim() : /Android/.test(ua) ? `Android ${v(/Android (\d+(\.\d+)?)/) || ''}`.trim()
+    : /Windows NT 10/.test(ua) ? 'Windows 10/11' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? `macOS ${v(/Mac OS X (\d+[_.]\d+)/) || ''}`.trim() : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : ua ? 'غير معروف' : null;
+  const browser = /Edg\//.test(ua) ? `Edge ${v(/Edg\/(\d+)/)}` : /SamsungBrowser/.test(ua) ? `Samsung Internet ${v(/SamsungBrowser\/(\d+)/)}` : /OPR\//.test(ua) ? `Opera ${v(/OPR\/(\d+)/)}`
+    : /CriOS/.test(ua) ? `Chrome ${v(/CriOS\/(\d+)/)}` : /FxiOS|Firefox/.test(ua) ? `Firefox ${v(/(?:Firefox|FxiOS)\/(\d+)/)}` : /Chrome\//.test(ua) ? `Chrome ${v(/Chrome\/(\d+)/)}`
+    : /Safari\//.test(ua) ? `Safari ${v(/Version\/(\d+(\.\d+)?)/) || ''}`.trim() : /node|undici|curl|axios|python/i.test(ua) ? 'برنامج (API)' : ua ? 'غير معروف' : null;
+  const device = /iPad|Tablet/.test(ua) || (/Android/.test(ua) && !/Mobile/.test(ua)) ? 'جهاز لوحي' : /iPhone|iPod|Mobile|Android/.test(ua) ? 'جوال' : /node|undici|curl|axios|python/i.test(ua) ? 'خادم/برنامج' : ua ? 'كمبيوتر' : null;
+  return { device, os, browser };
+}
+function nextLoginNo() {
+  const row = q.get("INSERT INTO counters(name,value) VALUES('login_session',1) ON CONFLICT(name) DO UPDATE SET value=value+1 RETURNING value");
+  return 'S-' + (1000 + row.value);
+}
+
+/**
+ * ينشئ جلسة دخول: رمز الجلسة + سجل دخول برقم (S-xxxx) وIP والجهاز. كل جهاز/دخول له سجل مستقل.
+ * opts: { kind: password|demo|switch|driver|invite|support, supportId, companyId, expiresAt }
+ */
+export function createSession(userId, membershipId, opts = {}) {
   const token = crypto.randomBytes(32).toString('hex');
-  const exp = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
-  q.run('INSERT INTO sessions(token,user_id,membership_id,expires_at) VALUES (?,?,?,?)', token, userId, membershipId, exp);
+  const exp = opts.expiresAt || new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
+  const req = reqStore.getStore();
+  const m = q.get('SELECT m.company_id, m.role, m.scope_branch_id, (SELECT branch_id FROM projects WHERE id = m.scope_project_id) pb FROM memberships m WHERE m.id = ?', membershipId) || {};
+  const ua = String(req?.headers?.['user-agent'] || '').slice(0, 400); const d = parseUA(ua); const t = new Date().toISOString();
+  // جلسات داخلية بلا طلب (تهيئة البيانات التجريبية) لا تُعد دخول مستخدم
+  if (!req && !opts.supportId) { q.run('INSERT INTO sessions(token,user_id,membership_id,expires_at) VALUES (?,?,?,?)', token, userId, membershipId, exp); return token; }
+  const loginId = uid('lgn_');
+  q.run(`INSERT INTO login_sessions(id,no,user_id,membership_id,company_id,role,branch_id,kind,support_id,ip,user_agent,device,os,browser,started_at,last_seen_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    loginId, nextLoginNo(), userId, membershipId, opts.companyId || m.company_id || null, opts.supportId ? 'fuelapp_support' : m.role || null, opts.supportId ? null : m.scope_branch_id || m.pb || null,
+    opts.kind || 'password', opts.supportId || null, clientIp(req), ua || null, d.device, d.os, d.browser, t, t, exp);
+  q.run('INSERT INTO sessions(token,user_id,membership_id,expires_at,support_id,login_id) VALUES (?,?,?,?,?,?)', token, userId, membershipId, exp, opts.supportId || null, loginId);
   return token;
 }
+/** إنهاء جلسة (خروج/تبديل/انتهاء دعم) مع حفظ سجلها */
+export function endSession(token, reason = 'logout') {
+  const s = q.get('SELECT login_id FROM sessions WHERE token = ?', token);
+  if (s?.login_id) q.run('UPDATE login_sessions SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL', new Date().toISOString(), reason, s.login_id);
+  q.run('DELETE FROM sessions WHERE token = ?', token);
+}
+/** تسجيل محاولة دخول ناجحة أو فاشلة */
+export function loginAttempt({ email, userId, companyId, method = 'password', result, reason, loginId }) {
+  const req = reqStore.getStore(); const d = parseUA(String(req?.headers?.['user-agent'] || ''));
+  q.run('INSERT INTO login_attempts(email,user_id,company_id,method,result,reason,ip,device,os,browser,login_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    email || null, userId || null, companyId || null, method, result, reason || null, clientIp(req), d.device, d.os, d.browser, loginId || null);
+}
+export const loginIdOf = (token) => q.get('SELECT login_id FROM sessions WHERE token = ?', token)?.login_id || null;
 
 export function loadContext(token) {
   if (!token) return null;
-  const s = q.get(`SELECT s.token, s.user_id, s.expires_at, s.support_id, m.id membership_id, m.company_id, m.role, m.scope_project_id, m.scope_site_id, m.scope_branch_id,
+  const s = q.get(`SELECT s.token, s.user_id, s.expires_at, s.support_id, s.login_id, m.id membership_id, m.company_id, m.role, m.scope_project_id, m.scope_site_id, m.scope_branch_id,
       m.approval_limit_halalas, u.name user_name, u.email, c.type company_type, c.name_ar company_name, c.status company_status
     FROM sessions s JOIN memberships m ON m.id = s.membership_id AND m.active = 1
     JOIN users u ON u.id = s.user_id JOIN companies c ON c.id = m.company_id
@@ -59,7 +106,7 @@ export function loadContext(token) {
   const scopeProjects = s.scope_project_id ? [s.scope_project_id] : s.scope_branch_id ? q.all('SELECT id FROM projects WHERE branch_id = ?', s.scope_branch_id).map((x) => x.id) : null;
   const driver = s.role === 'driver' ? q.get('SELECT id FROM drivers WHERE user_id = ? AND company_id = ?', s.user_id, s.company_id) : null;
   return {
-    token, userId: s.user_id, userName: s.user_name, email: s.email,
+    token, loginId: s.login_id, userId: s.user_id, userName: s.user_name, email: s.email,
     membershipId: s.membership_id, companyId: s.company_id, companyType: s.company_type, companyName: s.company_name,
     companyStatus: s.company_status, role: s.role, scopeProjectId: s.scope_project_id, scopeSiteId: s.scope_site_id, scopeBranchId: s.scope_branch_id,
     scopeProjects, scoped: !!scopeProjects, inScope: (pid) => !scopeProjects || scopeProjects.includes(pid),
@@ -76,7 +123,9 @@ function supportContext(s) {
   const sp = q.get('SELECT ss.*, c.name_ar company_name, c.type company_type, c.status company_status FROM support_sessions ss JOIN companies c ON c.id = ss.company_id WHERE ss.id = ?', s.support_id);
   const nowIso = new Date().toISOString();
   if (!sp || sp.ended_at) return null;
-  const close = (why) => { q.run('UPDATE support_sessions SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL', why === 'انتهت المدة' ? sp.expires_at : nowIso, why, sp.id); return null; };
+  const close = (why) => { const at = why === 'انتهت المدة' ? sp.expires_at : nowIso;
+    q.run('UPDATE support_sessions SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL', at, why, sp.id);
+    q.run('UPDATE login_sessions SET ended_at = ?, end_reason = ? WHERE support_id = ? AND ended_at IS NULL', at, why === 'انتهت المدة' ? 'expired' : 'access_revoked', sp.id); return null; };
   if (sp.expires_at < nowIso) return close('انتهت المدة');
   let perms, branchIds = [], projectIds = [], access = null;
   if (sp.access_id) {
@@ -92,7 +141,7 @@ function supportContext(s) {
   const caps = capsFor(perms);
   const branches = branchIds.length ? q.all(`SELECT name FROM branches WHERE id IN (${branchIds.map(() => '?').join(',')})`, ...branchIds).map((b) => b.name) : [];
   return {
-    token: s.token, userId: s.user_id, userName: s.user_name, email: s.email,
+    token: s.token, loginId: s.login_id, userId: s.user_id, userName: s.user_name, email: s.email,
     membershipId: s.membership_id, companyId: sp.company_id, companyType: sp.company_type, companyName: sp.company_name, companyStatus: sp.company_status,
     role: 'fuelapp_support', scopeProjectId: !branchIds.length && projectIds.length === 1 ? projectIds[0] : null, scopeSiteId: null, scopeBranchId: branchIds.length === 1 && !projectIds.length ? branchIds[0] : null,
     scopeProjects, scoped: !!scopeProjects, inScope: (pid) => !scopeProjects || scopeProjects.includes(pid),
@@ -106,7 +155,10 @@ export function authMiddleware(req, res, next) {
   const h = req.headers.authorization || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : (req.query.token || null);
   req.ctx = loadContext(token);
-  next();
+  // آخر نشاط للجلسة (كل 30 ثانية على الأكثر)
+  if (req.ctx?.loginId) q.run("UPDATE login_sessions SET last_seen_at = ? WHERE id = ? AND last_seen_at < ?", new Date().toISOString(), req.ctx.loginId, new Date(Date.now() - 30e3).toISOString());
+  else if (token && !req.ctx) { const s = q.get('SELECT login_id, expires_at FROM sessions WHERE token = ?', token); if (s?.login_id && s.expires_at < new Date().toISOString()) q.run("UPDATE login_sessions SET ended_at = expires_at, end_reason = 'expired' WHERE id = ? AND ended_at IS NULL", s.login_id); }
+  reqStore.run(req, next);
 }
 
 export function requireAuth(req, _res, next) {

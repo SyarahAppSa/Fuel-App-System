@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { q, tx, uid, now, audit, notify, HttpError, ROOT, L, ML } from '../db.js';
-import { authMiddleware, requireAuth, requireCap, verifyPassword, createSession, ROLE_LABELS, ROLE_CAPS, projectScope } from '../auth.js';
+import { authMiddleware, requireAuth, requireCap, verifyPassword, createSession, endSession, loginAttempt, loginIdOf, ROLE_LABELS, ROLE_CAPS, projectScope } from '../auth.js';
 import * as trips from '../services/trips.js';
 import * as inv from '../services/inventory.js';
 import * as fuel from '../services/fueling.js';
@@ -63,13 +63,18 @@ export default function register(api) {
   }));
   api.post('/auth/login', h((req) => {
     const { email, password, membership_id } = req.body || {};
-    const u = q.get('SELECT * FROM users WHERE email = ?', String(email || '').toLowerCase().trim());
-    if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new HttpError(401, 'البريد أو كلمة المرور غير صحيحة');
+    const em = String(email || '').toLowerCase().trim();
+    const u = q.get('SELECT * FROM users WHERE email = ?', em);
+    if (!u || !verifyPassword(String(password || ''), u.password_hash)) {
+      loginAttempt({ email: em, userId: u?.id, result: 'failed', reason: u ? 'كلمة مرور غير صحيحة' : 'بريد غير مسجل' });
+      throw new HttpError(401, 'البريد أو كلمة المرور غير صحيحة');
+    }
     const ms = q.all(`SELECT m.id, m.role, c.id company_id, c.name_ar company_name, c.type company_type FROM memberships m JOIN companies c ON c.id = m.company_id
         WHERE m.user_id = ? AND m.active = 1 ORDER BY m.rowid`, u.id);
-    if (!ms.length) throw new HttpError(403, 'لا توجد عضوية نشطة');
+    if (!ms.length) { loginAttempt({ email: em, userId: u.id, result: 'failed', reason: 'لا توجد عضوية نشطة' }); throw new HttpError(403, 'لا توجد عضوية نشطة'); }
     const m = ms.find((x) => x.id === membership_id) || ms[0];
-    const token = createSession(u.id, m.id);
+    const token = createSession(u.id, m.id, { kind: 'password' });
+    loginAttempt({ email: em, userId: u.id, companyId: m.company_id, result: 'success', loginId: loginIdOf(token) });
     audit({ userId: u.id, companyId: m.company_id, role: m.role }, 'auth.login', 'user', u.id);
     return { token, memberships: ms.map((x) => ({ ...x, role_ar: ROLE_LABELS[x.role] })) };
   }));
@@ -82,15 +87,17 @@ export default function register(api) {
         WHERE u.email = ? AND m.active = 1 AND c.is_demo = 1 ORDER BY m.rowid LIMIT 1`, email);
     if (!m) throw new HttpError(404, 'الحساب غير موجود');
     audit({ userId: m.user_id, companyId: m.company_id, role: m.role }, 'auth.demo_enter', 'user', m.user_id, { ip: req.ip });
-    return { token: createSession(m.user_id, m.id) };
+    const token = createSession(m.user_id, m.id, { kind: 'demo' });
+    loginAttempt({ email, userId: m.user_id, companyId: m.company_id, method: 'demo', result: 'success', loginId: loginIdOf(token) });
+    return { token };
   }));
   api.post('/auth/switch', requireAuth, h((req) => {
     const m = q.get('SELECT * FROM memberships WHERE id = ? AND user_id = ? AND active = 1', req.body.membership_id, req.ctx.userId);
     if (!m) throw new HttpError(403, 'عضوية غير صالحة');
-    q.run('DELETE FROM sessions WHERE token = ?', req.ctx.token);
-    return { token: createSession(req.ctx.userId, m.id) };
+    endSession(req.ctx.token, 'switched');
+    return { token: createSession(req.ctx.userId, m.id, { kind: 'switch' }) };
   }));
-  api.post('/auth/logout', requireAuth, h((req) => { q.run('DELETE FROM sessions WHERE token = ?', req.ctx.token); return { ok: true }; }));
+  api.post('/auth/logout', requireAuth, h((req) => { endSession(req.ctx.token, 'logout'); return { ok: true }; }));
   api.get('/me', requireAuth, h((req) => {
     const c = req.ctx;
     const memberships = q.all(`SELECT m.id, m.role, c.name_ar company_name, c.type company_type FROM memberships m JOIN companies c ON c.id = m.company_id WHERE m.user_id = ? AND m.active = 1`, c.userId)

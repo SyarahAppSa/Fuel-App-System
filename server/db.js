@@ -49,6 +49,8 @@ function migrate(d) {
   d.exec('CREATE INDEX IF NOT EXISTS ix_fuelings_dist ON fuelings(dist_trip_id)');
   if (!cols('assets').includes('ref_rate')) d.exec('ALTER TABLE assets ADD COLUMN ref_rate REAL');
   if (!cols('support_sessions').includes('access_id')) { d.exec('ALTER TABLE support_sessions ADD COLUMN access_id TEXT'); d.exec("ALTER TABLE support_sessions ADD COLUMN perms_json TEXT"); }
+  if (!cols('sessions').includes('login_id')) d.exec('ALTER TABLE sessions ADD COLUMN login_id TEXT');
+  if (!cols('audit_log').includes('login_id')) d.exec('ALTER TABLE audit_log ADD COLUMN login_id TEXT');
   if (!cols('sessions').includes('support_id')) d.exec('ALTER TABLE sessions ADD COLUMN support_id TEXT');
   if (!cols('audit_log').includes('support_id')) d.exec('ALTER TABLE audit_log ADD COLUMN support_id TEXT');
   if (!cols('fuelings').includes('qr_code_id')) d.exec('ALTER TABLE fuelings ADD COLUMN qr_code_id TEXT');
@@ -112,8 +114,8 @@ export function nextNumber(name, prefix) {
 
 export function audit(ctx, action, entity, entityId, data) {
   // داخل جلسة دعم: يُسجَّل الإجراء باسم الأدمن المنفذ (user_id) مع رقم الجلسة
-  q.run('INSERT INTO audit_log(company_id,user_id,membership_role,action,entity,entity_id,data_json,support_id) VALUES (?,?,?,?,?,?,?,?)',
-    ctx?.companyId ?? null, ctx?.userId ?? null, ctx?.role ?? null, action, entity, entityId, data ? JSON.stringify(data) : null, ctx?.supportId ?? null);
+  q.run('INSERT INTO audit_log(company_id,user_id,membership_role,action,entity,entity_id,data_json,support_id,login_id) VALUES (?,?,?,?,?,?,?,?,?)',
+    ctx?.companyId ?? null, ctx?.userId ?? null, ctx?.role ?? null, action, entity, entityId, data ? JSON.stringify(data) : null, ctx?.supportId ?? null, ctx?.loginId ?? null);
 }
 
 /** الإشعار مرتبط بمفتاح المصدر: إعادة المحاولة لا تنتج إشعارًا مكررًا */

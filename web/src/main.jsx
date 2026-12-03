@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, History, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import '@fontsource-variable/readex-pro';
 import './styles.css';
@@ -39,6 +39,7 @@ import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar,
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
 import { Balances, QrCenter, QrScan } from './pages/AssetTools.jsx';
 import { SupportBar, SupportLog, SupportStaff, SupportHome } from './pages/Support.jsx';
+import { UserActivity } from './pages/Activity.jsx';
 
 
 const CLIENT_NAV = [
@@ -73,6 +74,7 @@ const CLIENT_NAV = [
   { to: '/reports', label: 'التقارير', icon: BarChart3, cap: ['report.view', 'inventory.view'] },
   { grp: 'الإدارة' },
   { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
+  { to: '/activity', label: 'سجل دخول المستخدمين', icon: History, roles: ['client_admin', 'carrier_admin'] },
   { to: '/settings', label: 'الإعدادات', icon: Cog, cap: 'org.manage' },
 ];
 const CARRIER_NAV = [
@@ -90,6 +92,7 @@ const CARRIER_NAV = [
   { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
   { to: '/ratings', label: 'تقييمات العملاء', icon: Star },
   { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
+  { to: '/activity', label: 'سجل دخول المستخدمين', icon: History, roles: ['client_admin', 'carrier_admin'] },
 ];
 const DRIVER_NAV = [{ grp: 'السائق' }, { to: '/', label: 'رحلاتي', icon: Truck }];
 const RECEIVER_NAV = [{ grp: 'مستلم الموقع' }, { to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }];
@@ -97,21 +100,22 @@ const ADMIN_NAV = [{ grp: 'إدارة فيول آب' }, { to: '/', label: 'مر�
   { to: '/admin/companies', label: 'الشركات', icon: Building2 }, { to: '/admin/payments', label: 'المدفوعات وحجوزات أرامكو', icon: Wallet }, { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
   { grp: 'الحوكمة' }, { to: '/admin/approvals', label: 'الاعتماد والوثائق', icon: ShieldCheck, cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق', icon: ClipboardCheck },
   { to: '/admin/support-staff', label: 'موظفو الدعم وصلاحيات الوصول', icon: KeyRound, cap: 'platform.staff' },
-  { to: '/admin/support', label: 'سجل الدخول إلى حسابات العملاء', icon: Headset }];
+  { to: '/admin/support', label: 'سجل الدخول إلى حسابات العملاء', icon: Headset },
+  { to: '/activity', label: 'سجل دخول المستخدمين', icon: History }];
 const SUPPORT_NAV = [{ grp: 'الدعم الفني' }, { to: '/', label: 'حسابات العملاء', icon: Building2 }];
 
 function routes(me) {
   const t = me.company.type, role = me.role;
   if (t === 'platform' && role === 'platform_support') return [['/', SupportHome]];
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
-    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
+    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/activity', UserActivity], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/activity', UserActivity], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/activity', UserActivity], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
@@ -142,7 +146,7 @@ function Shell({ me, reloadMe, openDemo }) {
           <div className="org"><div className="av">{initials}</div><div><b>{me.company.name}</b><small>{{ client: 'شركة عميلة', carrier: 'شركة نقل', platform: 'إدارة المنصة' }[me.company.type]}</small></div></div>
           <nav>
             {(() => { const pp = path.split('?')[0]; const hit = nav.filter((x) => x.to && (x.to === '/' ? pp === '/' : pp === x.to.replace('/new', '') || pp.startsWith(x.to.replace('/new', '') + '/') || pp === x.to)).sort((x, y) => y.to.length - x.to.length)[0]; activeNav = hit?.to; return null; })()}
-            {nav.map((it, i) => it.grp ? <div className="grp" key={i}>{it.grp}</div> : has(it.cap) && (
+            {nav.map((it, i) => it.grp ? <div className="grp" key={i}>{it.grp}</div> : has(it.cap) && (!it.roles || (it.roles.includes(me.role) && !me.scope_branch_id && !me.scope_project_id)) && (
               <a key={it.to} href={it.to} className={'item' + (activeNav === it.to ? ' on' : '') + (it.soon ? ' soon' : '')}
                 onClick={(e) => { e.preventDefault(); navigate(it.to); }}>
                 <it.icon size={19} />{it.label}{it.soon && <span className="tag">نسخة الشركات</span>}

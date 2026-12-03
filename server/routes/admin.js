@@ -1,3 +1,4 @@
+import { sanitizeJson } from '../services/activity.js';
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -93,7 +94,7 @@ ${blocks.map((b) => b.kpis ? `<h2>${esc(b.title)}</h2><div class="kpis">${b.kpis
   }));
   api.post('/admin/invoices/:id/pay', requireAuth, requireCap('platform.finance'), requireCap('platform.manage'), h((req) => Fin.payInvoice(req.ctx, req.params.id, req.body.amount_sar)));
   api.post('/admin/settlements/:id/pay', requireAuth, requireCap('platform.finance'), requireCap('platform.manage'), h((req) => Fin.paySettlement(req.ctx, req.params.id)));
-  api.get('/admin/audit', ...V, h(() => q.all(`SELECT a.*, u.name user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.action LIKE 'admin.%' OR a.action LIKE 'company.%' OR a.action LIKE 'company_doc.%' OR a.action = 'auth.demo_enter' ORDER BY a.id DESC LIMIT 300`)));
+  api.get('/admin/audit', ...V, h(() => q.all(`SELECT a.*, u.name user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.action LIKE 'admin.%' OR a.action LIKE 'company.%' OR a.action LIKE 'company_doc.%' OR a.action = 'auth.demo_enter' OR a.action LIKE 'support.%' ORDER BY a.id DESC LIMIT 300`).map((a) => ({ ...a, data_json: sanitizeJson(a.data_json) }))));
 
   /* ---------------- إدارة فيول آب ---------------- */
   api.get('/admin/overview', ...A, h(() => ({

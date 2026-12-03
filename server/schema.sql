@@ -952,3 +952,24 @@ CREATE TABLE IF NOT EXISTS support_access (
   created_by TEXT, created_at TEXT NOT NULL, updated_by TEXT, updated_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_support_access_user ON support_access(user_id, status);
+
+-- سجل دخول المستخدمين: كل جهاز/دخول جلسة مستقلة لها رقم، مع IP والجهاز وآخر نشاط وسبب الانتهاء
+CREATE TABLE IF NOT EXISTS login_sessions (
+  id TEXT PRIMARY KEY, no TEXT NOT NULL, user_id TEXT NOT NULL, membership_id TEXT, company_id TEXT, role TEXT, branch_id TEXT,
+  kind TEXT NOT NULL DEFAULT 'password', support_id TEXT, ip TEXT, user_agent TEXT, device TEXT, os TEXT, browser TEXT,
+  started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, expires_at TEXT NOT NULL, ended_at TEXT, end_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_login_sessions_company ON login_sessions(company_id, started_at);
+CREATE INDEX IF NOT EXISTS ix_login_sessions_user ON login_sessions(user_id, started_at);
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), email TEXT, user_id TEXT, company_id TEXT,
+  method TEXT, result TEXT NOT NULL CHECK (result IN ('success','failed')), reason TEXT, ip TEXT, device TEXT, os TEXT, browser TEXT, login_id TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_login_attempts_at ON login_attempts(at);
+-- نشاط المستخدم: كل إجراء يغيّر بيانات، مرتبط بجلسته، مع السجل المتأثر والقيم قبل/بعد
+CREATE TABLE IF NOT EXISTS activity_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), login_id TEXT, user_id TEXT, company_id TEXT, role TEXT, support_id TEXT,
+  action TEXT NOT NULL, category TEXT, entity TEXT, ref TEXT, summary TEXT, changes_json TEXT, items_json TEXT, items_count INTEGER, method TEXT, path TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_activity_login ON activity_log(login_id, at);
+CREATE INDEX IF NOT EXISTS ix_activity_company ON activity_log(company_id, at);

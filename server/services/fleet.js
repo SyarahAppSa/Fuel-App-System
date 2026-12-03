@@ -2,7 +2,7 @@
 // وفواتير العميل بنمط فواتير الزكاة مع رمز QR (المرحلة الأولى: توليد الفاتورة)
 import crypto from 'node:crypto';
 import { q, tx, uid, now, audit, HttpError, L, ML } from '../db.js';
-import { createSession, hashPassword } from '../auth.js';
+import { createSession, hashPassword, loginAttempt, loginIdOf } from '../auth.js';
 import { PRODUCTS } from './documents.js';
 import { ACTIVE_TRIP, TRIP_STATUS_AR } from './trips.js';
 
@@ -172,8 +172,8 @@ export function driverLogin(b) {
   const phone = normPhone(b.phone || ''), code = AR_DIGITS(String(b.code || '').trim());
   if (!phone || !/^\d{6}$/.test(code)) throw new HttpError(400, 'أدخل رقم الجوال وكود التفعيل المكون من 6 أرقام');
   const d = q.get("SELECT d.*, c.status company_status FROM drivers d JOIN companies c ON c.id = d.company_id WHERE d.phone = ? AND d.activation_code = ?", phone, code);
-  if (!d) throw new HttpError(401, 'الجوال أو كود التفعيل غير صحيح');
-  if (d.status !== 'active') throw new HttpError(403, 'حسابك موقوف لدى شركة النقل');
+  if (!d) { loginAttempt({ email: phone, method: 'driver_code', result: 'failed', reason: 'الجوال أو الكود غير صحيح' }); throw new HttpError(401, 'الجوال أو كود التفعيل غير صحيح'); }
+  if (d.status !== 'active') { loginAttempt({ email: phone, userId: d.user_id, companyId: d.company_id, method: 'driver_code', result: 'failed', reason: 'السائق موقوف' }); throw new HttpError(403, 'حسابك موقوف لدى شركة النقل'); }
   return tx(() => {
     let userId = d.user_id;
     if (!userId) {
@@ -184,7 +184,9 @@ export function driverLogin(b) {
     let m = q.get("SELECT id FROM memberships WHERE user_id = ? AND company_id = ? AND role = 'driver'", userId, d.company_id);
     if (!m) { const mid = uid('mem_'); q.run("INSERT INTO memberships(id,user_id,company_id,role,created_at) VALUES (?,?,?,'driver',?)", mid, userId, d.company_id, now()); m = { id: mid }; }
     audit({ userId, companyId: d.company_id, role: 'driver' }, 'auth.driver_code', 'driver', d.id);
-    return { token: createSession(userId, m.id) };
+    const token = createSession(userId, m.id, { kind: 'driver' });
+    loginAttempt({ email: phone, userId, companyId: d.company_id, method: 'driver_code', result: 'success', loginId: loginIdOf(token) });
+    return { token };
   });
 }
 
@@ -272,15 +274,15 @@ export function checkVehicles(ctx, rows) {
 export function importVehicles(ctx, rows) {
   const chk = checkVehicles(ctx, rows);
   return tx(() => {
-    let n = 0;
+    let n = 0; const items = [];
     for (const r of chk.rows.filter((x) => x.status === 'new')) {
-      const v = r.data;
+      const v = r.data; items.push({ ref: v.plate, after: { 'اللوحة': v.plate, 'السعة (لتر)': v.capacity_liters, 'الوقود': v.products.join('، ') } });
       q.run('INSERT INTO vehicles(id,company_id,plate,capacity_ml,products,docs_valid_until,vehicle_type,make,model,internal_no,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', uid('veh_'), ctx.companyId, v.plate, ML(v.capacity_liters), v.products.join(','), v.docs_valid_until, v.vehicle_type, v.make, v.model, v.internal_no,
         v.docs_valid_until && v.docs_valid_until < today() ? 'suspended' : 'active', now());
       n++;
     }
     audit(ctx, 'vehicle.import', 'company', ctx.companyId, { created: n });
-    return { ...chk.summary, created: n };
+    return { ...chk.summary, created: n, created_items: items };
   });
 }
 

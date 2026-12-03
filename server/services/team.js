@@ -101,7 +101,7 @@ export function acceptInvite(token, b) {
     q.run("UPDATE invitations SET status = 'accepted', accepted_at = ?, membership_id = ? WHERE id = ?", now(), mid, i.id);
     audit({ userId: user.id, companyId: i.company_id, role: i.role }, 'team.invite.accept', 'membership', mid, { invitation: i.id });
     notify(i.company_id, i.company_type === 'client' ? 'client_admin' : 'carrier_admin', `انضم ${user.name} للفريق`, `${ROLE_LABELS[i.role]} — ${scopeLabel(i)}`, '/team', `inv-acc:${i.id}`);
-    return { token: createSession(user.id, mid) };
+    return { token: createSession(user.id, mid, { kind: 'invite' }) };
   });
 }
 

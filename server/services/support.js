@@ -3,7 +3,7 @@
 // مع القيمة قبل وبعد.
 import crypto from 'node:crypto';
 import { q, uid, now, audit, HttpError, L } from '../db.js';
-import { hashPassword } from '../auth.js';
+import { hashPassword, createSession, endSession } from '../auth.js';
 import { CATALOG, TEMPLATES, LABEL, clean } from './supportperms.js';
 
 export const REASONS = ['مراجعة مشكلة أبلغ عنها العميل', 'متابعة طلب أو رحلة متعثرة', 'مراجعة المعدات والأرصدة', 'مراجعة التقارير والفواتير', 'تدريب ومساعدة العميل'];
@@ -129,8 +129,7 @@ export function start(ctx, companyId, { reason, note, minutes = 30, perms, templ
   if (access?.expires_at && access.expires_at < exp) exp = access.expires_at;
   q.run('INSERT INTO support_sessions(id,admin_user_id,admin_membership_id,company_id,reason,grants_json,can_export,started_at,expires_at,ip,access_id,perms_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     id, ctx.userId, ctx.membershipId, c.id, why, '[]', 0, t, exp, ip || null, access?.id || null, JSON.stringify(sessionPerms || clean(JSON.parse(access.perms_json || '[]'))));
-  const token = crypto.randomBytes(32).toString('hex');
-  q.run('INSERT INTO sessions(token,user_id,membership_id,expires_at,support_id) VALUES (?,?,?,?,?)', token, ctx.userId, ctx.membershipId, exp, id);
+  const token = createSession(ctx.userId, ctx.membershipId, { kind: 'support', supportId: id, companyId: c.id, expiresAt: exp });
   audit(ctx, 'support.start', 'company', c.id, { support_id: id, reason: why, minutes: mins, access_id: access?.id || null });
   return { token, support_id: id, company_name: c.name_ar, expires_at: exp };
 }
@@ -138,6 +137,7 @@ export function start(ctx, companyId, { reason, note, minutes = 30, perms, templ
 export function end(ctx, reason = 'خروج موظف الدعم') {
   if (!ctx.supportId) throw new HttpError(400, 'لست داخل جلسة دعم');
   q.run('UPDATE support_sessions SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL', now(), reason, ctx.supportId);
+  endSession(ctx.token, 'logout');
   q.run('DELETE FROM sessions WHERE support_id = ?', ctx.supportId);
   return { ok: true, company_id: ctx.companyId };
 }
@@ -146,6 +146,7 @@ export function forceEnd(ctx, id) {
   const s = q.get('SELECT * FROM support_sessions WHERE id = ?', id);
   if (!s) throw new HttpError(404, 'الجلسة غير موجودة');
   if (!s.ended_at) q.run('UPDATE support_sessions SET ended_at = ?, end_reason = ? WHERE id = ?', now(), `أنهاها ${ctx.userName}`, id);
+  q.run("UPDATE login_sessions SET ended_at = ?, end_reason = 'ended_by_admin' WHERE support_id = ? AND ended_at IS NULL", now(), id);
   q.run('DELETE FROM sessions WHERE support_id = ?', id);
   audit(ctx, 'support.force_end', 'support_session', id, {});
   return { ok: true };
