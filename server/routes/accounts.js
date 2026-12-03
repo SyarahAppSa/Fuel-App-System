@@ -36,7 +36,7 @@ export default function register(api) {
   api.get('/wallet/bank-accounts', ...C, requireCap('wallet.manage', 'finance.view'), h(() => Pay.bankAccounts().map(({ id, bank_name, beneficiary, iban, iban_fmt, account_no, swift, demo, note }) => ({ id, bank_name, beneficiary, iban, iban_fmt, account_no, swift, demo, note: demo ? 'حساب تجريبي — للعرض فقط' : null }))));
   api.get('/wallet/topups', ...C, requireCap('wallet.manage', 'finance.view'), h((req) => Pay.myTopups(req.ctx)));
   api.post('/wallet/topups', ...C, requireCap('wallet.manage'), upload.single('receipt'), h((req) => Pay.requestTopup(req.ctx, req.body, saveReceipt(req.file))));
-  api.get('/topups/:id/receipt', requireAuth, h((req, res) => { const t = Pay.topupReceipt(req.ctx, req.params.id); res.setHeader('Content-Type', t.receipt_type); res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(t.receipt_name || 'receipt')}"`); res.sendFile(path.join(UPLOAD_DIR, t.receipt_path)); }));
+  api.get('/topups/:id/receipt', requireAuth, h((req, res) => { const t = Pay.topupReceipt(req.ctx, req.params.id); res.setHeader('Content-Type', t.receipt_type); res.setHeader('Content-Disposition', `inline; filename="fuelapp"; filename*=UTF-8''${encodeURIComponent(t.receipt_name || 'receipt')}`); res.sendFile(path.join(UPLOAD_DIR, t.receipt_path)); }));
   api.get('/admin/bank-accounts', requireAuth, requireCap('platform.view'), h(() => Pay.bankAccounts(true)));
   api.post('/admin/bank-accounts', requireAuth, requireCap('platform.finance'), h((req) => Pay.saveBankAccount(req.ctx, req.body)));
   api.put('/admin/bank-accounts/:id', requireAuth, requireCap('platform.finance'), h((req) => Pay.saveBankAccount(req.ctx, req.body, req.params.id)));

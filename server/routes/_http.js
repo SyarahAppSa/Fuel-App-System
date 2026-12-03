@@ -33,7 +33,7 @@ export async function sendXlsx(res, name, sheets) {
     sh.columns.forEach((c, i) => { const col = ws.getColumn(i + 1); col.width = Math.max(12, c[1].length + 4); if (c[2] === 'l') col.numFmt = '#,##0.###'; if (c[2] === 'sar') col.numFmt = '#,##0.00'; });
   }
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}.xlsx"`);
+  res.setHeader('Content-Disposition', `attachment; filename="fuelapp.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}.xlsx`);
   res.end(Buffer.from(await wb.xlsx.writeBuffer()));
 }
 

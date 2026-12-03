@@ -5,7 +5,7 @@ import * as Fleet from '../services/fleet.js';
 import { h, upload, C, K, sendXlsx } from './_http.js';
 
 const F = [...K, requireCap('carrier.fleet')];
-const sendTemplate = (res, buf, name) => { res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}.xlsx"`); res.end(buf); };
+const sendTemplate = (res, buf, name) => { res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="fuelapp.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}.xlsx`); res.end(buf); };
 const fileRows = async (req) => { if (!req.file) throw new HttpError(400, 'ارفع ملف Excel أو CSV'); const rows = await Fleet.readSheet(req.file.buffer, req.file.originalname); if (!rows.length) throw new HttpError(400, 'الملف فارغ أو بلا صف عناوين'); if (rows.length > 2000) throw new HttpError(400, 'الحد 2,000 صف في الملف الواحد'); return rows; };
 const STATE = { valid: 'سارية', expiring: 'تنتهي خلال 30 يومًا', expired: 'منتهية', missing: 'غير مسجلة' };
 

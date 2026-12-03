@@ -17,7 +17,7 @@ const fileUrl = (id) => `/api/files/${id}?token=${auth.token}`;
 export const cxHas = (me, ...p) => p.some((x) => (me?.cx || []).includes(x));
 export const CX_NAV = [
   { to: '/cx/my', label: 'عُهدي', icon: Laptop },
-  { to: '/cx/assets', label: 'العُهد والأصول', icon: Package, cx: ['assets', 'store', 'reports'] },
+  { to: '/cx/assets', label: 'الأصول', icon: Package, cx: ['assets', 'store', 'reports'] },
   { to: '/cx/stock', label: 'المستودعات وقطع الغيار', icon: Warehouse, cx: ['store', 'assets', 'reports'] },
   { to: '/cx/requests', label: 'طلباتي', icon: FilePlus2 },
   { to: '/cx/approvals', label: 'الموافقات', icon: Inbox },
@@ -154,10 +154,12 @@ export function CxAssets() {
   const manage = cxHas(me, 'assets');
   return (
     <>
-      <Title sub="كل أصل سلّمته الشركة: الرقم الداخلي، النوع، التسلسلي، الفرع والموقع، الحالة، والمسؤول الحالي">العُهد والأصول</Title>
+      <Title sub="أصول الشركة: رقم الأصل، النوع، الفرع والمشروع أو الموقع، الرقم التسلسلي، الحالة، والمسؤول الحالي — ولكل أصل رمز QR">الأصول</Title>
       <div className="row mb no-print">
-        {manage && <><button className="btn primary" onClick={() => setModal('new')}><Plus size={16} /> تسجيل أصل</button><button className="btn outline" onClick={() => setModal('import')}><Upload size={16} /> استيراد Excel</button></>}
-        {sel.length > 0 && <a className="btn outline" target="_blank" rel="noreferrer" href={`/api/cx/labels?kind=asset&ids=${sel.join(',')}&token=${auth.token}`}><Printer size={16} /> طباعة {sel.length} ملصق QR</a>}
+        {manage && <><button className="btn primary" data-add-asset onClick={() => setModal('new')}><Plus size={16} /> إضافة أصل</button>
+          <a className="btn outline" data-template href={`/api/cx/import/assets/template?token=${auth.token}`}><FileSpreadsheet size={16} /> تحميل نموذج Excel</a>
+          <button className="btn outline" data-import onClick={() => setModal('import')}><Upload size={16} /> رفع ملف الأصول</button></>}
+        {sel.length > 0 && <a className="btn outline" target="_blank" rel="noreferrer" href={`/api/cx/labels.pdf?kind=asset&ids=${sel.join(',')}&token=${auth.token}`}><Printer size={16} /> طباعة {sel.length} ملصق QR (PDF)</a>}
         <div className="grow" /><QrScanner compact label="مسح ملصق" onCode={async (c) => { try { navigate((await api('/cx/scan/' + encodeURIComponent(c))).to); } catch (e) { fail(e); } }} />
       </div>
       <div className="card filters row">
@@ -170,24 +172,66 @@ export function CxAssets() {
         <tbody>{r.data.map((a) => <tr key={a.id} className="click" data-asset-row={a.code} onClick={() => navigate(`/cx/assets/${a.id}`)}>{manage && <td className="no-print" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.includes(a.id)} onChange={() => setSel(sel.includes(a.id) ? sel.filter((x) => x !== a.id) : [...sel, a.id])} /></td>}
           <td className="num"><b>{a.code}</b></td><td>{a.name}</td><td>{a.type_ar}</td><td className="num small">{a.serial || '—'}</td><td className="small">{a.branch_name || '—'}{a.location && ` · ${a.location}`}{a.warehouse_name && ` · ${a.warehouse_name}`}</td>
           <td><Chip tone={AS_TONE[a.status]}>{a.status_ar}</Chip>{a.overdue && <div className="tiny" style={{ color: 'var(--bad)' }}>متأخرة ({a.due_back_on})</div>}{a.pending_confirm && <div className="tiny muted">بانتظار تأكيد الموظف</div>}</td><td>{a.holder_name || '—'}</td></tr>)}</tbody></table></div></div>}
-      {modal === 'new' && <AssetForm lk={lk.data} onClose={() => setModal(null)} onDone={(id) => { setModal(null); navigate(`/cx/assets/${id}`); }} />}
-      {modal === 'import' && <ImportModal kind="assets" onClose={() => { setModal(null); r.reload(); }} />}
+      {modal === 'new' && <AssetForm lk={lk.data} onClose={() => setModal(null)} onDone={(id) => { setModal(null); navigate(`/cx/assets/${id}?new=1`); }} />}
+      {modal === 'import' && <AssetImport onClose={() => { setModal(null); r.reload(); }} />}
     </>
   );
 }
 function AssetForm({ lk, onClose, onDone }) {
-  const [b, setB] = useState({ type: 'laptop', condition: 'جديد' }); const [files, setFiles] = useState([]); const set = (k, v) => setB({ ...b, [k]: v });
-  const save = async () => { try { const r = await api('/cx/assets', { method: 'POST', body: { ...b, files } }); toast('سُجّل الأصل وصدر له QR'); onDone(r.id); } catch (e) { fail(e); } };
+  const [b, setB] = useState({ type: 'laptop', condition: 'جيدة' }); const [files, setFiles] = useState([]); const [more, setMore] = useState(false); const [busy, setBusy] = useState(false); const set = (k, v) => setB({ ...b, [k]: v });
+  const site = b.site || '';
+  const save = async () => {
+    setBusy(true);
+    try { const proj = lk?.projects.find((p) => p.id === site); const r = await api('/cx/assets', { method: 'POST', body: { ...b, project_id: proj ? proj.id : undefined, location: proj ? b.location : (site && !proj ? site : b.location), files } }); toast(`أُضيف ${r.code} وصدر له رمز QR`); onDone(r.id); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
   return (
-    <Modal title="تسجيل أصل / عهدة" onClose={onClose} footer={<button className="btn primary" onClick={save}>حفظ وإصدار QR</button>}>
+    <Modal title="إضافة أصل" onClose={onClose} footer={<button className="btn primary" disabled={busy} data-save-asset onClick={save}>حفظ وإصدار QR</button>}>
       <div className="grid g2">
-        <Field label="الرقم الداخلي *"><input className="input" value={b.code || ''} onChange={(e) => set('code', e.target.value)} /></Field><Field label="الاسم *"><input className="input" value={b.name || ''} onChange={(e) => set('name', e.target.value)} /></Field>
-        <Field label="النوع"><select className="input" value={b.type} onChange={(e) => set('type', e.target.value)}>{Object.entries(lk?.asset_types || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field><Field label="الرقم التسلسلي"><input className="input" value={b.serial || ''} onChange={(e) => set('serial', e.target.value)} /></Field>
-        <Field label="الفرع"><select className="input" value={b.branch_id || ''} onChange={(e) => set('branch_id', e.target.value)}><option value="">—</option>{lk?.branches.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field><Field label="المستودع"><select className="input" value={b.warehouse_id || ''} onChange={(e) => set('warehouse_id', e.target.value)}><option value="">—</option>{lk?.warehouses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
-        <Field label="الموقع"><input className="input" value={b.location || ''} onChange={(e) => set('location', e.target.value)} /></Field><Field label="القيمة (ر.س)"><input className="input" type="number" value={b.value || ''} onChange={(e) => set('value', e.target.value)} /></Field>
-        <Field label="الحالة الفنية"><input className="input" value={b.condition} onChange={(e) => set('condition', e.target.value)} /></Field><Field label="الملحقات"><input className="input" value={b.accessories || ''} onChange={(e) => set('accessories', e.target.value)} /></Field>
+        <Field label="رقم الأصل *"><input className="input num" name="code" value={b.code || ''} onChange={(e) => set('code', e.target.value)} /></Field><Field label="اسم الأصل *"><input className="input" name="name" value={b.name || ''} onChange={(e) => set('name', e.target.value)} /></Field>
+        <Field label="النوع *"><select className="input" name="type" value={b.type} onChange={(e) => set('type', e.target.value)}>{Object.entries(lk?.asset_types || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="الفرع"><select className="input" name="branch_id" value={b.branch_id || ''} onChange={(e) => set('branch_id', e.target.value)}><option value="">—</option>{lk?.branches.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+        <Field label="المشروع أو الموقع"><input className="input" name="site" list="cx-sites" value={lk?.projects.find((p) => p.id === site) ? `${lk.projects.find((p) => p.id === site).code}` : site} onChange={(e) => { const p = lk?.projects.find((x) => x.code === e.target.value); set('site', p ? p.id : e.target.value); }} />
+          <datalist id="cx-sites">{lk?.projects.filter((p) => !b.branch_id || p.branch_id === b.branch_id).map((p) => <option key={p.id} value={p.code}>{p.name}</option>)}</datalist></Field>
+        <Field label="الرقم التسلسلي (إن وجد)"><input className="input num" name="serial" value={b.serial || ''} onChange={(e) => set('serial', e.target.value)} /></Field>
       </div>
-      <Uploader value={files} onChange={setFiles} />
+      <button type="button" className="btn sm" onClick={() => setMore(!more)}>{more ? 'إخفاء' : 'تفاصيل إضافية (الحالة، الملحقات، القيمة، الصور)'}</button>
+      {more && <><div className="grid g2">
+        <Field label="الحالة الفنية"><input className="input" value={b.condition} onChange={(e) => set('condition', e.target.value)} /></Field><Field label="الملحقات"><input className="input" value={b.accessories || ''} onChange={(e) => set('accessories', e.target.value)} /></Field>
+        <Field label="القيمة (ر.س)"><input className="input" type="number" value={b.value || ''} onChange={(e) => set('value', e.target.value)} /></Field><Field label="المستودع"><select className="input" value={b.warehouse_id || ''} onChange={(e) => set('warehouse_id', e.target.value)}><option value="">—</option>{lk?.warehouses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+      </div><Uploader value={files} onChange={setFiles} /></>}
+    </Modal>
+  );
+}
+/** رفع الأصول من Excel: معاينة الصحيح والمكرر والخاطئ، تنزيل ملف الأخطاء، اعتماد الصحيح، ثم طباعة رموز الدفعة PDF */
+function AssetImport({ onClose }) {
+  const [file, setFile] = useState(null); const [chk, setChk] = useState(null); const [done, setDone] = useState(null); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false); const [view, setView] = useState('all');
+  const form = () => { const fd = new FormData(); fd.append('file', file); return fd; };
+  const check = async (f) => { setBusy(true); setErr(null); setChk(null); try { const fd = new FormData(); fd.append('file', f); setChk(await api('/cx/import/assets/check', { method: 'POST', form: fd })); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const commit = async () => { setBusy(true); try { setDone(await api('/cx/import/assets/commit', { method: 'POST', form: form() })); } catch (e) { fail(e); } finally { setBusy(false); } };
+  const errors = async () => { try { const r = await fetch('/api/cx/import/assets/errors', { method: 'POST', body: form(), headers: { Authorization: 'Bearer ' + auth.token } }); if (!r.ok) throw new Error((await r.json()).error); const blob = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'أخطاء رفع الأصول.xlsx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } catch (e) { fail(e); } };
+  const rows = chk ? chk.rows.filter((r) => view === 'all' || r.status === view) : [];
+  return (
+    <Modal title="رفع ملف الأصول" onClose={onClose} wide>
+      {done ? <div className="stack" data-import-done>
+        <Alert tone="good">أُنشئ <b>{done.created}</b> أصلًا وصدر لكل أصل رمز QR مستقل.{done.duplicate > 0 && ` تُخطي ${done.duplicate} مكرر.`}{done.error > 0 && ` ولم يُعتمد ${done.error} صف به أخطاء.`}</Alert>
+        {done.created > 0 && <div className="row"><a className="btn primary" data-print-batch target="_blank" rel="noreferrer" href={`/api/cx/labels.pdf?batch=${done.batch}&token=${auth.token}`}><Printer size={16} /> طباعة رموز الأصول المضافة</a><a className="btn outline" href={`/api/cx/labels.pdf?batch=${done.batch}&download=1&token=${auth.token}`}><QrCode size={16} /> تنزيل PDF ({done.created} ملصق)</a></div>}
+        <button className="btn" onClick={onClose}>إغلاق</button></div>
+      : <div className="stack">
+        <div className="row"><a className="btn outline" href={`/api/cx/import/assets/template?token=${auth.token}`}><FileSpreadsheet size={15} /> تحميل نموذج Excel</a><span className="tiny muted">حتى 500 أصل في الملف الواحد (دون صف العناوين). الأعمدة: رقم الأصل، اسم الأصل، النوع، الفرع، المشروع أو الموقع، الرقم التسلسلي.</span></div>
+        <label className="scan" style={{ display: 'block', cursor: 'pointer', padding: 18 }}><Upload size={24} color="var(--brand)" /><div>{file ? file.name : 'اختر ملف Excel (.xlsx)'}</div>
+          <input type="file" hidden accept=".xlsx" data-import-file onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { setFile(f); setDone(null); check(f); } }} /></label>
+        {busy && <Spinner />}
+        {err && <Alert tone="bad"><b data-import-error>{err}</b></Alert>}
+        {chk && <>
+          <div className="row" data-summary>{[['all', `الكل ${chk.summary.total}`, ''], ['new', `صحيحة ${chk.summary.new}`, 'good'], ['duplicate', `مكررة ${chk.summary.duplicate}`, 'warn'], ['error', `خاطئة ${chk.summary.error}`, 'bad']].map(([k, l, t]) => <button key={k} type="button" className={'chip ' + t + (view === k ? ' on' : '')} style={view === k ? { outline: '2px solid currentColor' } : null} onClick={() => setView(k)}>{l}</button>)}</div>
+          <div className="tscroll" style={{ maxHeight: 340 }}><table className="t"><thead><tr><th>الصف</th><th>رقم الأصل</th><th>اسم الأصل</th><th>النوع</th><th>الفرع</th><th>المشروع / الموقع</th><th>S/N</th><th>النتيجة</th></tr></thead>
+            <tbody>{rows.slice(0, 500).map((r) => <tr key={r.row} data-irow={r.status}><td className="num">{r.row}</td><td className="num">{r.data.code || '—'}</td><td>{r.data.name || '—'}</td><td>{r.data.type_label || '—'}</td><td className="small">{r.data.branch || '—'}</td><td className="small">{r.data.site || '—'}</td><td className="num small">{r.data.serial || '—'}</td>
+              <td><Chip tone={{ new: 'good', duplicate: 'warn', error: 'bad' }[r.status]}>{{ new: 'صحيح', duplicate: 'مكرر', error: 'خطأ' }[r.status]}</Chip> <span className="tiny">{[r.existing, ...r.errors].filter(Boolean).join('؛ ')}</span></td></tr>)}</tbody></table></div>
+          <div className="row">
+            <button className="btn primary" disabled={!chk.summary.new || busy} data-commit onClick={commit}>اعتماد الصفوف الصحيحة ({chk.summary.new}) وإصدار رموز QR</button>
+            {(chk.summary.error + chk.summary.duplicate) > 0 && <button className="btn outline" data-errors onClick={errors}><FileSpreadsheet size={15} /> تنزيل ملف الأخطاء ({chk.summary.error + chk.summary.duplicate})</button>}
+          </div></>}
+      </div>}
     </Modal>
   );
 }
@@ -222,9 +266,20 @@ export function CxAsset({ id }) {
         <div className="stack" style={{ minWidth: 200 }}>
           {d.my_pending && <><button className="btn outline-good" onClick={() => confirm('confirm')}><CheckCircle2 size={15} /> تأكيد الاستلام</button><button className="btn" onClick={() => confirm('dispute')}>الإبلاغ عن اختلاف</button></>}
           {d.actions.map((x) => <button key={x.key} className="btn outline" data-asset-act={x.key} onClick={() => setAct(x.key)}>{x.label}</button>)}
-          {d.can_manage && <a className="btn" target="_blank" rel="noreferrer" href={`/api/cx/labels?kind=asset&ids=${a.id}&token=${auth.token}`}><QrCode size={15} /> ملصق QR</a>}
         </div>
       </div>
+      {d.can_manage && <div className={'card cx-qr' + (query().new ? ' fresh' : '')} data-qr-card>
+        {query().new && <Alert tone="good">أُضيف الأصل وصدر له رمز QR — اطبع الملصق وألصقه على الأصل.</Alert>}
+        <div className="cx-qr-body">
+          <div className="cx-qr-label"><img src={`/api/cx/assets/${a.id}/qr.svg?token=${auth.token}`} alt={`QR ${a.code}`} data-qr-img /><b>{a.name}</b><span className="num">{a.code}</span></div>
+          <div className="stack">
+            <div className="small muted">الرمز ثابت لهذا الأصل؛ إعادة الطباعة تستخدم نفس الرمز. عند المسح يفتح سجل الأصل حسب صلاحية المستخدم.</div>
+            <a className="btn primary" data-label-download href={`/api/cx/labels.pdf?ids=${a.id}&single=1&download=1&token=${auth.token}`}><QrCode size={15} /> تحميل الملصق</a>
+            <a className="btn outline" data-label-print target="_blank" rel="noreferrer" href={`/api/cx/labels.pdf?ids=${a.id}&single=1&token=${auth.token}`}><Printer size={15} /> طباعة الملصق</a>
+            <a className="btn sm" target="_blank" rel="noreferrer" href={`/api/cx/labels.pdf?ids=${a.id}&token=${auth.token}`}>ورقة A4 (ملصقات 63.5×38.1 مم)</a>
+          </div>
+        </div>
+      </div>}
       <Card title="سجل الحركات" icon={ic(History)}>
         <div className="stack">{d.moves.map((m) => <div key={m.id} className="ops-req" data-move={m.no}>
           <div className="row"><b className="num">{m.no}</b><Chip>{m.kind_ar}</Chip>{m.confirm_status && <Chip tone={{ pending: 'warn', confirmed: 'good', disputed: 'bad' }[m.confirm_status]}>{{ pending: 'بانتظار تأكيد الموظف', confirmed: 'أكد الموظف الاستلام', disputed: 'أُبلغ عن اختلاف' }[m.confirm_status]}</Chip>}<div className="grow" /><span className="num tiny muted">{dt(m.at)}</span>
@@ -280,7 +335,7 @@ function Items() {
   return (
     <>
       <div className="row mb">{cxHas(me, 'store') && <><button className="btn primary" onClick={() => setModal('new')}><Plus size={16} /> صنف جديد</button><button className="btn outline" onClick={() => setModal('import')}><Upload size={16} /> استيراد Excel</button></>}
-        {sel.length > 0 && <a className="btn outline" target="_blank" rel="noreferrer" href={`/api/cx/labels?kind=item&ids=${sel.join(',')}&token=${auth.token}`}><Printer size={16} /> طباعة {sel.length} ملصق</a>}
+        {sel.length > 0 && <a className="btn outline" target="_blank" rel="noreferrer" href={`/api/cx/labels.pdf?kind=item&ids=${sel.join(',')}&token=${auth.token}`}><Printer size={16} /> طباعة {sel.length} ملصق</a>}
         <label className="row small" style={{ gap: 4 }}><input type="checkbox" checked={!!f.low} onChange={(e) => setF({ ...f, low: e.target.checked ? '1' : '' })} /> منخفضة المخزون فقط</label>
         <div className="grow" /><QrScanner compact label="مسح ملصق" onCode={async (c) => { try { navigate((await api('/cx/scan/' + encodeURIComponent(c))).to); } catch (e) { fail(e); } }} /></div>
       {r.loading ? <Spinner /> : <div className="card dtable"><div className="tscroll"><table className="t"><thead><tr><th><input type="checkbox" onChange={(e) => setSel(e.target.checked ? r.data.map((x) => x.id) : [])} /></th><th>الرمز</th><th>الصنف</th><th>الأرصدة حسب المستودع</th><th>الإجمالي</th><th>الحد الأدنى</th><th>تكلفة الوحدة</th></tr></thead>
@@ -309,8 +364,8 @@ export function CxItem({ id }) {
       <Title sub={`${i.code} · ${i.unit} · ${i.tracking === 'serial' ? 'برقم تسلسلي' : 'بالكمية'}`}>{i.name}</Title>
       <div className="ops-tiles">{i.stock.map((s) => <div key={s.warehouse_id} className="card ops-tile"><span className="ico"><Warehouse size={18} /></span><span className="lbl">{s.warehouse}</span><b className="num" data-stock={s.warehouse_id}>{n(s.qty)}</b></div>)}<div className={'card ops-tile ' + (i.low ? 'bad' : 'good')}><span className="ico"><Package size={18} /></span><span className="lbl">الإجمالي (الحد الأدنى {n(i.min_qty)})</span><b className="num">{n(i.total)}</b></div></div>
       {cxHas(me, 'store') && <div className="row mb">{[['receive', 'استلام'], ['issue', 'صرف'], ['transfer', 'تحويل'], ['return', 'مرتجع'], ['count', 'جرد']].map(([k, l]) => <button key={k} className={'btn ' + (k === 'issue' ? 'primary' : 'outline')} data-stock-act={k} onClick={() => setMv(k)}>{l}</button>)}
-        <a className="btn" target="_blank" rel="noreferrer" href={`/api/cx/labels?kind=item&ids=${i.id}&token=${auth.token}`}><QrCode size={15} /> ملصق الصنف</a>
-        {serials.length > 0 && <a className="btn" target="_blank" rel="noreferrer" href={`/api/cx/labels?kind=serial&ids=${serials.map((s) => s.id).join(',')}&token=${auth.token}`}><QrCode size={15} /> ملصقات الوحدات ({serials.length})</a>}</div>}
+        <a className="btn" target="_blank" rel="noreferrer" href={`/api/cx/labels.pdf?kind=item&ids=${i.id}&token=${auth.token}`}><QrCode size={15} /> ملصق الصنف</a>
+        {serials.length > 0 && <a className="btn" target="_blank" rel="noreferrer" href={`/api/cx/labels.pdf?kind=serial&ids=${serials.map((s) => s.id).join(',')}&token=${auth.token}`}><QrCode size={15} /> ملصقات الوحدات ({serials.length})</a>}</div>}
       {serials.length > 0 && <Card title="الوحدات المرقّمة">{<div className="tscroll"><table className="t"><thead><tr><th>الرقم التسلسلي</th><th>الحالة</th><th>المستودع / الأصل</th></tr></thead><tbody>{serials.map((s) => <tr key={s.id} className={hl === s.id ? 'sel' : ''}><td className="num">{s.serial}</td><td><Chip tone={s.status === 'in_stock' ? 'good' : 'brand'}>{({ in_stock: 'بالمستودع', issued: 'مصروفة', installed: 'مركّبة', returned: 'مرتجعة', scrapped: 'مستبعدة' })[s.status]}</Chip></td><td className="small">{s.warehouse_name || s.target_label || '—'}</td></tr>)}</tbody></table></div>}</Card>}
       <Card title="حركات الصنف" icon={ic(History)}><MovesTable rows={moves} /></Card>
       {mv && <StockMoveModal kind={mv} item={i} serials={serials} warehouses={warehouses} lk={lk.data} onClose={() => setMv(null)} onDone={(m) => { toast(m); setMv(null); r.reload(); }} />}

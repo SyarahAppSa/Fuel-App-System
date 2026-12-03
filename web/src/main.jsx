@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, History, Inbox, Satellite, ChevronLeft, PanelRightClose, PanelRightOpen, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Package, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, History, Inbox, Satellite, ChevronLeft, PanelRightClose, PanelRightOpen, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Package, Boxes, Crown, Headset, UserCog,
 } from 'lucide-react';
 import '@fontsource-variable/readex-pro';
 import './styles.css';
@@ -52,12 +52,15 @@ import { TrackingAdmin } from './pages/TrackingAdmin.jsx';
 // القائمة الجانبية: عناصر رئيسية قصيرة، وبعضها قائمة فرعية قابلة للطي (مثل لوحة سيارة آب)
 const HELP = { to: '/support', label: 'الدعم الفني', icon: Headset };
 const CX_GROUP = { label: 'العُهد والطلبات', icon: Package, children: CX_NAV.map(({ to, label, cx }) => ({ to, label, cx })) };
+const CX_GROUP_CLIENT = { ...CX_GROUP, children: CX_GROUP.children.filter((c) => c.to !== '/cx/assets') };
+const ASSETS_ITEM = { to: '/cx/assets', label: 'الأصول', icon: Boxes, cx: ['assets', 'store', 'reports'] };
 const CX_ROLE_NAV = [{ to: '/', label: 'الرئيسية', icon: LayoutDashboard }, ...CX_NAV];
 const OPS_GROUP = { label: 'العمليات التشغيلية', icon: ClipboardCheck, children: OPS_NAV.map(([to, label, ops]) => ({ to, label, ops })) };
 const TRACK_NAV = (cap) => [['/tracking', 'خريطة الأسطول'], ['/tracking/history', 'سجل المسارات'], ['/tracking/geofences', 'مواقع العميل'], ['/tracking/alerts', 'تنبيهات التتبع'], ['/tracking/reports', 'تقارير التتبع'], ['/tracking/activation', 'تفعيل التتبع']].map(([to, label]) => ({ to, label, cap }));
 const HELP_MAIL = { href: 'mailto:support@fuelapp.demo', label: 'الدعم والمساعدة', icon: Headset };
 const CLIENT_NAV = [
   { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
+  ASSETS_ITEM,
   { label: 'النقل والطلبات', icon: Truck, children: [
     { to: '/orders/new', label: 'طلب نقل جديد', cap: 'order.create' },
     { to: '/trips', label: 'الرحلات', cap: 'order.view' },
@@ -79,7 +82,7 @@ const CLIENT_NAV = [
   { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
   { label: 'التتبع', icon: Satellite, children: TRACK_NAV(['asset.view', 'order.view', 'inventory.view']) },
   OPS_GROUP,
-  CX_GROUP,
+  CX_GROUP_CLIENT,
   { label: 'المالية', icon: Wallet, children: [
     { to: '/wallet/topup', label: 'شحن المحفظة', cap: ['wallet.manage', 'finance.view'] },
     { to: '/wallet', label: 'المحفظة والدفع الآجل', cap: ['wallet.manage', 'finance.view'] },

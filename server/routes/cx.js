@@ -5,6 +5,7 @@ import { HttpError, q, UPLOAD_DIR } from '../db.js';
 import * as X from '../services/cx.js';
 import { storeFile } from '../services/documents.js';
 import { h, upload, CK, sendXlsx, reportSheet } from './_http.js';
+import { labelsPdf } from '../services/labels.js';
 
 async function readSheet(file) {
   if (!file) throw new HttpError(400, 'اختر ملف Excel');
@@ -12,7 +13,8 @@ async function readSheet(file) {
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(file.buffer);
   const ws = wb.worksheets[0]; if (!ws) throw new HttpError(400, 'الملف فارغ');
   const head = ws.getRow(1).values.slice(1).map((v) => String(v ?? '').trim()); const rows = [];
-  ws.eachRow((r, i) => { if (i === 1) return; const o = {}; head.forEach((k, j) => { const v = r.getCell(j + 1).value; o[k] = v?.text ?? v?.result ?? v ?? ''; }); if (Object.values(o).some((v) => String(v).trim())) rows.push(o); });
+  const val = (v) => (v == null ? '' : v.richText ? v.richText.map((x) => x.text).join('') : v.text ?? v.result ?? (v instanceof Date ? v.toISOString().slice(0, 10) : v));
+  ws.eachRow((r, i) => { if (i === 1) return; const o = {}; head.forEach((k, j) => { o[k] = val(r.getCell(j + 1).value); }); if (Object.values(o).some((v) => String(v).trim())) rows.push(o); });
   return rows;
 }
 const origin = (req) => `${req.protocol}://${req.get('host')}`;
@@ -54,8 +56,48 @@ export default function register(api) {
   api.get('/cx/work-orders/:id', ...CK, h((req) => X.workOrder(req.ctx, req.params.id)));
   api.post('/cx/work-orders/:id/close', ...CK, h((req) => X.closeWorkOrder(req.ctx, req.params.id)));
   // الاستيراد
+  api.get('/cx/import/assets/template', ...CK, h(async (req, res) => {
+    const { default: ExcelJS } = await import('exceljs');
+    const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+    const ws = wb.addWorksheet('الأصول', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+    ws.columns = X.IMPORT_COLS.assets.map(([k, l]) => ({ header: l, key: k, width: k === 'name' ? 34 : k === 'site' ? 26 : 18 }));
+    const hr = ws.getRow(1); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000098' } }; });
+    ws.getColumn(1).numFmt = '@'; ws.getColumn(6).numFmt = '@';
+    const branches = q.all('SELECT name FROM branches WHERE company_id = ? ORDER BY name', req.ctx.companyId).map((b) => b.name);
+    const sites = [...q.all('SELECT code FROM projects WHERE company_id = ? ORDER BY code', req.ctx.companyId).map((p) => p.code), ...q.all('SELECT s.name FROM sites s JOIN projects p ON p.id = s.project_id WHERE p.company_id = ?', req.ctx.companyId).map((x) => x.name)];
+    const lists = wb.addWorksheet('القوائم', { views: [{ rightToLeft: true }] });
+    lists.getColumn(1).values = ['الأنواع', ...Object.values(X.ASSET_TYPES)]; lists.getColumn(2).values = ['الفروع', ...branches]; lists.getColumn(3).values = ['المشاريع والمواقع', ...sites];
+    [1, 2, 3].forEach((c) => { lists.getColumn(c).width = 26; }); lists.getRow(1).font = { bold: true };
+    for (let r = 2; r <= X.IMPORT_MAX + 1; r++) {
+      ws.getCell(r, 3).dataValidation = { type: 'list', allowBlank: true, formulae: [`'القوائم'!$A$2:$A$${Object.keys(X.ASSET_TYPES).length + 1}`], showErrorMessage: true, errorTitle: 'النوع', error: 'اختر النوع من القائمة' };
+      if (branches.length) ws.getCell(r, 4).dataValidation = { type: 'list', allowBlank: true, formulae: [`'القوائم'!$B$2:$B$${branches.length + 1}`] };
+    }
+    const ins = wb.addWorksheet('التعليمات', { views: [{ rightToLeft: true }] }); ins.getColumn(1).width = 110;
+    ['تعليمات رفع الأصول — فيول آب', `• الحد الأقصى ${X.IMPORT_MAX} أصل (صف بيانات) في الملف الواحد دون صف العناوين؛ قسّم الأعداد الأكبر إلى أكثر من ملف.`, '• الأعمدة الإلزامية: رقم الأصل، اسم الأصل، النوع. الفرع والمشروع أو الموقع والرقم التسلسلي اختيارية.', '• رقم الأصل فريد داخل الشركة: إذا أعدت رفع نفس الملف تظهر الأصول المسجلة «مكررة» ولا تُنشأ مرة ثانية.', '• النوع والفرع من ورقة «القوائم». المشروع أو الموقع: رمز المشروع أو اسم الموقع المسجل، أو نص الموقع إن لم يكن مسجلًا.', `• مثال صف: AST-0001 | لابتوب Dell Latitude 5440 | لابتوب | ${branches[0] || 'فرع الرياض'} | ${sites[0] || 'PRJ-101'} | DL5440-0001`, '• يصدر لكل أصل يُنشأ رمز QR تلقائيًا، وتُطبع الرموز دفعة واحدة PDF بعد الاعتماد.']
+      .forEach((t, i) => { const r = ins.addRow([t]); if (!i) r.font = { bold: true, size: 13 }; });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="fuelapp.xlsx"; filename*=UTF-8''${encodeURIComponent('نموذج رفع الأصول')}.xlsx`);
+    res.end(Buffer.from(await wb.xlsx.writeBuffer()));
+  }));
+  api.post('/cx/import/:kind/errors', ...CK, upload.single('file'), h(async (req, res) => {
+    const kind = req.params.kind; const rows = X.importErrorRows(req.ctx, kind, await readSheet(req.file));
+    await sendXlsx(res, 'أخطاء رفع ' + (kind === 'assets' ? 'الأصول' : 'الأصناف'), [{ name: 'للتصحيح', columns: [...X.IMPORT_COLS[kind].map(([k, l]) => [k, l]), ['_status', 'الحالة'], ['_reason', 'السبب'], ['_row', 'رقم الصف في الملف الأصلي']], rows }]);
+  }));
+  api.get('/cx/labels.pdf', ...CK, h(async (req, res) => {
+    const d = X.labelData(req.ctx, { kind: req.query.kind || 'asset', ids: String(req.query.ids || '').split(',').filter(Boolean), batch: req.query.batch }, origin(req));
+    const pdf = await labelsPdf({ ...d, single: req.query.single === '1', title: 'ملصقات QR — ' + d.company });
+    const name = d.labels.length === 1 ? `ملصق ${d.labels[0].code}` : `ملصقات QR (${d.labels.length})`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="fuelapp.pdf"; filename*=UTF-8''${encodeURIComponent(name)}.pdf`);
+    res.end(pdf);
+  }));
+  api.get('/cx/assets/:id/qr.svg', ...CK, h(async (req, res) => {
+    const a = X.assetDetail(req.ctx, req.params.id).asset; const QR = await import('qrcode');
+    res.type('image/svg+xml'); res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.send(await QR.toString(`${origin(req)}/x/${a.qr_token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
+  }));
   api.get('/cx/import/:kind/template', ...CK, h(async (req, res) => { const cols = X.IMPORT_COLS[req.params.kind]; if (!cols) throw new HttpError(404, 'غير معروف'); await sendXlsx(res, req.params.kind === 'assets' ? 'نموذج العهد' : 'نموذج الأصناف', [{ name: 'البيانات', columns: cols, rows: [] }]); }));
-  api.post('/cx/import/:kind/check', ...CK, upload.single('file'), h(async (req) => { const rows = X.importCheck(req.ctx, req.params.kind, await readSheet(req.file)); return { rows, summary: { total: rows.length, new: rows.filter((r) => r.status === 'new').length, duplicate: rows.filter((r) => r.status === 'duplicate').length, error: rows.filter((r) => r.status === 'error').length } }; }));
+  api.post('/cx/import/:kind/check', ...CK, upload.single('file'), h(async (req) => { const rows = X.importCheck(req.ctx, req.params.kind, await readSheet(req.file)); return { max: X.IMPORT_MAX, rows, summary: { total: rows.length, new: rows.filter((r) => r.status === 'new').length, duplicate: rows.filter((r) => r.status === 'duplicate').length, error: rows.filter((r) => r.status === 'error').length } }; }));
   api.post('/cx/import/:kind/commit', ...CK, upload.single('file'), h(async (req) => X.importCommit(req.ctx, req.params.kind, await readSheet(req.file))));
   // الطلبات والموافقات
   api.get('/cx/requests', ...CK, h((req) => X.requests(req.ctx, req.query)));
@@ -75,7 +117,7 @@ export default function register(api) {
   api.get('/cx/contracts/:id', ...CK, h((req) => X.contractDetail(req.ctx, req.params.id)));
   api.post('/cx/contracts/:id/send', ...CK, h((req) => X.sendContract(req.ctx, req.params.id, req.body || {})));
   api.get('/public/cs/:token', h((req) => X.publicContract(req.params.token)));
-  api.get('/public/cs/:token/file', h((req, res) => { const f = X.publicContractFile(req.params.token); res.setHeader('Content-Type', f.mime); res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(f.original_name || 'contract.pdf')}"`); fs.createReadStream(path.join(UPLOAD_DIR, f.storage_path)).pipe(res); }));
+  api.get('/public/cs/:token/file', h((req, res) => { const f = X.publicContractFile(req.params.token); res.setHeader('Content-Type', f.mime); res.setHeader('Content-Disposition', `inline; filename="fuelapp"; filename*=UTF-8''${encodeURIComponent(f.original_name || 'contract.pdf')}`); fs.createReadStream(path.join(UPLOAD_DIR, f.storage_path)).pipe(res); }));
   api.post('/public/cs/:token/sign', h((req) => X.signContract(req.params.token, req.body || {})));
   // الإعدادات
   api.get('/cx/flows', ...CK, h((req) => X.flows(req.ctx)));

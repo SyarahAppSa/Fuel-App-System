@@ -1156,7 +1156,7 @@ CREATE TABLE IF NOT EXISTS cx_assets (id TEXT PRIMARY KEY, company_id TEXT NOT N
   branch_id TEXT, project_id TEXT, location TEXT, warehouse_id TEXT,
   status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available','assigned','maintenance','lost','damaged','review','retired')),
   holder_type TEXT CHECK (holder_type IN ('employee','project')), holder_id TEXT, condition TEXT, accessories TEXT, value_halalas INTEGER, qr_token TEXT UNIQUE,
-  due_back_on TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (company_id, code));
+  due_back_on TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), import_batch TEXT, UNIQUE (company_id, code));
 CREATE TABLE IF NOT EXISTS cx_asset_moves (id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL, asset_id TEXT NOT NULL,
   kind TEXT NOT NULL, from_holder_type TEXT, from_holder_id TEXT, to_holder_type TEXT, to_holder_id TEXT,
   handed_by TEXT, received_by TEXT, status_before TEXT, status_after TEXT, condition_before TEXT, condition_after TEXT, accessories TEXT, note TEXT,

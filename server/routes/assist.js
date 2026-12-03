@@ -27,11 +27,11 @@ export default function register(api) {
   api.get('/assist/imports/:id/errors.xlsx', requireAuth, h(async (req, res) => {
     const { name, buf } = await As.importErrorsFile(req.ctx, req.params.id);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}.xlsx"`); res.end(buf);
+    res.setHeader('Content-Disposition', `attachment; filename="fuelapp.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}.xlsx`); res.end(buf);
   }));
   api.get('/assist/attachments/:id', requireAuth, h((req, res) => {
     const m = As.attachment(req.ctx, req.params.id);
-    res.setHeader('Content-Type', m.attachment_type); res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(m.attachment_name)}"`);
+    res.setHeader('Content-Type', m.attachment_type); res.setHeader('Content-Disposition', `inline; filename="fuelapp"; filename*=UTF-8''${encodeURIComponent(m.attachment_name)}`);
     res.sendFile(path.join(UPLOAD_DIR, m.attachment_path));
   }));
   // صندوق الدعم (الأدمن وموظفو الدعم)

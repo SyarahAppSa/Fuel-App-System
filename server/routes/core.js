@@ -120,7 +120,7 @@ export default function register(api) {
     const f = docs.authorizeFile(req.ctx, req.params.id, req.query.download ? 'download' : 'view');
     res.setHeader('Content-Type', f.mime);
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${encodeURIComponent(f.original_name || f.id)}"`);
+    res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="fuelapp"; filename*=UTF-8''${encodeURIComponent(f.original_name || f.id)}`);
     fs.createReadStream(f.abs).pipe(res);
   }));
 

@@ -6,7 +6,8 @@ import { q, tx, uid, now, nextNumber, audit, notifyUser, HttpError, UPLOAD_DIR }
 import { reqStore, clientIp, parseUA } from '../auth.js';
 
 /* ======================= الثوابت ======================= */
-export const ASSET_TYPES = { laptop: 'لابتوب', phone: 'جوال', tracker: 'جهاز تتبع', tool: 'أداة', equipment: 'معدة', vehicle_key: 'مفتاح مركبة', accessory: 'ملحق', other: 'أخرى' };
+export const ASSET_TYPES = { laptop: 'لابتوب', phone: 'جوال', tablet: 'جهاز لوحي', tracker: 'جهاز تتبع', tool: 'أداة', equipment: 'معدة', generator: 'مولد', vehicle: 'مركبة', vehicle_key: 'مفتاح مركبة', accessory: 'ملحق', furniture: 'أثاث', other: 'أخرى' };
+export const IMPORT_MAX = 500;
 export const ASSET_STATUS = { available: 'متاحة', assigned: 'مسلّمة (عهدة)', maintenance: 'في الصيانة', lost: 'مفقودة', damaged: 'تالفة', review: 'تحت المراجعة', retired: 'مستبعدة' };
 export const MOVE_AR = { register: 'تسجيل', issue: 'تسليم عهدة', return: 'إرجاع عهدة', transfer: 'نقل عهدة', maintenance: 'إرسال للصيانة', maintenance_back: 'عودة من الصيانة', lost: 'تسجيل فقد', damaged: 'تسجيل تلف', review_close: 'إغلاق مراجعة' };
 export const STOCK_MOVE_AR = { receive: 'استلام', issue: 'صرف', transfer: 'تحويل', return: 'مرتجع', count: 'تسوية جرد' };
@@ -416,9 +417,9 @@ export function myCustody(ctx) {
   const rows = q.all("SELECT * FROM cx_assets WHERE company_id = ? AND holder_type = 'employee' AND holder_id = ?", ctx.companyId, ctx.membershipId).map((a) => ({ ...assetOut(ctx, a), last_move: q.get("SELECT id, no, kind, confirm_status, at FROM cx_asset_moves WHERE asset_id = ? AND to_holder_id = ? ORDER BY at DESC LIMIT 1", a.id, ctx.membershipId) }));
   return { assets: rows, requests: q.all("SELECT id, no, type, status, title, created_at FROM cx_requests WHERE requester_membership_id = ? AND type LIKE 'custody%' ORDER BY created_at DESC LIMIT 20", ctx.membershipId).map((r) => ({ ...r, type_ar: TYPES[r.type].label, status_ar: REQ_STATUS[r.status] })) };
 }
-export function saveAsset(ctx, b, id) {
+export function saveAsset(ctx, b, id, opts = {}) {
   need(ctx, 'assets');
-  const code = String(b.code || '').trim(), name = String(b.name || '').trim(); if (!code || !name) throw new HttpError(400, 'أدخل الرقم الداخلي والاسم');
+  const code = String(b.code || '').trim(), name = String(b.name || '').trim(); if (!code || !name) throw new HttpError(400, 'أدخل رقم الأصل واسمه');
   if (!ASSET_TYPES[b.type]) throw new HttpError(400, 'اختر نوع الأصل');
   const proj = b.project_id ? q.get('SELECT * FROM projects WHERE id = ? AND company_id = ?', b.project_id, ctx.companyId) : null;
   const branch = proj?.branch_id || b.branch_id || null;
@@ -426,14 +427,15 @@ export function saveAsset(ctx, b, id) {
   const value = b.value != null && b.value !== '' ? Math.round(Number(b.value) * 100) : null;
   if (id) { const a = assetRow(ctx, id); q.run('UPDATE cx_assets SET code=?, name=?, type=?, serial=?, branch_id=?, project_id=?, location=?, warehouse_id=?, condition=?, accessories=?, value_halalas=? WHERE id = ?', code, name, b.type, b.serial || null, branch, proj?.id || null, b.location || null, b.warehouse_id || a.warehouse_id, b.condition || a.condition, b.accessories ?? a.accessories, value, a.id);
     attach(ctx, 'asset', a.id, b.files); audit(ctx, 'cx.asset.update', 'cx_asset', a.id, { before: { name: a.name, serial: a.serial, location: a.location }, after: { name, serial: b.serial, location: b.location } }); return { ok: true, id: a.id }; }
-  if (q.get('SELECT 1 FROM cx_assets WHERE company_id = ? AND code = ?', ctx.companyId, code)) throw new HttpError(409, 'الرقم الداخلي مستخدم');
+  if (q.get('SELECT 1 FROM cx_assets WHERE company_id = ? AND UPPER(code) = ?', ctx.companyId, code.toUpperCase())) throw new HttpError(409, `رقم الأصل ${code} مسجل مسبقًا في الشركة`);
   if (b.serial && q.get('SELECT 1 FROM cx_assets WHERE company_id = ? AND serial = ?', ctx.companyId, b.serial)) throw new HttpError(409, 'الرقم التسلسلي مسجل لأصل آخر');
   const nid = uid('cxa_');
-  q.run('INSERT INTO cx_assets(id,company_id,code,name,type,serial,branch_id,project_id,location,warehouse_id,condition,accessories,value_halalas,qr_token,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    nid, ctx.companyId, code, name, b.type, b.serial || null, branch, proj?.id || null, b.location || null, b.warehouse_id || null, b.condition || 'جيدة', b.accessories || null, value, token(), ctx.userId);
+  q.run('INSERT INTO cx_assets(id,company_id,code,name,type,serial,branch_id,project_id,location,warehouse_id,condition,accessories,value_halalas,qr_token,created_by,import_batch) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    nid, ctx.companyId, code, name, b.type, b.serial || null, branch, proj?.id || null, b.location || null, b.warehouse_id || null, b.condition || 'جيدة', b.accessories || null, value, token(), ctx.userId, opts.batch || null);
   attach(ctx, 'asset', nid, b.files);
   assetMoveRow(ctx, q.get('SELECT * FROM cx_assets WHERE id = ?', nid), 'register', { status_after: 'available', condition_after: b.condition || 'جيدة' });
-  audit(ctx, 'cx.asset.create', 'cx_asset', nid, { code, name, type: b.type }); return { ok: true, id: nid };
+  if (!opts.quiet) audit(ctx, 'cx.asset.create', 'cx_asset', nid, { code, name, type: b.type });
+  return { ok: true, id: nid, code, qr_token: q.get('SELECT qr_token FROM cx_assets WHERE id = ?', nid).qr_token };
 }
 function assetMoveRow(ctx, a, kind, o = {}) {
   const id = uid('cam_'), no = nextNumber('cx_asset_move', 'AM');
@@ -1010,50 +1012,90 @@ export function reportSheets(ctx, kind, f = {}) {
 
 /* ======================= الاستيراد من Excel ======================= */
 export const IMPORT_COLS = {
-  assets: [['code', 'الرقم الداخلي'], ['name', 'اسم الأصل'], ['type', 'النوع'], ['serial', 'الرقم التسلسلي'], ['branch', 'الفرع'], ['project', 'المشروع'], ['location', 'الموقع'], ['condition', 'الحالة الفنية'], ['accessories', 'الملحقات'], ['value', 'القيمة']],
+  assets: [['code', 'رقم الأصل'], ['name', 'اسم الأصل'], ['type', 'النوع'], ['branch', 'الفرع'], ['site', 'المشروع أو الموقع'], ['serial', 'الرقم التسلسلي']],
   items: [['code', 'رمز الصنف'], ['name', 'اسم الصنف'], ['unit', 'الوحدة'], ['tracking', 'التتبع (كمية/تسلسلي)'], ['min_qty', 'الحد الأدنى'], ['unit_cost', 'تكلفة الوحدة'], ['warehouse', 'المستودع'], ['qty', 'الرصيد الافتتاحي']],
 };
+// أسماء أعمدة بديلة مقبولة (ملفات سابقة)
+const ALIASES = { code: ['الرقم الداخلي'], site: ['المشروع', 'الموقع'] };
+const cellOf = (r, k, l) => { for (const h of [l, ...(ALIASES[k] || []), k]) { const v = r[h]; if (v != null && String(v).trim() !== '') return typeof v === 'string' ? v.trim() : String(v).trim(); } return ''; };
 export function importCheck(ctx, kind, rows) {
   need(ctx, kind === 'assets' ? 'assets' : 'store');
-  const typeKey = (v) => Object.entries(ASSET_TYPES).find(([k, l]) => k === v || l === v)?.[0];
+  if (rows.length > IMPORT_MAX) throw new HttpError(413, `الملف يحتوي على ${rows.length} ${kind === 'assets' ? 'أصلًا' : 'صنفًا'}، والحد الأقصى ${IMPORT_MAX} لكل ملف. قسّم البيانات إلى أكثر من ملف (${Math.ceil(rows.length / IMPORT_MAX)} ملفات على الأقل) وارفع كل ملف على حدة.`, { rows: rows.length, max: IMPORT_MAX });
+  const typeKey = (v) => Object.entries(ASSET_TYPES).find(([k, l]) => k === v || l === v || l.replace(/\s/g, '') === String(v).replace(/\s/g, ''))?.[0];
+  const codes = new Map(), serials = new Map();
+  rows.forEach((r) => { const c = cellOf(r, 'code', IMPORT_COLS[kind][0][1]).toUpperCase(); if (c) codes.set(c, (codes.get(c) || 0) + 1); if (kind === 'assets') { const sn = cellOf(r, 'serial', 'الرقم التسلسلي').toUpperCase(); if (sn) serials.set(sn, (serials.get(sn) || 0) + 1); } });
   const seen = new Set();
-  return rows.slice(0, 2000).map((r, i) => {
+  return rows.map((r, i) => {
     const errors = [], d = {};
-    for (const [k, l] of IMPORT_COLS[kind]) d[k] = r[l] ?? r[k] ?? '';
-    for (const k of Object.keys(d)) d[k] = typeof d[k] === 'string' ? d[k].trim() : d[k];
-    if (!d.code) errors.push('الرقم الداخلي مطلوب'); if (!d.name) errors.push('الاسم مطلوب');
+    for (const [k, l] of IMPORT_COLS[kind]) d[k] = cellOf(r, k, l);
     let status = 'new', existing = null;
     if (kind === 'assets') {
-      d.type = typeKey(d.type); if (!d.type) errors.push('النوع غير معروف');
-      if (d.branch) { const b = q.get('SELECT id FROM branches WHERE company_id = ? AND name = ?', ctx.companyId, d.branch); if (!b) errors.push('الفرع غير موجود'); else d.branch_id = b.id; }
-      if (d.project) { const p = q.get('SELECT id, branch_id FROM projects WHERE company_id = ? AND (code = ? OR name = ?)', ctx.companyId, d.project, d.project); if (!p) errors.push('المشروع غير موجود'); else { d.project_id = p.id; d.branch_id = p.branch_id; } }
-      if (d.value !== '' && !(Number(d.value) >= 0)) errors.push('القيمة غير صالحة');
-      const ex = d.code && q.get('SELECT code FROM cx_assets WHERE company_id = ? AND (code = ? OR (serial = ? AND serial IS NOT NULL AND ? <> \'\'))', ctx.companyId, d.code, d.serial || null, d.serial || '');
-      if (ex) { status = 'duplicate'; existing = `مسجل مسبقًا (${ex.code})`; }
+      if (!d.code) errors.push('رقم الأصل مطلوب'); else if (d.code.length > 40) errors.push('رقم الأصل أطول من 40 حرفًا');
+      if (!d.name) errors.push('اسم الأصل مطلوب');
+      const t = typeKey(d.type); if (!d.type) errors.push('النوع مطلوب'); else if (!t) errors.push(`النوع «${d.type}» غير معروف — اختر من قائمة الأنواع`); d.type_label = d.type; d.type = t;
+      if (d.branch) { const b = q.get('SELECT id FROM branches WHERE company_id = ? AND name = ?', ctx.companyId, d.branch); if (!b) errors.push(`الفرع «${d.branch}» غير موجود`); else d.branch_id = b.id; }
+      if (d.site) {
+        const p = q.get('SELECT id, branch_id, code FROM projects WHERE company_id = ? AND (code = ? OR name = ?)', ctx.companyId, d.site, d.site);
+        const st = !p && q.get('SELECT s.name, s.project_id, p.branch_id FROM sites s JOIN projects p ON p.id = s.project_id WHERE p.company_id = ? AND s.name = ?', ctx.companyId, d.site);
+        if (p) { if (d.branch_id && p.branch_id && p.branch_id !== d.branch_id) errors.push('المشروع لا يتبع الفرع المذكور'); d.project_id = p.id; d.branch_id ||= p.branch_id; }
+        else if (st) { d.project_id = st.project_id; d.branch_id ||= st.branch_id; d.location = st.name; }
+        else d.location = d.site;
+      }
+      if (!d.branch_id && !d.project_id && ctx.scoped) errors.push('حدد الفرع أو المشروع');
+      if (d.branch_id && !inScope(ctx, d.branch_id, d.project_id)) errors.push('الفرع / المشروع خارج نطاق صلاحيتك');
+      const up = d.code.toUpperCase();
+      const ex = d.code && q.get('SELECT code, name FROM cx_assets WHERE company_id = ? AND UPPER(code) = ?', ctx.companyId, up);
+      if (ex) { status = 'duplicate'; existing = `رقم الأصل مسجل مسبقًا في الشركة (${ex.name})`; }
+      else if (codes.get(up) > 1) { if (seen.has(up)) { status = 'duplicate'; existing = 'رقم الأصل مكرر داخل الملف'; } }
+      if (d.serial) { const sx = q.get('SELECT code FROM cx_assets WHERE company_id = ? AND UPPER(serial) = ?', ctx.companyId, d.serial.toUpperCase()); if (sx && !ex) errors.push(`الرقم التسلسلي مسجل للأصل ${sx.code}`); if (serials.get(d.serial.toUpperCase()) > 1) errors.push('الرقم التسلسلي مكرر داخل الملف'); }
+      seen.add(up);
     } else {
+      if (!d.code) errors.push('رمز الصنف مطلوب'); if (!d.name) errors.push('اسم الصنف مطلوب');
       d.tracking = /تسلسل|serial/i.test(String(d.tracking)) ? 'serial' : 'qty';
       for (const k of ['min_qty', 'unit_cost', 'qty']) if (d[k] !== '' && !(Number(d[k]) >= 0)) errors.push(`قيمة غير صالحة: ${k}`);
       if (d.warehouse) { const w = q.get('SELECT id FROM cx_warehouses WHERE company_id = ? AND (code = ? OR name = ?)', ctx.companyId, d.warehouse, d.warehouse); if (!w) errors.push('المستودع غير موجود'); else d.warehouse_id = w.id; }
       if (d.qty && !d.warehouse_id && !errors.length) errors.push('حدد المستودع للرصيد الافتتاحي');
       if (d.tracking === 'serial' && Number(d.qty) > 0) errors.push('الأصناف التسلسلية تُستلم وحدة وحدة');
       const ex = d.code && q.get('SELECT code FROM cx_items WHERE company_id = ? AND code = ?', ctx.companyId, d.code); if (ex) { status = 'duplicate'; existing = 'الصنف مسجل مسبقًا'; }
+      if (d.code && seen.has(d.code)) { status = 'duplicate'; existing = 'مكرر داخل الملف'; } seen.add(d.code);
     }
-    if (d.code && seen.has(d.code)) { status = 'duplicate'; existing = 'مكرر داخل الملف'; } seen.add(d.code);
     if (errors.length) status = 'error';
     return { row: i + 2, data: d, status, errors, existing };
   });
 }
 export function importCommit(ctx, kind, rows) {
   return tx(() => {
-    const ok = importCheck(ctx, kind, rows).filter((r) => r.status === 'new'); const created = [];
+    const checked = importCheck(ctx, kind, rows); const ok = checked.filter((r) => r.status === 'new'); const created = [];
+    const batch = uid('imp_');
     for (const r of ok) {
       const d = r.data;
-      if (kind === 'assets') created.push({ code: d.code, ...saveAsset(ctx, { ...d, branch_id: d.branch_id, project_id: d.project_id }) });
+      if (kind === 'assets') { const res = saveAsset(ctx, { code: d.code, name: d.name, type: d.type, serial: d.serial || null, branch_id: d.branch_id, project_id: d.project_id, location: d.location, condition: 'جيدة' }, null, { batch, quiet: true }); created.push({ code: d.code, id: res.id }); }
       else { const res = saveItem(ctx, d); if (Number(d.qty) > 0) stockMove(ctx, { kind: 'receive', item_id: res.id, warehouse_id: d.warehouse_id, qty: Number(d.qty), note: 'رصيد افتتاحي (استيراد Excel)' }); created.push({ code: d.code, ...res }); }
     }
-    audit(ctx, 'cx.import.' + kind, 'company', ctx.companyId, { created: created.length });
-    return { ok: true, created: created.length, items: created };
+    audit(ctx, 'cx.import.' + kind, 'company', ctx.companyId, { batch, created: created.length, duplicate: checked.filter((r) => r.status === 'duplicate').length, error: checked.filter((r) => r.status === 'error').length });
+    return { ok: true, batch, created: created.length, duplicate: checked.filter((r) => r.status === 'duplicate').length, error: checked.filter((r) => r.status === 'error').length, items: created };
   });
+}
+/** صفوف ملف الأخطاء: المكررة والخاطئة بأعمدة النموذج نفسه + السبب */
+export function importErrorRows(ctx, kind, rows) {
+  return importCheck(ctx, kind, rows).filter((r) => r.status !== 'new').map((r) => {
+    const o = { _row: r.row, _status: r.status === 'error' ? 'خطأ' : 'مكرر', _reason: [...r.errors, r.existing].filter(Boolean).join('؛ ') };
+    for (const [k, l] of IMPORT_COLS[kind]) o[k] = k === 'type' ? r.data.type_label ?? r.data.type : r.data[k];
+    return o;
+  });
+}
+/** بيانات الملصقات: الأصول (بالمعرفات أو بدفعة الاستيراد)، الأصناف، الوحدات المرقّمة */
+export function labelData(ctx, { kind = 'asset', ids = [], batch }, origin) {
+  if (!(has(ctx, 'assets') || has(ctx, 'store'))) throw new HttpError(403, 'طباعة الملصقات للمستودع ومسؤول الأصول');
+  let rows;
+  if (kind === 'asset') rows = batch ? q.all('SELECT id, code, name, serial sub, qr_token tok FROM cx_assets WHERE company_id = ? AND import_batch = ? ORDER BY rowid', ctx.companyId, batch)
+    : ids.map((id) => q.get('SELECT id, code, name, serial sub, qr_token tok, branch_id, project_id FROM cx_assets WHERE id = ? AND company_id = ?', id, ctx.companyId)).filter((a) => a && inScope(ctx, a.branch_id, a.project_id));
+  else if (kind === 'item') rows = ids.map((id) => q.get('SELECT code, name, unit sub, qr_token tok FROM cx_items WHERE id = ? AND company_id = ?', id, ctx.companyId)).filter(Boolean);
+  else rows = ids.map((id) => q.get('SELECT i.code, i.name, s.serial sub, s.qr_token tok FROM cx_serials s JOIN cx_items i ON i.id = s.item_id WHERE s.id = ? AND s.company_id = ?', id, ctx.companyId)).filter(Boolean);
+  if (!rows.length) throw new HttpError(404, 'لا توجد سجلات للطباعة');
+  if (rows.length > 1000) throw new HttpError(413, 'الحد الأقصى 1000 ملصق في الملف الواحد');
+  audit(ctx, 'cx.labels', 'company', ctx.companyId, { kind, count: rows.length, batch: batch || null });
+  return { company: q.get('SELECT name_ar FROM companies WHERE id = ?', ctx.companyId)?.name_ar, labels: rows.map((r) => ({ url: `${origin}/x/${r.tok}`, name: r.name, code: r.code, sub: r.sub ? (kind === 'item' ? `الوحدة: ${r.sub}` : `S/N ${r.sub}`) : '' })) };
 }
 
 /* ======================= المحضر PDF ======================= */

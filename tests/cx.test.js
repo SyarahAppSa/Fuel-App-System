@@ -185,7 +185,7 @@ test('٤) سياسة إعادة المراجعة، الإرجاع للاستكم
   fail(await call('GET', `/cx/requests/${rq.id}`, undefined, 'client2'), 404);
   // استيراد Excel بمعاينة المكررات والأخطاء
   const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('a'); ws.addRow(X.IMPORT_COLS.assets.map((c) => c[1]));
-  ws.addRow(['LT-010', 'لابتوب HP', 'لابتوب', 'HP-1', 'فرع الرياض', '', 'المكتب', 'جديد', 'شاحن', 3900]); ws.addRow(['LT-001', 'مكرر', 'لابتوب']); ws.addRow(['X-1', 'خطأ', 'طائرة']);
+  ws.addRow(['LT-010', 'لابتوب HP', 'لابتوب', 'فرع الرياض', 'المكتب', 'HP-1']); ws.addRow(['LT-001', 'مكرر', 'لابتوب']); ws.addRow(['X-1', 'خطأ', 'طائرة']);
   const fd = () => { const f = new FormData(); return wb.xlsx.writeBuffer().then((b) => { f.append('file', new Blob([b]), 'a.xlsx'); return f; }); };
   const chk = ok(await call('POST', '/cx/import/assets/check', undefined, 'store', { form: await fd() }));
   assert.deepEqual([chk.summary.new, chk.summary.duplicate, chk.summary.error], [1, 1, 1]);
@@ -196,4 +196,60 @@ test('٤) سياسة إعادة المراجعة، الإرجاع للاستكم
   assert.ok(notesFor('mgr1@fuelapp.demo', /تأخر طلب/).length >= 1); assert.ok(notesFor('client1@fuelapp.demo', /طلب متأخر/).length >= 1);
   // سجل التدقيق باسم المستخدم الفعلي
   assert.ok(q.get("SELECT 1 FROM audit_log a JOIN users u ON u.id = a.user_id WHERE a.action = 'cx.request.approve' AND u.email = 'mgr1@fuelapp.demo'"));
+});
+
+test('٥) الأصول: رفع 500 أصل ← 500 رمز QR مستقل وملف PDF واحد، 501 مرفوض بالحد الأقصى، إعادة الرفع مكررة، وإضافة أصل مفرد', async () => {
+  const H = X.IMPORT_COLS.assets.map((c) => c[1]);
+  const book = async (n, start = 1, extra = []) => { const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('الأصول'); ws.addRow(H);
+    for (let i = start; i < start + n; i++) ws.addRow([`AST-${String(i).padStart(4, '0')}`, `أصل رقم ${i}`, ['لابتوب', 'جوال', 'أداة', 'مولد', 'جهاز تتبع'][i % 5], i % 2 ? 'فرع الرياض' : 'فرع شمال الرياض', i % 2 ? 'PRJ-101' : 'مستودع الموقع الجنوبي', `SN-${i}`]);
+    for (const r of extra) ws.addRow(r);
+    return Buffer.from(await wb.xlsx.writeBuffer()); };
+  const form = (buf) => { const f = new FormData(); f.append('file', new Blob([buf]), 'assets.xlsx'); return f; };
+  // القالب العربي
+  const tpl = await call('GET', '/cx/import/assets/template', undefined, 'admin', { raw: true }); assert.equal(tpl.status, 200);
+  const twb = new ExcelJS.Workbook(); await twb.xlsx.load(tpl.buf); assert.deepEqual(twb.worksheets[0].getRow(1).values.slice(1), ['رقم الأصل', 'اسم الأصل', 'النوع', 'الفرع', 'المشروع أو الموقع', 'الرقم التسلسلي']);
+  assert.ok(twb.getWorksheet('القوائم') && twb.getWorksheet('التعليمات'));
+  // 501 صف: رسالة الحد الأقصى بعدد الأصول
+  const big = await book(501, 5000);
+  const r501 = await call('POST', '/cx/import/assets/check', undefined, 'admin', { form: form(big) });
+  assert.equal(r501.status, 413); assert.match(r501.body.error, /501/); assert.match(r501.body.error, /الحد الأقصى 500/); assert.match(r501.body.error, /قسّم/);
+  assert.equal((await call('POST', '/cx/import/assets/commit', undefined, 'admin', { form: form(big) })).status, 413);
+  // 500 صالح + صفوف مكررة وخاطئة إضافية في ملف آخر
+  const f500 = await book(500);
+  const chk = ok(await call('POST', '/cx/import/assets/check', undefined, 'admin', { form: form(f500) }));
+  assert.deepEqual([chk.summary.total, chk.summary.new, chk.summary.duplicate, chk.summary.error], [500, 500, 0, 0]);
+  const t0 = Date.now(); const cm = ok(await call('POST', '/cx/import/assets/commit', undefined, 'admin', { form: form(f500) })); const ms = Date.now() - t0;
+  assert.equal(cm.created, 500); assert.ok(cm.batch);
+  const toks = q.all('SELECT qr_token FROM cx_assets WHERE import_batch = ?', cm.batch).map((x) => x.qr_token);
+  assert.equal(toks.length, 500); assert.equal(new Set(toks).size, 500, '500 رمز مستقل');
+  const a7 = q.get("SELECT * FROM cx_assets WHERE code = 'AST-0007'"); assert.equal(a7.project_id, 'prj_1'); assert.equal(a7.serial, 'SN-7');
+  const a8 = q.get("SELECT * FROM cx_assets WHERE code = 'AST-0008'"); assert.equal(a8.location, 'مستودع الموقع الجنوبي'); assert.equal(a8.branch_id, 'br_2');
+  // ملف PDF واحد لكل الرموز المضافة (21 ملصقًا في الصفحة)
+  const pdf = await call('GET', `/cx/labels.pdf?batch=${cm.batch}&download=1`, undefined, 'admin', { raw: true });
+  assert.equal(pdf.status, 200); assert.equal(pdf.type, 'application/pdf'); assert.equal(pdf.buf.subarray(0, 4).toString(), '%PDF');
+  assert.equal((pdf.buf.toString('latin1').match(/\/Type \/Page\b/g) || []).length, Math.ceil(500 / 21));
+  // إعادة رفع نفس الملف: يتعرف على الأصول المسجلة برقم الأصل
+  const again = ok(await call('POST', '/cx/import/assets/check', undefined, 'admin', { form: form(f500) }));
+  assert.equal(again.summary.duplicate, 500); assert.match(again.rows[0].existing, /مسجل مسبقًا/);
+  // ملف به صحيح ومكرر وخاطئ ← اعتماد الصحيح فقط وتنزيل ملف الأخطاء
+  const mixed = await book(2, 600, [['AST-0001', 'مكرر', 'لابتوب'], ['', 'بلا رقم', 'لابتوب'], ['AST-9001', 'نوع خطأ', 'طائرة'], ['AST-9002', 'فرع خطأ', 'جوال', 'فرع غير موجود'], ['AST-0600', 'مكرر داخل الملف', 'أداة']]);
+  const mc = ok(await call('POST', '/cx/import/assets/check', undefined, 'admin', { form: form(mixed) }));
+  assert.deepEqual([mc.summary.new, mc.summary.duplicate, mc.summary.error], [2, 2, 3]);
+  const er = await call('POST', '/cx/import/assets/errors', undefined, 'admin', { raw: true, form: form(mixed) }); const erRows = await xlsxRows(er.buf);
+  assert.equal(erRows.length, 5 + 1); assert.ok(erRows[0].includes('السبب')); assert.ok(erRows.some((r) => r.join(' ').includes('غير معروف')));
+  assert.equal(ok(await call('POST', '/cx/import/assets/commit', undefined, 'admin', { form: form(mixed) })).created, 2);
+  // إضافة أصل مفرد: الرمز فوري، والمسح يفتح بطاقة الأصل الصحيح حسب الصلاحية
+  const one = ok(await call('POST', '/cx/assets', { code: 'AST-9100', name: 'جهاز تتبع للمركبة VH-HLX-05', type: 'tracker', branch_id: 'br_1', serial: 'GPS-77' }, 'admin'));
+  assert.ok(one.qr_token);
+  const svg = await call('GET', `/cx/assets/${one.id}/qr.svg`, undefined, 'admin', { raw: true }); assert.match(svg.buf.toString(), /<svg/);
+  const sc = ok(await call('GET', `/cx/scan/${one.qr_token}`, undefined, 'admin')); assert.equal(sc.to, `/cx/assets/${one.id}`);
+  assert.equal(ok(await call('GET', sc.to.replace('/cx', '/cx'), undefined, 'admin')).asset.code, 'AST-9100');
+  fail(await call('GET', `/cx/scan/${one.qr_token}`, undefined, 'client2'), 404);
+  fail(await call('GET', `/cx/scan/${one.qr_token}`, undefined, 'emp'), 404, /الأصل غير موجود/);
+  const single = await call('GET', `/cx/labels.pdf?ids=${one.id}&single=1`, undefined, 'admin', { raw: true });
+  const single2 = await call('GET', `/cx/labels.pdf?ids=${one.id}&single=1`, undefined, 'admin', { raw: true });
+  assert.equal((single.buf.toString('latin1').match(/\/Type \/Page\b/g) || []).length, 1);
+  assert.equal(q.get('SELECT qr_token FROM cx_assets WHERE id = ?', one.id).qr_token, one.qr_token, 'إعادة الطباعة بنفس الرمز');
+  fail(await call('POST', '/cx/assets', { code: 'ast-9100', name: 'مكرر', type: 'tool', branch_id: 'br_1' }, 'admin'), 409, /مسجل مسبقًا/);
+  console.log(`    500 أصل في ${ms} مللي ثانية`);
 });
