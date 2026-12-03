@@ -49,6 +49,7 @@ function migrate(d) {
   if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'cx_assets'").get() && !cols('cx_assets').includes('import_batch')) d.exec('ALTER TABLE cx_assets ADD COLUMN import_batch TEXT');
   if (!cols('sessions').includes('restricted')) d.exec('ALTER TABLE sessions ADD COLUMN restricted TEXT');
   for (const c of ['source_json TEXT', 'referral_code TEXT', 'referred_by TEXT']) if (!cols('companies').includes(c.split(' ')[0])) d.exec(`ALTER TABLE companies ADD COLUMN ${c}`);
+  if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'referrals'").get() && !cols('referrals').includes('reward_pct')) d.exec('ALTER TABLE referrals ADD COLUMN reward_pct INTEGER');
   if (!cols('orders').includes('promo_code')) d.exec('ALTER TABLE orders ADD COLUMN promo_code TEXT');
   if (!cols('invoices').includes('discount_halalas')) d.exec('ALTER TABLE invoices ADD COLUMN discount_halalas INTEGER NOT NULL DEFAULT 0');
   const oc = cols('orders');

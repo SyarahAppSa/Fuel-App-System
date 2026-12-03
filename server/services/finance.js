@@ -15,12 +15,14 @@ export function onTripDelivered(trip, at = now()) {
   const transport = Math.round((snap.base_halalas || 0) * share);
   const grossFee = Math.round((snap.platform_fee_halalas || 0) * share);
   const disc = Growth.discountFor(o, grossFee); // خصم الكوبون أو الدعوة على رسوم المنصة فقط
-  const fee = grossFee - disc.discount;
+  const credit = Growth.referrerCredit(o.company_id, grossFee - disc.discount); // خصم «ادعُ شركة» المتجمّع للداعي
+  const fee = grossFee - disc.discount - (credit?.discount || 0);
   const vat = Math.round((transport + fee) * 0.15);
   const invId = uid('inv_');
   q.run(`INSERT INTO invoices(id,number,client_id,carrier_id,order_id,trip_id,transport_halalas,platform_fee_halalas,vat_halalas,total_halalas,issued_at,due_at,discount_halalas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    invId, nextNumber('invoice', 'FA-INV'), o.company_id, trip.carrier_id, o.id, trip.id, transport, fee, vat, transport + fee + vat, at, addDays(at, 30), disc.discount);
+    invId, nextNumber('invoice', 'FA-INV'), o.company_id, trip.carrier_id, o.id, trip.id, transport, fee, vat, transport + fee + vat, at, addDays(at, 30), disc.discount + (credit?.discount || 0));
   if (disc.redemption) Growth.markDiscount(disc.redemption, invId, disc.discount);
+  if (credit?.discount) Growth.consumeCredit(o.company_id, invId, credit.pct, credit.discount);
   Growth.onInvoice({ id: invId, client_id: o.company_id });
   q.run('INSERT INTO carrier_settlements(id,number,carrier_id,trip_id,amount_halalas,due_at) VALUES (?,?,?,?,?,?)',
     uid('set_'), nextNumber('settlement', 'FA-SET'), trip.carrier_id, trip.id, transport, addDays(at, 15));

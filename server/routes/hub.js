@@ -67,6 +67,7 @@ export default function register(api) {
   api.put('/admin/promos/:id', A, h((req) => G.savePromo(req.ctx, req.body || {}, req.params.id)));
   api.get('/admin/referrals', V, h((req) => G.referralsAdmin(req.ctx)));
   api.put('/admin/referrals/settings', A, h((req) => G.saveRefSettings(req.ctx, req.body || {})));
+  api.post('/public/ref/:code/visit', h((req) => G.visit(req.params.code, req.body?.visitor)));
   api.get('/promos/check', ...C, h((req) => G.checkPromo(req.ctx.companyId, req.query.code)));
   api.get('/referrals', ...CK, h((req) => { if (!['client_admin', 'carrier_admin'].includes(req.ctx.role)) throw new HttpError(403, 'برنامج الدعوة لمدير حساب الشركة'); return G.myReferrals(req.ctx); }));
   /* طوابير العمل */

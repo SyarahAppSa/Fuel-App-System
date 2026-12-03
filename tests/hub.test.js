@@ -169,8 +169,16 @@ test('٥) القمع والتفعيل والإيرادات والكوبونات 
   assert.equal(q.get('SELECT status FROM referrals WHERE invitee_company_id = ?', co.id).status, 'qualified');
   q.run('UPDATE referrals SET reward_due_at = ? WHERE invitee_company_id = ?', new Date(Date.now() - 1000).toISOString(), co.id);
   assert.equal(G.rewardTick(), 1);
-  assert.equal(q.get("SELECT amount_halalas FROM wallet_ledger WHERE ref_type = 'referral' AND company_id = 'co_cli1'").amount_halalas, 30000);
-  const mr = ok(await call('GET', '/referrals', undefined, 'client')); assert.equal(mr.code, code); assert.equal(mr.earned_sar, 300);
+  ok(await call('POST', `/public/ref/${code}/visit`, { visitor: 'dev-1' })); ok(await call('POST', `/public/ref/${code}/visit`, { visitor: 'dev-1' })); ok(await call('POST', `/public/ref/${code}/visit`, { visitor: 'dev-2' }));
+  const mr = ok(await call('GET', '/referrals', undefined, 'client')); assert.equal(mr.code, code); assert.equal(mr.path, `/i/${code}`);
+  assert.deepEqual([mr.stats.visits, mr.stats.registered, mr.stats.subscribed, mr.stats.next_discount_pct], [2, 1, 1, 10]); assert.deepEqual([mr.progress.steps, mr.progress.done], [5, 1]);
+  // خصم الداعي يُطبق على رسوم فاتورته الجاية ويُستهلك
+  const trip2 = q.get("SELECT * FROM trips WHERE company_id = 'co_cli1' AND status NOT IN ('delivered','closed','cancelled') AND id NOT IN (SELECT trip_id FROM invoices) LIMIT 1");
+  if (trip2 && JSON.parse(q.get('SELECT price_snapshot_json FROM orders WHERE id = ?', trip2.order_id).price_snapshot_json).platform_fee_halalas) {
+    Fin.onTripDelivered(trip2); const inv2 = q.get('SELECT * FROM invoices WHERE trip_id = ?', trip2.id);
+    const use = q.get('SELECT * FROM referral_uses WHERE invoice_id = ?', inv2.id); assert.equal(use.pct, 10); assert.ok(use.discount_halalas > 0); assert.equal(inv2.discount_halalas >= use.discount_halalas, true);
+    assert.equal(ok(await call('GET', '/referrals', undefined, 'client')).stats.next_discount_pct, 0);
+  }
   // الإيرادات
   const rv = ok(await call('GET', '/admin/revenue?range=all', undefined, 'admin')); assert.ok(rv.kpis.fee_halalas > 0); assert.ok(rv.daily.length >= 1);
   const x = await call('GET', '/admin/revenue?range=all&format=xlsx', undefined, 'admin', { raw: true }); assert.equal(x.status, 200);

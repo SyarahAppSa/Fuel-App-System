@@ -129,11 +129,16 @@ export function discountFor(order, fee) {
 export function markDiscount(redemptionId, invoiceId, discount) { q.run("UPDATE promo_redemptions SET status = 'applied', invoice_id = ?, discount_halalas = ? WHERE id = ?", invoiceId, discount, redemptionId); }
 export function releaseOrderPromo(orderId) { q.run("UPDATE promo_redemptions SET status = 'cancelled' WHERE order_id = ? AND status = 'reserved'", orderId); }
 
-/* ---------------- ادعُ شركة ---------------- */
-export const refSettings = () => ({ enabled: true, invitee_pct: 50, reward_sar: 300, hold_days: 14, ...flag('referral.settings', {}) });
+/* ---------------- ادعُ شركة واكسب ----------------
+ * المدعوة: خصم invitee_pct% على رسوم المنصة في أول طلب.
+ * الداعي: عن كل شركة مدعوة تكمل أول تسليم (بعد فترة الانتظار) خصم reward_pct% على رسوم فاتورته الجاية،
+ * ويتجمّع حتى max_pct% في الفاتورة الواحدة، والزائد ينتقل للفاتورة التي بعدها. (اختياريًا: مبلغ في المحفظة reward_sar)
+ */
+export const refSettings = () => ({ enabled: true, invitee_pct: 10, reward_pct: 10, max_pct: 50, reward_sar: 0, hold_days: 14, ...flag('referral.settings', {}) });
 export function saveRefSettings(ctx, b) {
   need(ctx, 'platform.admin');
-  const s = { enabled: !!b.enabled, invitee_pct: Math.max(0, Math.min(100, Math.round(Number(b.invitee_pct) || 0))), reward_sar: Math.max(0, Number(b.reward_sar) || 0), hold_days: Math.max(7, Math.round(Number(b.hold_days) || 14)) };
+  const pct = (v, d) => Math.max(0, Math.min(100, Math.round(Number(v ?? d) || 0)));
+  const s = { enabled: !!b.enabled, invitee_pct: pct(b.invitee_pct, 10), reward_pct: pct(b.reward_pct, 10), max_pct: Math.max(1, pct(b.max_pct, 50)), reward_sar: Math.max(0, Number(b.reward_sar) || 0), hold_days: Math.max(7, Math.round(Number(b.hold_days) || 14)) };
   setFlag(ctx, 'referral.settings', s); return s;
 }
 export function referralCode(companyId) {
@@ -141,11 +146,30 @@ export function referralCode(companyId) {
   let code; do { code = 'FA' + crypto.randomBytes(3).toString('hex').toUpperCase(); } while (q.get('SELECT 1 FROM companies WHERE referral_code = ?', code));
   q.run('UPDATE companies SET referral_code = ? WHERE id = ?', code, companyId); return code;
 }
+/** الخصم المتجمّع للداعي (نسبة) = مكافآت مصروفة − ما استُهلك في الفواتير */
+export function creditPct(companyId) {
+  const earned = q.get("SELECT COALESCE(SUM(reward_pct),0) s FROM referrals WHERE referrer_company_id = ? AND status = 'rewarded'", companyId).s;
+  const used = q.get('SELECT COALESCE(SUM(pct),0) s FROM referral_uses WHERE company_id = ?', companyId).s;
+  return Math.max(0, earned - used);
+}
 export function myReferrals(ctx) {
   const s = refSettings(); const code = referralCode(ctx.companyId);
   const rows = q.all('SELECT r.*, c.name_ar invitee_name, c.status invitee_status FROM referrals r JOIN companies c ON c.id = r.invitee_company_id WHERE r.referrer_company_id = ? ORDER BY r.created_at DESC', ctx.companyId)
-    .map((r) => ({ ...r, status_ar: { registered: 'سجّلت — بانتظار أول تسليم', qualified: `أكملت أول تسليم — المكافأة بعد ${s.hold_days} يومًا`, rewarded: 'صُرفت المكافأة', cancelled: 'ملغاة' }[r.status] }));
-  return { code, settings: s, rows, earned_sar: rows.filter((r) => r.status === 'rewarded').reduce((a, r) => a + (r.reward_halalas || 0), 0) / 100 };
+    .map((r) => ({ ...r, status_ar: { registered: 'سجّلت — بانتظار أول تسليم', qualified: `أكملت أول تسليم — يُضاف خصمك بعد ${s.hold_days} يومًا`, rewarded: `أُضيف ${r.reward_pct || s.reward_pct}% لخصمك`, cancelled: 'ملغاة' }[r.status] }));
+  const avail = creditPct(ctx.companyId);
+  const steps = Math.max(1, Math.round(s.max_pct / Math.max(1, s.reward_pct)));
+  const earnedCount = rows.filter((r) => ['qualified', 'rewarded'].includes(r.status)).length;
+  return { code, path: `/i/${code}`, settings: s, rows,
+    stats: { visits: q.get('SELECT COUNT(*) n FROM referral_visits WHERE code = ?', code).n, registered: rows.length, subscribed: earnedCount, next_discount_pct: Math.min(avail, s.max_pct), banked_pct: avail },
+    progress: { steps, done: Math.min(steps, earnedCount), target_pct: s.max_pct },
+    used: q.all('SELECT u.*, i.number FROM referral_uses u JOIN invoices i ON i.id = u.invoice_id WHERE u.company_id = ? ORDER BY u.at DESC LIMIT 20', ctx.companyId),
+    earned_sar: rows.filter((r) => r.status === 'rewarded').reduce((a, r) => a + (r.reward_halalas || 0), 0) / 100 };
+}
+/** زيارة رابط الدعوة (مرة لكل جهاز) */
+export function visit(code, visitor) {
+  const c = q.get('SELECT id FROM companies WHERE referral_code = ?', String(code || '').toUpperCase()); if (!c) throw new HttpError(404, 'رابط الدعوة غير صالح');
+  q.run('INSERT OR IGNORE INTO referral_visits(code,visitor) VALUES (?,?)', String(code).toUpperCase(), String(visitor || '').slice(0, 64) || uid('v'));
+  return { ok: true, company: q.get('SELECT name_ar FROM companies WHERE id = ?', c.id).name_ar, invitee_pct: refSettings().invitee_pct };
 }
 /** عند تسجيل شركة برمز دعوة */
 export function onRegistered(companyId, code) {
@@ -161,22 +185,27 @@ export function onOrderCreated(order) {
   if (q.get("SELECT 1 FROM promo_redemptions WHERE referral_id = ? AND status <> 'cancelled'", r.id)) return;
   q.run('INSERT INTO promo_redemptions(id,referral_id,company_id,order_id,discount_halalas) VALUES (?,?,?,?,?)', uid('prr_'), r.id, order.company_id, order.id, s.invitee_pct); // النسبة تُخزن هنا حتى الفوترة
 }
-/** أول تسليم مفوتر للمدعوة يؤهل المكافأة؛ تُصرف بعد فترة الانتظار رصيدًا في محفظة الداعي */
+/** خصم الداعي المتجمّع على الفاتورة (بعد أي كوبون) */
+export function referrerCredit(companyId, fee) {
+  const s = refSettings(); const avail = creditPct(companyId); if (!avail || !fee) return null;
+  const pct = Math.min(avail, s.max_pct); return { pct, discount: Math.round(fee * pct / 100) };
+}
+export function consumeCredit(companyId, invoiceId, pct, discount) { q.run('INSERT OR IGNORE INTO referral_uses(id,company_id,invoice_id,pct,discount_halalas) VALUES (?,?,?,?,?)', uid('rfu_'), companyId, invoiceId, pct, discount); }
+/** أول تسليم مفوتر للمدعوة يؤهل المكافأة؛ تُضاف بعد فترة الانتظار */
 export function onInvoice(inv) {
   const r = q.get("SELECT * FROM referrals WHERE invitee_company_id = ? AND status = 'registered'", inv.client_id); if (!r) return;
   const s = refSettings();
-  q.run("UPDATE referrals SET status = 'qualified', qualified_at = ?, reward_halalas = ?, reward_due_at = ? WHERE id = ?", now(), Math.round(s.reward_sar * 100), new Date(Date.now() + s.hold_days * 864e5).toISOString(), r.id);
-  notify(r.referrer_company_id, null, 'أكملت شركة دعوتها أول تسليم 🎁', `تُضاف مكافأتك ${s.reward_sar} ر.س لمحفظتك بعد ${s.hold_days} يومًا`, '/referrals', `refq:${r.id}`);
+  q.run("UPDATE referrals SET status = 'qualified', qualified_at = ?, reward_pct = ?, reward_halalas = ?, reward_due_at = ? WHERE id = ?", now(), s.reward_pct, Math.round(s.reward_sar * 100), new Date(Date.now() + s.hold_days * 864e5).toISOString(), r.id);
+  notify(r.referrer_company_id, null, 'أكملت شركة دعوتها أول تسليم 🎁', `يُضاف لك خصم ${s.reward_pct}% على فاتورتك الجاية بعد ${s.hold_days} يومًا`, '/referrals', `refq:${r.id}`);
 }
 export function rewardTick() {
   let n = 0;
   for (const r of q.all("SELECT * FROM referrals WHERE status = 'qualified' AND reward_due_at <= ?", now())) {
     tx(() => {
-      // إذا أُلغيت فاتورة المدعوة الأولى تُلغى المكافأة
       if (!q.get("SELECT 1 FROM invoices WHERE client_id = ? AND status <> 'void'", r.invitee_company_id)) { q.run("UPDATE referrals SET status = 'cancelled', cancel_reason = 'أُلغيت فاتورة الشركة المدعوة' WHERE id = ?", r.id); return; }
       if (r.reward_halalas > 0) q.run("INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note) VALUES (?,?,NULL,'topup',?,'referral',?,?)", uid('wl_'), r.referrer_company_id, r.reward_halalas, r.id, 'مكافأة «ادعُ شركة»');
       q.run("UPDATE referrals SET status = 'rewarded', rewarded_at = ? WHERE id = ?", now(), r.id);
-      notify(r.referrer_company_id, null, 'أُضيفت مكافأة الدعوة لمحفظتك', `${r.reward_halalas / 100} ر.س`, '/wallet', `refr:${r.id}`); n++;
+      notify(r.referrer_company_id, null, `أُضيف ${r.reward_pct || 0}% لخصمك الجاي 🎁`, `خصمك الجاي على رسوم فيول آب: ${Math.min(creditPct(r.referrer_company_id), refSettings().max_pct)}%`, '/referrals', `refr:${r.id}`); n++;
     });
   }
   return n;
@@ -184,6 +213,6 @@ export function rewardTick() {
 export function referralsAdmin(ctx) {
   need(ctx);
   return { settings: refSettings(), rows: q.all('SELECT r.*, a.name_ar referrer_name, b.name_ar invitee_name FROM referrals r JOIN companies a ON a.id = r.referrer_company_id JOIN companies b ON b.id = r.invitee_company_id ORDER BY r.created_at DESC LIMIT 300'),
-    stats: { registered: q.get('SELECT COUNT(*) n FROM referrals').n, qualified: q.get("SELECT COUNT(*) n FROM referrals WHERE status IN ('qualified','rewarded')").n, rewarded_sar: q.get("SELECT COALESCE(SUM(reward_halalas),0) s FROM referrals WHERE status = 'rewarded'").s / 100,
+    stats: { registered: q.get('SELECT COUNT(*) n FROM referrals').n, qualified: q.get("SELECT COUNT(*) n FROM referrals WHERE status IN ('qualified','rewarded')").n, rewarded_sar: q.get("SELECT COALESCE(SUM(reward_halalas),0) s FROM referrals WHERE status = 'rewarded'").s / 100, referrer_discount_sar: q.get('SELECT COALESCE(SUM(discount_halalas),0) s FROM referral_uses').s / 100, visits: q.get('SELECT COUNT(*) n FROM referral_visits').n,
       invitee_discount_sar: q.get("SELECT COALESCE(SUM(discount_halalas),0) s FROM promo_redemptions WHERE referral_id IS NOT NULL AND status = 'applied'").s / 100 } };
 }

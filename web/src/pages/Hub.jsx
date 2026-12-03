@@ -279,33 +279,74 @@ export function GrowthAdmin() {
           <button className="btn primary" onClick={create} data-promo-save>إنشاء الكوبون</button></div> : <Empty>للمدير فقط</Empty>}</Card>
         <Card title="برنامج «ادعُ شركة واكسب»" icon={ic(Gift)}>{s && <div className="stack">
           <label className="row small" style={{ gap: 6 }}><input type="checkbox" disabled={!admin} checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} /> البرنامج مفعّل (يظهر لمدراء الشركات)</label>
-          <div className="grid g2"><Field label="خصم الشركة المدعوة على رسوم أول طلب %"><input className="input num" type="number" disabled={!admin} value={s.invitee_pct} onChange={(e) => setS({ ...s, invitee_pct: e.target.value })} /></Field><Field label="مكافأة الداعي (ر.س لمحفظته)"><input className="input num" type="number" disabled={!admin} value={s.reward_sar} onChange={(e) => setS({ ...s, reward_sar: e.target.value })} /></Field>
+          <div className="grid g2"><Field label="خصم الشركة المدعوة على رسوم أول طلب %"><input className="input num" type="number" disabled={!admin} value={s.invitee_pct} onChange={(e) => setS({ ...s, invitee_pct: e.target.value })} /></Field><Field label="مكافأة الداعي عن كل شركة % (على فاتورته الجاية)"><input className="input num" type="number" disabled={!admin} value={s.reward_pct} onChange={(e) => setS({ ...s, reward_pct: e.target.value })} /></Field>
+            <Field label="أقصى خصم للداعي في فاتورة واحدة %" hint="الزائد ينتقل للفاتورة التي بعدها"><input className="input num" type="number" disabled={!admin} value={s.max_pct} onChange={(e) => setS({ ...s, max_pct: e.target.value })} /></Field><Field label="مكافأة نقدية إضافية للمحفظة (ر.س، اختياري)"><input className="input num" type="number" disabled={!admin} value={s.reward_sar} onChange={(e) => setS({ ...s, reward_sar: e.target.value })} /></Field>
             <Field label="فترة الانتظار قبل صرف المكافأة (يوم)" hint="تُلغى المكافأة إن أُلغيت فاتورة المدعوة خلالها"><input className="input num" type="number" disabled={!admin} value={s.hold_days} onChange={(e) => setS({ ...s, hold_days: e.target.value })} /></Field></div>
           {admin && <button className="btn primary" onClick={saveRef}>حفظ</button>}
-          {rf.data && <div className="small muted">سجّلوا بدعوة {rf.data.stats.registered} · أكملوا أول تسليم {rf.data.stats.qualified} · مكافآت مصروفة {n(rf.data.stats.rewarded_sar)} ر.س · خصومات المدعوين {n(rf.data.stats.invitee_discount_sar)} ر.س</div>}</div>}</Card>
+          {rf.data && <div className="small muted">سجّلوا بدعوة {rf.data.stats.registered} · أكملوا أول تسليم {rf.data.stats.qualified} · زيارات الروابط {rf.data.stats.visits} · خصومات المدعوين {n(rf.data.stats.invitee_discount_sar)} ر.س · خصومات الداعين {n(rf.data.stats.referrer_discount_sar)} ر.س</div>}</div>}</Card>
       </div>
       <Card title={`الكوبونات (${p.data?.length || 0})`} icon={ic(Percent)}>{!p.data?.length ? <Empty>لا كوبونات</Empty> : <table className="t"><thead><tr><th>الكود</th><th>الخصم</th><th>الاستخدام</th><th>الخصم الممنوح</th><th>ينتهي</th><th>ملاحظة</th><th /></tr></thead><tbody>{p.data.map((x) => <tr key={x.id}><td className="num"><b>{x.code}</b></td><td>{x.kind === 'percent' ? `${x.value}%` : `${x.value / 100} ر.س`}{x.first_order_only ? ' · أول طلب' : ''}</td><td className="num">{x.used}{x.max_uses ? ` / ${x.max_uses}` : ''}</td><td className="num">{sar(x.discount)}</td><td className="num small">{x.expires_on || '—'}</td><td className="small">{x.note || '—'}</td><td>{admin && <button className="btn sm" onClick={() => toggle(x)}>{x.active ? 'إيقاف' : 'تفعيل'}</button>}</td></tr>)}</tbody></table>}</Card>
       {rf.data?.rows.length > 0 && <Card title="الدعوات" icon={ic(Users)}><table className="t"><thead><tr><th>الداعي</th><th>المدعوة</th><th>الحالة</th><th>المكافأة</th><th>التاريخ</th></tr></thead><tbody>{rf.data.rows.map((x) => <tr key={x.id}><td>{x.referrer_name}</td><td>{x.invitee_name}</td><td>{x.status}</td><td className="num">{x.reward_halalas ? sar(x.reward_halalas) : '—'}</td><td className="num small">{dt(x.created_at)}</td></tr>)}</tbody></table></Card>}
     </>
   );
 }
-/** صفحة الشركة: ادعُ شركة واكسب */
+/** صفحة الشركة: ادعُ شركة واكسب (بنفس نموذج «إهدِ واكسب») */
 export function ReferralsPage() {
   const r = useApi('/referrals'); if (r.error) return <Alert tone="bad">{r.error.message}</Alert>; if (!r.data) return <Spinner />;
-  const d = r.data; const link = `${location.origin}/register?ref=${d.code}`;
+  const d = r.data, s = d.settings; const link = `${location.origin}${d.path}`; const short = link.replace(/^https?:\/\//, '');
+  const msg = `سجّل شركتك في فيول آب لنقل الوقود وإدارته، وخذ خصم ${s.invitee_pct}% على رسوم أول طلب: ${link}`;
+  const share = async () => { try { if (navigator.share) await navigator.share({ title: 'فيول آب', text: msg, url: link }); else { await navigator.clipboard?.writeText(msg); toast('نُسخت رسالة الدعوة'); } } catch { /* أُلغيت المشاركة */ } };
+  if (!s.enabled) return <><Title>ادعُ شركة واكسب</Title><Alert tone="info">البرنامج غير متاح حاليًا.</Alert></>;
   return (
-    <>
-      <Title sub="شارك رابطك مع شركات تحتاج نقل أو إدارة وقود">ادعُ شركة واكسب</Title>
-      {!d.settings.enabled ? <Alert tone="info">البرنامج غير متاح حاليًا.</Alert> : <Card title="رابط دعوتك" icon={ic(Gift)}>
-        <div className="small">الشركة المدعوة تحصل على <b>خصم {d.settings.invitee_pct}%</b> على رسوم خدمة فيول آب في أول طلب، وأنت تحصل على <b>{d.settings.reward_sar} ر.س</b> في محفظتك بعد أول تسليم لها (بعد {d.settings.hold_days} يومًا).</div>
-        <div className="row mt"><code className="num grow" style={{ direction: 'ltr' }} data-ref-link>{link}</code><button className="btn" onClick={() => { navigator.clipboard?.writeText(link); toast('نُسخ الرابط'); }}><Copy size={14} /> نسخ</button><a className="btn outline" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent('سجّل شركتك في فيول آب لنقل وإدارة الوقود واحصل على خصم أول طلب: ' + link)}`}><MessageCircle size={14} /> مشاركة بالواتساب</a></div>
-        <div className="small muted mt">رمزك: <b className="num">{d.code}</b> · مكافآت مستلمة: {n(d.earned_sar)} ر.س</div>
-      </Card>}
-      <Card title="دعواتك" icon={ic(Users)}>{!d.rows.length ? <Empty>لا دعوات بعد</Empty> : <table className="t"><thead><tr><th>الشركة</th><th>الحالة</th><th>المكافأة</th></tr></thead><tbody>{d.rows.map((x) => <tr key={x.id}><td>{x.invitee_name}</td><td>{x.status_ar}</td><td className="num">{x.reward_halalas ? sar(x.reward_halalas) : '—'}</td></tr>)}</tbody></table>}</Card>
-    </>
+    <div className="ref-page">
+      <div className="ref-hero" data-ref-hero>
+        <div className="ref-gift">🎁</div>
+        <div className="ref-kicker">ادعُ شركة واكسب</div>
+        <h2>أعطِ خصم {s.invitee_pct}%<br />واكسب {s.reward_pct}% عن كل شركة</h2>
+        <p>كل شركة تسجّل من رابطك وتكمل أول تسليم تعطيك خصم {s.reward_pct}% على رسوم فاتورتك الجاية — ويتجمّع لين {s.max_pct}%.</p>
+      </div>
+      <div className="card ref-link">
+        <div className="ref-url"><span className="num" dir="ltr" data-ref-link>{short}</span><button type="button" className="btn sm outline" onClick={() => { navigator.clipboard?.writeText(link); toast('نُسخ الرابط'); }}>نسخ</button></div>
+        <div className="ref-btns"><a className="btn ref-wa" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(msg)}`}><MessageCircle size={16} /> واتساب</a><button type="button" className="btn ref-share" onClick={share} data-ref-share><Send size={16} /> مشاركة…</button></div>
+      </div>
+      <div className="ref-stats">
+        <div className="card"><b className="num" data-stat="visits">{d.stats.visits}</b><span>زيارات الرابط</span></div>
+        <div className="card"><b className="num" data-stat="registered">{d.stats.registered}</b><span>سجّلوا</span></div>
+        <div className="card"><b className="num" data-stat="subscribed">{d.stats.subscribed}</b><span>أكملوا أول تسليم</span></div>
+        <div className="card ref-next"><b className="num" data-stat="next">{d.stats.next_discount_pct}%</b><span>خصمك الجاي</span></div>
+      </div>
+      <div className="card ref-progress">
+        <div className="row"><b>طريقك لخصم {d.progress.target_pct}%</b><div className="grow" /><span className="small muted">{d.progress.done} من {d.progress.steps} شركات</span></div>
+        <div className="ref-steps">{Array.from({ length: d.progress.steps }, (_, i) => <span key={i} className={i < d.progress.done ? 'on' : ''} />)}</div>
+        <div className="small muted">أول شركة تكمل أول تسليم = خصم {s.reward_pct}% على فاتورتك الجاية.{d.stats.banked_pct > d.stats.next_discount_pct && ` (رصيدك ${d.stats.banked_pct}% — الزائد ينتقل للفاتورة التي بعدها)`}</div>
+      </div>
+      <div className="card ref-how">
+        <h3>كيف يشتغل</h3>
+        <div className="ref-how-row"><span>📤</span><div>شارك رابطك مع الشركات اللي تحتاج نقل الوقود أو إدارته</div></div>
+        <div className="ref-how-row"><span>🏷️</span><div>تاخذ الشركة خصم {s.invitee_pct}% على رسوم خدمة فيول آب في أول طلب</div></div>
+        <div className="ref-how-row"><span>🎁</span><div>تاخذ خصم {s.reward_pct}% على رسوم فاتورتك الجاية عن كل شركة تكمل أول تسليم — يُضاف تلقائيًا بعد {s.hold_days} يومًا</div></div>
+      </div>
+      {d.rows.length > 0 && <Card title="الشركات المدعوة" icon={ic(Users)}><table className="t"><thead><tr><th>الشركة</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>{d.rows.map((x) => <tr key={x.id}><td>{x.invitee_name}</td><td className="small">{x.status_ar}</td><td className="num small">{dt(x.created_at)}</td></tr>)}</tbody></table></Card>}
+      {d.used.length > 0 && <Card title="خصوماتك المستخدمة" icon={ic(Gift)}><table className="t"><tbody>{d.used.map((u) => <tr key={u.id}><td className="num">{u.number}</td><td className="num">{u.pct}%</td><td className="num">{sar(u.discount_halalas)}</td><td className="num small">{dt(u.at)}</td></tr>)}</tbody></table></Card>}
+      <div className="tiny muted" style={{ textAlign: 'center' }}>الخصم على رسوم خدمة فيول آب فقط ولا يمس أجرة الناقل. رمز دعوتك: <b className="num">{d.code}</b></div>
+    </div>
   );
 }
-
+/** الرابط المختصر /i/<الرمز>: يسجّل الزيارة ثم يحوّل للتسجيل */
+export function RefLanding({ code }) {
+  const [info, setInfo] = useState(null); const [err, setErr] = useState(null);
+  useEffect(() => {
+    let v = null; try { v = localStorage.getItem('fa_vid') || Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('fa_vid', v); localStorage.setItem('fa_ref', code); } catch { /* */ }
+    api(`/public/ref/${encodeURIComponent(code)}/visit`, { method: 'POST', body: { visitor: v } }).then(setInfo).catch(setErr);
+  }, [code]);
+  return (
+    <div className="public-wrap"><div className="ref-page" style={{ maxWidth: 520, margin: '24px auto' }}>
+      <div className="ref-hero"><div className="ref-gift">🎁</div><div className="ref-kicker">دعوة من {info?.company || 'شركة في فيول آب'}</div><h2>خصم {info?.invitee_pct ?? 10}% على رسوم أول طلب</h2><p>فيول آب: احجز ناقل الوقود، تابع الصهريج، استلم بالصور وتأكيد المستلم، وأدر الوقود داخل مواقعك.</p></div>
+      {err ? <Alert tone="bad">{err.message}</Alert> : <a className="btn primary lg block" href={`/register?type=client&ref=${encodeURIComponent(code)}`} data-ref-register>سجّل شركتك الآن</a>}
+      <a className="small" style={{ textAlign: 'center', display: 'block', marginTop: 10 }} href={`/register?ref=${encodeURIComponent(code)}`}>أو سجّل كشركة نقل</a>
+    </div></div>
+  );
+}
 /* ================= طوابير العمل ================= */
 export function QueuesAdmin() {
   const [f, setF] = useState({ kind: query().kind || '', mine: '', overdue: '', days: 7 }); const r = useApi('/admin/queues?' + qs(f), [qs(f)]);

@@ -1217,6 +1217,9 @@ CREATE TABLE IF NOT EXISTS promo_codes (id TEXT PRIMARY KEY, code TEXT NOT NULL 
 CREATE TABLE IF NOT EXISTS promo_redemptions (id TEXT PRIMARY KEY, promo_id TEXT, referral_id TEXT, company_id TEXT NOT NULL, order_id TEXT NOT NULL, invoice_id TEXT, discount_halalas INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','applied','cancelled')), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
 CREATE TABLE IF NOT EXISTS referrals (id TEXT PRIMARY KEY, referrer_company_id TEXT NOT NULL, invitee_company_id TEXT NOT NULL UNIQUE, code TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'registered' CHECK (status IN ('registered','qualified','rewarded','cancelled')), reward_halalas INTEGER, qualified_at TEXT, reward_due_at TEXT, rewarded_at TEXT, cancel_reason TEXT,
+  status TEXT NOT NULL DEFAULT 'registered' CHECK (status IN ('registered','qualified','rewarded','cancelled')), reward_halalas INTEGER, reward_pct INTEGER, qualified_at TEXT, reward_due_at TEXT, rewarded_at TEXT, cancel_reason TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
 CREATE TABLE IF NOT EXISTS activation_reminders (company_id TEXT NOT NULL, stage TEXT NOT NULL, step TEXT NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY (company_id, stage, step));
+-- زيارات روابط الدعوة واستهلاك خصم الداعي (خصم يتجمّع على الدفعات القادمة)
+CREATE TABLE IF NOT EXISTS referral_visits (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, visitor TEXT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (code, visitor));
+CREATE TABLE IF NOT EXISTS referral_uses (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, invoice_id TEXT NOT NULL UNIQUE, pct INTEGER NOT NULL, discount_halalas INTEGER NOT NULL, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));

@@ -43,7 +43,7 @@ import { UserActivity } from './pages/Activity.jsx';
 import { AssistantWidget, MySupport } from './pages/Assistant.jsx';
 import { SupportInbox } from './pages/SupportInbox.jsx';
 import { CxHome, CxMy, CxClearance, CxAssets, CxAsset, CxStock, CxItem, CxNewRequest, CxRequests, CxRequest, CxApprovals, CxContracts, CxContract, PublicContract, CxReports, CxSettings, CxScanRoute, CX_NAV } from './pages/Cx.jsx';
-import { SecurityPage, NotifyPrefs, ActionLinkPage, OpsBoardAdmin, MessagingAdmin, AiCosts, FunnelAdmin, RevenueAdmin, GrowthAdmin, ReferralsPage, QueuesAdmin, SecurityAdmin } from './pages/Hub.jsx';
+import { SecurityPage, NotifyPrefs, ActionLinkPage, OpsBoardAdmin, MessagingAdmin, AiCosts, FunnelAdmin, RevenueAdmin, GrowthAdmin, ReferralsPage, RefLanding, QueuesAdmin, SecurityAdmin } from './pages/Hub.jsx';
 import { OpsBoard, OpsList, OpsProfile, OpsRequests, OpsHandovers, OpsReport, OpsSettings, OpsConsents, PublicConsent, OPS_NAV } from './pages/Ops.jsx';
 import { TopupPage } from './pages/Topup.jsx';
 import { Tracking } from './pages/Tracking.jsx';
@@ -303,6 +303,8 @@ function App() {
   const r = match('/r/:token', path);
   if (r) return <Receipt token={r.token} />;
   if (path.split('?')[0] === '/register') return <Register />;
+  const rl = match('/i/:code', path);
+  if (rl) return <RefLanding code={rl.code} />;
   const al = match('/a/:token', path);
   if (al) return <ActionLinkPage token={al.token} />;
   const pc = match('/cs/:token', path);
