@@ -1,0 +1,28 @@
+# مخطط بيئة الاختبار على Render (لم يُطبَّق — يحتاج موافقة لأنه خدمة مدفوعة):
+# خدمة Docker واحدة (.NET أمام الخادم الحالي) + قرص دائم + قاعدة PostgreSQL للتجربة والترحيل.
+# بيئة الإنتاج الحالية (fuel-app / hojoom.ai) منفصلة تمامًا ولا يغيّرها هذا الملف.
+services:
+  - type: web
+    name: hojoom-staging
+    runtime: docker
+    dockerfilePath: deploy/Dockerfile
+    dockerContext: .
+    plan: starter
+    region: frankfurt
+    branch: main
+    autoDeploy: false
+    healthCheckPath: /api/net/health
+    disk: { name: hojoom-staging-data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: FUELAPP_ENV, value: staging }
+      - { key: FUELAPP_OPEN_DEMO, value: '1' }
+      - { key: FUELAPP_PUBLIC_URL, value: https://hojoom-staging.onrender.com }
+      - { key: FUELAPP_SECRET_KEY, generateValue: true }
+      - { key: Database__Provider, value: Sqlite }
+      - { key: HOJOOM_PG_URL, fromDatabase: { name: hojoom-staging-pg, property: connectionString } }
+databases:
+  - name: hojoom-staging-pg
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: '16'
+    ipAllowList: []

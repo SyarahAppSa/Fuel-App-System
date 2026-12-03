@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { q, tx, uid, now, audit, notify, HttpError, ROOT, L, ML } from '../db.js';
-import { authMiddleware, requireAuth, requireCap, verifyPassword, createSession, endSession, loginAttempt, loginIdOf, ROLE_LABELS, ROLE_CAPS, projectScope } from '../auth.js';
+import { authMiddleware, requireAuth, requireCap, verifyPassword, createSession, endSession, loginAttempt, loginIdOf, ROLE_LABELS, ROLE_CAPS, projectScope, assertNotLocked, BLOCKED_COMPANY, COMPANY_BLOCKED_MSG } from '../auth.js';
 import * as trips from '../services/trips.js';
 import * as inv from '../services/inventory.js';
 import * as fuel from '../services/fueling.js';
@@ -72,14 +72,21 @@ export default function register(api) {
   api.post('/auth/login', h((req) => {
     const { email, password, membership_id } = req.body || {};
     const em = String(email || '').toLowerCase().trim();
+    assertNotLocked({ email: em });
     const u = q.get('SELECT * FROM users WHERE email = ?', em);
     if (!u || !verifyPassword(String(password || ''), u.password_hash)) {
       loginAttempt({ email: em, userId: u?.id, result: 'failed', reason: u ? 'كلمة مرور غير صحيحة' : 'بريد غير مسجل' });
       throw new HttpError(401, 'البريد أو كلمة المرور غير صحيحة');
     }
-    const ms = q.all(`SELECT m.id, m.role, c.id company_id, c.name_ar company_name, c.type company_type FROM memberships m JOIN companies c ON c.id = m.company_id
+    // محاولات رمز التحقق الفاشلة تُحسب على المستخدم عبر كل التحديات: لا يُصدر تحدٍّ جديد أثناء القفل
+    assertNotLocked({ email: em, userId: u.id });
+    const all = q.all(`SELECT m.id, m.role, c.id company_id, c.name_ar company_name, c.type company_type, c.status company_status, c.is_demo FROM memberships m JOIN companies c ON c.id = m.company_id
         WHERE m.user_id = ? AND m.active = 1 ORDER BY m.rowid`, u.id);
-    if (!ms.length) { loginAttempt({ email: em, userId: u.id, result: 'failed', reason: 'لا توجد عضوية نشطة' }); throw new HttpError(403, 'لا توجد عضوية نشطة'); }
+    if (!all.length) { loginAttempt({ email: em, userId: u.id, result: 'failed', reason: 'لا توجد عضوية نشطة' }); throw new HttpError(403, 'لا توجد عضوية نشطة'); }
+    // بيئة التشغيل: حسابات العرض (كل عضوياتها في شركات تجريبية) لا تدخل بكلمة المرور المنشورة
+    if (process.env.FUELAPP_ENV === 'production' && all.every((x) => x.is_demo)) { loginAttempt({ email: em, userId: u.id, result: 'failed', reason: 'حساب عرض تجريبي في بيئة التشغيل' }); throw new HttpError(403, 'حسابات العرض التجريبي غير متاحة في بيئة التشغيل'); }
+    const ms = all.filter((x) => x.company_type === 'platform' || !BLOCKED_COMPANY.includes(x.company_status)).map(({ company_status, is_demo, ...x }) => x);
+    if (!ms.length) { loginAttempt({ email: em, userId: u.id, companyId: all[0].company_id, result: 'failed', reason: 'حساب الشركة موقوف' }); throw new HttpError(403, COMPANY_BLOCKED_MSG); }
     const m = ms.find((x) => x.id === membership_id) || ms[0];
     const msOut = ms.map((x) => ({ ...x, role_ar: ROLE_LABELS[x.role] }));
     // التحقق بخطوتين: كلمة المرور وحدها لا تكفي لمن فعّله
@@ -95,13 +102,18 @@ export default function register(api) {
   }));
   api.post('/auth/2fa', h((req) => {
     const { challenge, code } = req.body || {};
+    const ch = q.get('SELECT user_id FROM login_challenges WHERE id = ?', String(challenge || ''));
+    const chEmail = ch ? q.get('SELECT email FROM users WHERE id = ?', ch.user_id)?.email : null;
+    // سقف المحاولات الفاشلة لكل مستخدم عبر كل التحديات (طلب تحدٍّ جديد لا يصفّر العداد)
+    if (ch) assertNotLocked({ email: chEmail, userId: ch.user_id, method: '2fa' });
     let c;
     try { c = Sec.consumeChallenge(String(challenge || ''), code); }
-    catch (e) { const ch = q.get('SELECT user_id FROM login_challenges WHERE id = ?', String(challenge || '')); loginAttempt({ userId: ch?.user_id, method: '2fa', result: 'failed', reason: e.message }); throw e; }
-    const m = q.get('SELECT m.*, c.name_ar company_name FROM memberships m JOIN companies c ON c.id = m.company_id WHERE m.id = ? AND m.active = 1', c.membership_id);
+    catch (e) { loginAttempt({ email: chEmail, userId: ch?.user_id, method: '2fa', result: 'failed', reason: e.message }); throw e; }
+    const m = q.get('SELECT m.*, c.name_ar company_name, c.type company_type, c.status company_status FROM memberships m JOIN companies c ON c.id = m.company_id WHERE m.id = ? AND m.active = 1', c.membership_id);
     if (!m) throw new HttpError(403, 'لا توجد عضوية نشطة');
-    const token = createSession(c.user_id, m.id, { kind: 'password' });
-    loginAttempt({ email: q.get('SELECT email FROM users WHERE id = ?', c.user_id)?.email, userId: c.user_id, companyId: m.company_id, method: c.method === 'recovery' ? '2fa_recovery' : '2fa', result: 'success', loginId: loginIdOf(token) });
+    if (m.company_type !== 'platform' && BLOCKED_COMPANY.includes(m.company_status)) throw new HttpError(403, COMPANY_BLOCKED_MSG);
+    const token = createSession(c.user_id, m.id, { kind: 'password', mfa: true });
+    loginAttempt({ email: chEmail, userId: c.user_id, companyId: m.company_id, method: c.method === 'recovery' ? '2fa_recovery' : '2fa', result: 'success', loginId: loginIdOf(token) });
     audit({ userId: c.user_id, companyId: m.company_id, role: m.role }, 'auth.login', 'user', c.user_id, { second_factor: c.method });
     return { token, recovery_remaining: c.remaining };
   }));
@@ -119,10 +131,13 @@ export default function register(api) {
     return { token };
   }));
   api.post('/auth/switch', requireAuth, h((req) => {
-    const m = q.get('SELECT * FROM memberships WHERE id = ? AND user_id = ? AND active = 1', req.body.membership_id, req.ctx.userId);
+    const m = q.get('SELECT m.*, c.type company_type, c.status company_status FROM memberships m JOIN companies c ON c.id = m.company_id WHERE m.id = ? AND m.user_id = ? AND m.active = 1', req.body.membership_id, req.ctx.userId);
     if (!m) throw new HttpError(403, 'عضوية غير صالحة');
+    if (m.company_type !== 'platform' && BLOCKED_COMPANY.includes(m.company_status)) throw new HttpError(403, COMPANY_BLOCKED_MSG);
+    // جلسة لم تجتز التحقق بخطوتين (قبول دعوة، عرض...) لا تنتقل لعضويات مستخدم فعّله
+    if (Sec.twoFaEnabled(req.ctx.userId) && !req.ctx.mfa) throw new HttpError(403, 'يلزم التحقق بخطوتين للانتقال بين الحسابات — سجّل الخروج ثم ادخل من جديد', { code: '2fa_required' });
     endSession(req.ctx.token, 'switched');
-    const tk = createSession(req.ctx.userId, m.id, { kind: 'switch' });
+    const tk = createSession(req.ctx.userId, m.id, { kind: 'switch', mfa: req.ctx.mfa });
     if (Sec.required(m.role) && !Sec.twoFaEnabled(req.ctx.userId)) q.run("UPDATE sessions SET restricted = '2fa_setup' WHERE token = ?", tk);
     return { token: tk };
   }));

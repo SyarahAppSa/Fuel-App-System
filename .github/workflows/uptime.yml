@@ -1,0 +1,25 @@
+# مراقبة خارجية كل 10 دقائق: تعطل الخدمة، فشل النسخ الاحتياطي، تعطل المهام، كثرة الأخطاء، فشل الرسائل.
+# فشل التشغيل يرسل بريدًا تلقائيًا لمسؤولي المستودع (إعدادات إشعارات GitHub Actions).
+# العناوين من متغيرات المستودع: HOJOOM_MONITOR_URLS (مفصولة بمسافة)، وإلا https://hojoom.ai
+name: uptime
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: فحص الصحة العميق
+        env: { URLS: '${{ vars.HOJOOM_MONITOR_URLS }}' }
+        run: |
+          fail=0
+          for u in ${URLS:-https://hojoom.ai}; do
+            for i in 1 2 3; do
+              code=$(curl -s -o body.json -w '%{http_code}' --max-time 20 "$u/api/health/deep") && [ "$code" = 200 ] && break
+              sleep 20
+            done
+            echo "$u → $code"; cat body.json; echo
+            [ "$code" = 200 ] || fail=1
+          done
+          exit $fail

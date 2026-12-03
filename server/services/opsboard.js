@@ -1,6 +1,8 @@
 // لوحة الطوارئ لإدارة هجوم: صحة الخادم لحظيًا، نبض المهام الدورية، الأخطاء، ما يحتاج تدخل، ومفاتيح الطوارئ
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import { q, now, HttpError } from '../db.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { q, now, HttpError, redactUrl } from '../db.js';
 import { flag, setFlag } from './security.js';
 
 const loop = monitorEventLoopDelay({ resolution: 20 }); loop.enable();
@@ -18,7 +20,7 @@ export function runJob(name, label, intervalMs, fn, { delay } = {}) {
   return setInterval(run, intervalMs);
 }
 export function captureError(req, err, status) {
-  try { q.run('INSERT INTO server_errors(method,path,status,message,stack,user_id,company_id) VALUES (?,?,?,?,?,?,?)', req.method, String(req.originalUrl || '').replace(/token=[^&]+/, 'token=…').slice(0, 300), status, String(err.message || err).slice(0, 500), String(err.stack || '').split('\n').slice(0, 6).join('\n'), req.ctx?.userId || null, req.ctx?.companyId || null); } catch { /* */ }
+  try { q.run('INSERT INTO server_errors(method,path,status,message,stack,user_id,company_id) VALUES (?,?,?,?,?,?,?)', req.method, redactUrl(req.originalUrl).slice(0, 300), status, String(err.message || err).slice(0, 500), String(err.stack || '').split('\n').slice(0, 6).join('\n'), req.ctx?.userId || null, req.ctx?.companyId || null); } catch { /* */ }
 }
 
 export const FLAGS = {
@@ -79,4 +81,28 @@ export function board(ctx) {
 export function health() {
   const t0 = Date.now(); q.get('SELECT 1'); const stale = jobs().filter((j) => j.state !== 'ok').map((j) => j.name);
   return { ok: !stale.length, db_ms: Date.now() - t0, jobs_failing: stale, at: now() };
+}
+/**
+ * فحص عميق للمراقبة الخارجية والتنبيه (يعيد 503 عند الخلل): القاعدة، المهام الدورية، عمر آخر نسخة احتياطية،
+ * إمكانية الكتابة في مجلد المرفقات، أخطاء الخادم الأخيرة، ورسائل واتساب/الإيميل الفاشلة. بلا بيانات حساسة.
+ */
+export function deepHealth() {
+  const base = health(); const checks = {};
+  checks.database = { ok: true, ms: base.db_ms };
+  checks.jobs = { ok: !base.jobs_failing.length, failing: base.jobs_failing };
+  const bdir = process.env.FUELAPP_BACKUP_DIR_RESOLVED;
+  if (process.env.FUELAPP_BACKUPS === 'off' || !bdir) checks.backup = { ok: true, skipped: true };
+  else {
+    let last = null; try { last = fs.readdirSync(bdir).filter((f) => /^fuelapp-.*\.db$/.test(f)).map((f) => fs.statSync(path.join(bdir, f)).mtimeMs).sort().pop() || null; } catch { /* لا يوجد مجلد بعد */ }
+    const age = last ? (Date.now() - last) / 3600e3 : null; const up = (Date.now() - STARTED) / 3600e3;
+    checks.backup = { ok: age != null ? age < 30 : up < 2, last_age_h: age == null ? null : Math.round(age * 10) / 10 };
+  }
+  try { const dir = process.env.FUELAPP_UPLOADS || path.join(process.cwd(), 'uploads'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, '.health-probe'); fs.writeFileSync(f, String(Date.now())); fs.rmSync(f); checks.uploads = { ok: true }; }
+  catch (e) { checks.uploads = { ok: false, error: e.code || 'write_failed' }; }
+  const errs = q.get('SELECT COUNT(*) n FROM server_errors WHERE at > ?', new Date(Date.now() - 15 * 60e3).toISOString()).n;
+  checks.server_errors = { ok: errs < 10, last_15m: errs };
+  const failed = q.get("SELECT COUNT(*) n FROM messages WHERE status = 'failed' AND created_at > ?", new Date(Date.now() - 3600e3).toISOString()).n;
+  checks.integrations = { ok: failed < 10, messages_failed_1h: failed };
+  const ok = Object.values(checks).every((c) => c.ok);
+  return { ok, checks, at: now() };
 }

@@ -269,7 +269,8 @@ ${t.events.map((e) => `<tr><td>${RT(e.captured_at)}</td><td>${esc(e.to_status ? 
 }
 
 export function toCsv(rows, cols) {
-  const e = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  // حقن الصيغ (CSV injection): خلية تبدأ بـ = + - @ أو Tab أو CR تُسبق بعلامة ' حتى لا ينفذها Excel كصيغة
+  const e = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   return '﻿' + [cols.map((c) => e(c[1])).join(','), ...rows.map((r) => cols.map((c) => e(typeof c[0] === 'function' ? c[0](r) : r[c[0]])).join(','))].join('\r\n');
 }
 

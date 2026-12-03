@@ -1,7 +1,8 @@
 // المستخدمون والصلاحيات: دعوة موظف بنطاق (شركة/فرع/مشروع)، تعديل الدور والنطاق، الإيقاف والاستئناف
 import crypto from 'node:crypto';
 import { q, tx, uid, now, audit, notify, HttpError } from '../db.js';
-import { ROLE_LABELS, ROLE_CAPS, hashPassword, verifyPassword, createSession } from '../auth.js';
+import { ROLE_LABELS, ROLE_CAPS, hashPassword, verifyPassword, createSession, assertNotLocked, loginAttempt, BLOCKED_COMPANY, COMPANY_BLOCKED_MSG } from '../auth.js';
+import * as Sec from './security.js';
 
 export const TEAM_ROLES = {
   client: ['client_admin', 'procurement', 'project_manager', 'fuel_supervisor', 'finance', 'site_receiver', 'hr_officer', 'employee', 'storekeeper', 'line_manager'],
@@ -68,11 +69,12 @@ export function revokeInvite(ctx, id) {
 }
 
 function liveInvite(token) {
-  const i = q.get(`SELECT i.*, c.name_ar company_name, c.type company_type, b.name branch_name, p.code project_code FROM invitations i JOIN companies c ON c.id = i.company_id
+  const i = q.get(`SELECT i.*, c.name_ar company_name, c.type company_type, c.status company_status, b.name branch_name, p.code project_code FROM invitations i JOIN companies c ON c.id = i.company_id
     LEFT JOIN branches b ON b.id = i.scope_branch_id LEFT JOIN projects p ON p.id = i.scope_project_id WHERE i.token = ?`, String(token || ''));
   if (!i) throw new HttpError(404, 'رابط الدعوة غير صالح');
   if (i.status !== 'pending') throw new HttpError(410, i.status === 'accepted' ? 'استُخدمت هذه الدعوة مسبقًا' : 'أُلغيت هذه الدعوة');
   if (i.expires_at < now()) throw new HttpError(410, 'انتهت صلاحية الدعوة — اطلب دعوة جديدة');
+  if (BLOCKED_COMPANY.includes(i.company_status)) throw new HttpError(403, COMPANY_BLOCKED_MSG);
   return i;
 }
 
@@ -82,11 +84,20 @@ export function inviteInfo(token) {
 }
 
 export function acceptInvite(token, b) {
+  const existing = q.get('SELECT * FROM users WHERE email = ?', liveInvite(token).email);
+  if (existing) {
+    // كلمة مرور الحساب القائم: نفس حماية التخمين في شاشة الدخول (خارج المعاملة حتى تُحفظ المحاولة الفاشلة)
+    assertNotLocked({ email: existing.email, userId: existing.id, method: 'invite' });
+    if (!verifyPassword(String(b.password || ''), existing.password_hash)) {
+      loginAttempt({ email: existing.email, userId: existing.id, method: 'invite', result: 'failed', reason: 'كلمة مرور غير صحيحة' });
+      throw new HttpError(401, 'كلمة المرور غير صحيحة لحسابك الحالي');
+    }
+  }
   return tx(() => {
     const i = liveInvite(token);
     let user = q.get('SELECT * FROM users WHERE email = ?', i.email);
     if (user) {
-      if (!verifyPassword(String(b.password || ''), user.password_hash)) throw new HttpError(401, 'كلمة المرور غير صحيحة لحسابك الحالي');
+      if (!existing || existing.id !== user.id) throw new HttpError(409, 'أعد المحاولة');
     } else {
       const name = String(b.name || i.name || '').trim();
       if (name.length < 3) throw new HttpError(400, 'اكتب اسمك الكامل');
@@ -101,6 +112,8 @@ export function acceptInvite(token, b) {
     q.run("UPDATE invitations SET status = 'accepted', accepted_at = ?, membership_id = ? WHERE id = ?", now(), mid, i.id);
     audit({ userId: user.id, companyId: i.company_id, role: i.role }, 'team.invite.accept', 'membership', mid, { invitation: i.id });
     notify(i.company_id, i.company_type === 'client' ? 'client_admin' : 'carrier_admin', `انضم ${user.name} للفريق`, `${ROLE_LABELS[i.role]} — ${scopeLabel(i)}`, '/team', `inv-acc:${i.id}`);
+    // مستخدم قائم فعّل التحقق بخطوتين: القبول لا ينشئ جلسة — يكمل بنفس تحدي شاشة الدخول
+    if (existing && Sec.twoFaEnabled(user.id)) return { ok: true, need_2fa: true, challenge: Sec.challenge(user.id, mid) };
     return { token: createSession(user.id, mid, { kind: 'invite' }) };
   });
 }

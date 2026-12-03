@@ -1,0 +1,10 @@
+node_modules
+web/dist
+data
+uploads
+*.zip
+dotnet/**/bin
+dotnet/**/obj
+dotnet/**/TestResults
+docs
+.git

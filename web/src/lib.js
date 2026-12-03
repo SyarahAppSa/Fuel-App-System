@@ -17,9 +17,11 @@ export function supportEnter(token, back, target = '/') {
 
 export class ApiError extends Error { constructor(status, msg, details) { super(msg); this.status = status; this.details = details; } }
 
-export async function api(path, { method = 'GET', body, form } = {}) {
+export async function api(path, { method = 'GET', body, form, idem } = {}) {
   const headers = {};
   if (auth.token) headers.Authorization = 'Bearer ' + auth.token;
+  // مفتاح منع التكرار للعمليات المالية: إعادة الإرسال (ضغطتين، انقطاع الشبكة) لا تنفّذ العملية مرتين
+  if (idem) headers['Idempotency-Key'] = idem;
   let payload;
   if (form) payload = form; else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
   let r;

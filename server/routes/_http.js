@@ -1,10 +1,56 @@
 import multer from 'multer';
+import zlib from 'node:zlib';
 import { HttpError, L } from '../db.js';
 import { PRODUCTS } from '../services/documents.js';
 import { requireAuth, requireCap } from '../auth.js';
 
 /** أدوات HTTP مشتركة لكل وحدات المسارات */
 export const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+/** رفع ملفات الاستيراد (Excel/CSV): ملف واحد بحد 5MB */
+export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+export const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMPORT_MAX_BYTES, files: 1, fields: 50 } });
+
+/**
+ * فحص ملف xlsx قبل تسليمه لـexceljs (حماية من قنبلة فك الضغط): يقرأ الدليل المركزي لملف ZIP من نهايته
+ * ويرفض أكثر من 2000 إدخال، أو إدخالًا يتجاوز 25MB بعد فك الضغط، أو مجموعًا يتجاوز 40MB.
+ * ولأن الأحجام في الدليل يكتبها صانع الملف، تُفك الإدخالات المضغوطة فعليًا بسقف إخراج لا يتجاوز الحد.
+ */
+export const ZIP_LIMITS = { entries: 2000, entry: 25 * 1024 * 1024, total: 40 * 1024 * 1024 };
+export function assertSafeXlsx(buf, limits = ZIP_LIMITS) {
+  const bad = (msg = 'ملف Excel غير صالح — احفظه بصيغة xlsx وأعد رفعه') => new HttpError(400, msg);
+  const big = () => new HttpError(413, 'محتوى ملف Excel بعد فك الضغط أكبر من المسموح — قسّم البيانات إلى أكثر من ملف');
+  if (!Buffer.isBuffer(buf) || buf.length < 22 || buf.readUInt32LE(0) !== 0x04034b50) throw bad();
+  // نهاية الدليل المركزي (EOCD): آخر 22 بايت + تعليق حتى 65535
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw bad();
+  const count = buf.readUInt16LE(eocd + 10), cdSize = buf.readUInt32LE(eocd + 12), cdOff = buf.readUInt32LE(eocd + 16);
+  if (count === 0xffff || cdSize === 0xffffffff || cdOff === 0xffffffff) throw bad(); // ZIP64 غير مدعوم لملفات الاستيراد
+  if (count > limits.entries) throw big();
+  if (cdOff + cdSize > eocd) throw bad();
+  let p = cdOff, total = 0;
+  for (let n = 0; n < count; n++) {
+    if (p + 46 > eocd || buf.readUInt32LE(p) !== 0x02014b50) throw bad();
+    const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24);
+    const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), loc = buf.readUInt32LE(p + 42);
+    if (usize > limits.entry || (total += usize) > limits.total) throw big();
+    // التحقق الفعلي: فك الإدخال بسقف إخراج (الحجم المعلن قد يكون كاذبًا)
+    if (loc + 30 > buf.length || buf.readUInt32LE(loc) !== 0x04034b50) throw bad();
+    const start = loc + 30 + buf.readUInt16LE(loc + 26) + buf.readUInt16LE(loc + 28);
+    if (start + csize > buf.length) throw bad();
+    const cap = Math.min(limits.entry, limits.total - (total - usize));
+    if (method === 8) {
+      let out;
+      try { out = zlib.inflateRawSync(buf.subarray(start, start + csize), { maxOutputLength: cap + 1 }); }
+      catch (e) { if (e.code === 'ERR_BUFFER_TOO_LARGE' || e instanceof RangeError) throw big(); throw bad(); }
+      if (out.length > cap) throw big();
+      total += out.length - usize;
+    } else if (method === 0) { if (csize > cap) throw big(); }
+    else throw bad();
+    p += 46 + nl + xl + cl;
+  }
+  return { entries: count, total };
+}
 export const h = (fn) => (req, res, next) => { try { const r = fn(req, res); if (r instanceof Promise) r.then((v) => v !== undefined && !res.headersSent && res.json(v)).catch(next); else if (r !== undefined && !res.headersSent) res.json(r); } catch (e) { next(e); } };
 export const client = (req, _res, next) => (req.ctx?.companyType === 'client' ? next() : next(new HttpError(403, 'هذه الشاشة للشركات العميلة')));
 /** حراس الأدوار */

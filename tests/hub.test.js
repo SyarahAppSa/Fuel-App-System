@@ -190,3 +190,18 @@ test('٥) القمع والتفعيل والإيرادات والكوبونات 
   if (reg) { ok(await call('POST', `/admin/queues/company_review/${reg.id}/claim`, {}, 'admin')); assert.ok(ok(await call('GET', '/admin/queues?mine=1', undefined, 'admin')).items.some((i) => i.id === reg.id)); }
   ok(await call('PUT', '/admin/queues/sla', { topup: 2 }, 'admin')); assert.equal(ok(await call('GET', '/admin/queues', undefined, 'admin')).sla.topup, 2);
 });
+
+test('الفحص العميق للمراقبة: سليم 200، وعند تعطل مهمة أو كثرة الأخطاء 503 بلا بيانات حساسة', async () => {
+  const ok = await call('GET', '/health/deep');
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.ok, true);
+  for (const k of ['database', 'jobs', 'backup', 'uploads', 'server_errors', 'integrations']) assert.ok(ok.body.checks[k], k);
+  // البسيط لفحص المنصة المستضيفة يبقى 200
+  assert.equal((await call('GET', '/health')).status, 200);
+  for (let i = 0; i < 10; i++) q.run("INSERT INTO server_errors(method,path,status,message) VALUES ('GET','/x',500,'boom')");
+  const bad = await call('GET', '/health/deep');
+  assert.equal(bad.status, 503);
+  assert.equal(bad.body.checks.server_errors.ok, false);
+  assert.ok(!JSON.stringify(bad.body).includes('boom'), 'لا تظهر رسائل الأخطاء في الفحص العام');
+  q.run("DELETE FROM server_errors WHERE message = 'boom'");
+});

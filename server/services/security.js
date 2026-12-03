@@ -62,8 +62,10 @@ export function setFlag(ctx, keyName, value) {
 export const twoFaOf = (userId) => q.get('SELECT * FROM user_2fa WHERE user_id = ?', userId);
 export const twoFaEnabled = (userId) => !!twoFaOf(userId)?.enabled;
 /** هل يُلزَم هذا الدور بالتحقق بخطوتين؟ */
+// في الإنتاج: الإلزام لموظفي هجوم مفعّل افتراضيًا ما لم يُطفئه الأدمن صراحة
+export const platformDefault = () => process.env.FUELAPP_ENV === 'production';
 export function required(role) {
-  if (PLATFORM_ROLES.includes(role)) return !!flag('security.require_2fa_platform', false);
+  if (PLATFORM_ROLES.includes(role)) return !!flag('security.require_2fa_platform', platformDefault());
   if (['client_admin', 'carrier_admin'].includes(role)) return !!flag('security.require_2fa_company_admins', false);
   return false;
 }
@@ -84,7 +86,7 @@ export function setupConfirm(ctx, code) {
   const step = matchStep(decrypt(r.secret_enc), code); if (step == null) throw new HttpError(400, 'الرمز غير صحيح — تأكد من وقت الجوال وأعد المحاولة');
   const codes = newRecovery();
   q.run('UPDATE user_2fa SET enabled = 1, enabled_at = ?, last_step = ?, recovery_json = ? WHERE user_id = ?', now(), step, JSON.stringify(codes.map(hashRc)), ctx.userId);
-  if (ctx.token) q.run('UPDATE sessions SET restricted = NULL WHERE token = ?', ctx.token);
+  if (ctx.token) q.run('UPDATE sessions SET restricted = NULL, mfa = 1 WHERE token = ?', ctx.token);
   audit(ctx, 'security.2fa.enable', 'user', ctx.userId);
   return { ok: true, recovery_codes: codes };
 }
@@ -99,6 +101,8 @@ export function disable(ctx, code, targetUserId) {
   if (!self && !ctx.can('platform.staff')) throw new HttpError(403, 'تعطيل التحقق لمستخدم آخر لمدير هجوم فقط');
   const uidT = self ? ctx.userId : targetUserId;
   if (self) { if (required(ctx.role)) throw new HttpError(409, 'التحقق بخطوتين إلزامي لدورك — لا يمكن تعطيله'); verifyCode(uidT, code); }
+  // تعطيله لمستخدم آخر: يتطلب رمز التحقق الحالي للمدير نفسه (إن كان مفعّلًا لديه)
+  else if (twoFaEnabled(ctx.userId)) { if (!String(code || '').trim()) throw new HttpError(401, 'أدخل رمز التحقق بخطوتين الخاص بك لتأكيد التعطيل', { code: '2fa_step_up' }); verifyCode(ctx.userId, code); }
   q.run('DELETE FROM user_2fa WHERE user_id = ?', uidT);
   audit(ctx, 'security.2fa.disable', 'user', uidT, { by_admin: !self });
   return { ok: true };

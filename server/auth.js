@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { q, uid, HttpError } from './db.js';
+import { required as twoFaRequired, twoFaEnabled } from './services/security.js';
 
 export function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -46,7 +47,8 @@ import { capsFor, clean } from './services/supportperms.js';
 /* ---------------- الجلسات وسجل الدخول ---------------- */
 // الطلب الحالي (لمعرفة IP والجهاز عند إنشاء الجلسة من أي مكان في الخادم)
 export const reqStore = new AsyncLocalStorage();
-export const clientIp = (req) => String((req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || req?.ip || req?.socket?.remoteAddress || '').replace(/^::ffff:/, '') || null;
+// العنوان كما يحدده Express مع trust proxy = 1: آخر قفزة أضافها موازن Render (لا أول قيمة يرسلها العميل في X-Forwarded-For)
+export const clientIp = (req) => String(req?.ip || req?.socket?.remoteAddress || '').replace(/^::ffff:/, '') || null;
 /** الجهاز ونظام التشغيل والمتصفح من User-Agent */
 export function parseUA(ua = '') {
   const v = (re) => (ua.match(re) || [])[1]?.replace(/_/g, '.');
@@ -79,7 +81,7 @@ export function createSession(userId, membershipId, opts = {}) {
   q.run(`INSERT INTO login_sessions(id,no,user_id,membership_id,company_id,role,branch_id,kind,support_id,ip,user_agent,device,os,browser,started_at,last_seen_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     loginId, nextLoginNo(), userId, membershipId, opts.companyId || m.company_id || null, opts.supportId ? 'fuelapp_support' : m.role || null, opts.supportId ? null : m.scope_branch_id || m.pb || null,
     opts.kind || 'password', opts.supportId || null, clientIp(req), ua || null, d.device, d.os, d.browser, t, t, exp);
-  q.run('INSERT INTO sessions(token,user_id,membership_id,expires_at,support_id,login_id) VALUES (?,?,?,?,?,?)', token, userId, membershipId, exp, opts.supportId || null, loginId);
+  q.run('INSERT INTO sessions(token,user_id,membership_id,expires_at,support_id,login_id,mfa) VALUES (?,?,?,?,?,?,?)', token, userId, membershipId, exp, opts.supportId || null, loginId, opts.mfa ? 1 : null);
   return token;
 }
 /** إنهاء جلسة (خروج/تبديل/انتهاء دعم) مع حفظ سجلها */
@@ -96,21 +98,53 @@ export function loginAttempt({ email, userId, companyId, method = 'password', re
 }
 export const loginIdOf = (token) => q.get('SELECT login_id FROM sessions WHERE token = ?', token)?.login_id || null;
 
+/* ---------------- الحماية من التخمين (قفل مؤقت) ---------------- */
+export const LOCK_WINDOW_MS = 15 * 60e3;
+export const LOCK_PER_ACCOUNT = 5;
+export const LOCK_PER_IP = 30;
+export const LOCKED_MSG = 'محاولات دخول فاشلة كثيرة — انتظر 15 دقيقة ثم أعد المحاولة';
+// رفض لا يعني تخمينًا خاطئًا (كلمة المرور صحيحة لكن الدخول ممنوع لسبب آخر) لا يُحسب ضمن المحاولات الفاشلة
+export const NOT_GUESS = ['بانتظار رمز التحقق بخطوتين', 'لا توجد عضوية نشطة', 'السائق موقوف', 'حساب الشركة موقوف', 'حساب عرض تجريبي في بيئة التشغيل', 'مقفل مؤقتًا'];
+const failedSql = `result = 'failed' AND at >= ? AND (reason IS NULL OR reason NOT IN (${NOT_GUESS.map(() => '?').join(',')}))`;
+/** عدد المحاولات الفاشلة خلال آخر 15 دقيقة لحساب (بريد/جوال أو مستخدم) أو لعنوان IP */
+export function failedAttempts({ email, userId, ip }) {
+  const since = new Date(Date.now() - LOCK_WINDOW_MS).toISOString();
+  const acc = email || userId ? q.get(`SELECT COUNT(*) n FROM login_attempts WHERE ${failedSql} AND (email = ? OR user_id = ?)`, since, ...NOT_GUESS, email || '-', userId || '-').n : 0;
+  const byIp = ip ? q.get(`SELECT COUNT(*) n FROM login_attempts WHERE ${failedSql} AND ip = ?`, since, ...NOT_GUESS, ip).n : 0;
+  return { account: acc, ip: byIp };
+}
+/** يرفض بـ429 إن تجاوز الحساب 5 محاولات فاشلة أو العنوان 30 خلال 15 دقيقة (والمحاولة المرفوضة تُسجَّل ولا تُحسب) */
+export function assertNotLocked({ email, userId, method = 'password' } = {}) {
+  const ip = clientIp(reqStore.getStore());
+  const n = failedAttempts({ email, userId, ip });
+  if (n.account >= LOCK_PER_ACCOUNT || n.ip >= LOCK_PER_IP) {
+    loginAttempt({ email, userId, method, result: 'failed', reason: 'مقفل مؤقتًا' });
+    throw new HttpError(429, LOCKED_MSG, { code: 'locked', retry_after_s: LOCK_WINDOW_MS / 1000 });
+  }
+}
+/** شركة موقوفة أو مرفوضة: لا دخول ولا جلسة */
+export const BLOCKED_COMPANY = ['suspended', 'rejected'];
+export const COMPANY_BLOCKED_MSG = 'حساب الشركة موقوف — تواصل مع إدارة هجوم';
+
 export function loadContext(token) {
   if (!token) return null;
-  const s = q.get(`SELECT s.token, s.user_id, s.expires_at, s.support_id, s.login_id, s.restricted, m.id membership_id, m.company_id, m.role, m.scope_project_id, m.scope_site_id, m.scope_branch_id,
+  const s = q.get(`SELECT s.token, s.user_id, s.expires_at, s.support_id, s.login_id, s.restricted, s.mfa, m.id membership_id, m.company_id, m.role, m.scope_project_id, m.scope_site_id, m.scope_branch_id,
       m.approval_limit_halalas, u.name user_name, u.email, c.type company_type, c.name_ar company_name, c.status company_status
     FROM sessions s JOIN memberships m ON m.id = s.membership_id AND m.active = 1
     JOIN users u ON u.id = s.user_id JOIN companies c ON c.id = m.company_id
     WHERE s.token = ?`, token);
   if (!s || s.expires_at < new Date().toISOString()) return null;
   if (s.support_id) return supportContext(s);
+  // الشركة الموقوفة/المرفوضة: الجلسة غير صالحة فورًا (المعلّقة pending تبقى لإكمال التسجيل)
+  if (s.company_type !== 'platform' && BLOCKED_COMPANY.includes(s.company_status)) return null;
+  // سياسة الإلزام بالتحقق بخطوتين تسري على الجلسات المفتوحة أيضًا: تُقيَّد بصفحة التفعيل دون إخراج المستخدم
+  const restricted = s.restricted || (twoFaRequired(s.role) && !twoFaEnabled(s.user_id) ? '2fa_setup' : null);
   const caps = new Set(ROLE_CAPS[s.role] || []);
   // النطاق: كل الشركة، أو فرع (كل مشاريعه)، أو مشروع واحد
   const scopeProjects = s.scope_project_id ? [s.scope_project_id] : s.scope_branch_id ? q.all('SELECT id FROM projects WHERE branch_id = ?', s.scope_branch_id).map((x) => x.id) : null;
   const driver = s.role === 'driver' ? q.get('SELECT id FROM drivers WHERE user_id = ? AND company_id = ?', s.user_id, s.company_id) : null;
   return {
-    token, loginId: s.login_id, restricted: s.restricted || null, userId: s.user_id, userName: s.user_name, email: s.email,
+    token, loginId: s.login_id, restricted, mfa: !!s.mfa, userId: s.user_id, userName: s.user_name, email: s.email,
     membershipId: s.membership_id, companyId: s.company_id, companyType: s.company_type, companyName: s.company_name,
     companyStatus: s.company_status, role: s.role, scopeProjectId: s.scope_project_id, scopeSiteId: s.scope_site_id, scopeBranchId: s.scope_branch_id,
     scopeProjects, scoped: !!scopeProjects, inScope: (pid) => !scopeProjects || scopeProjects.includes(pid),
@@ -145,7 +179,7 @@ function supportContext(s) {
   const caps = capsFor(perms);
   const branches = branchIds.length ? q.all(`SELECT name FROM branches WHERE id IN (${branchIds.map(() => '?').join(',')})`, ...branchIds).map((b) => b.name) : [];
   return {
-    token: s.token, loginId: s.login_id, userId: s.user_id, userName: s.user_name, email: s.email,
+    token: s.token, loginId: s.login_id, mfa: !!s.mfa, userId: s.user_id, userName: s.user_name, email: s.email,
     membershipId: s.membership_id, companyId: sp.company_id, companyType: sp.company_type, companyName: sp.company_name, companyStatus: sp.company_status,
     role: 'fuelapp_support', scopeProjectId: !branchIds.length && projectIds.length === 1 ? projectIds[0] : null, scopeSiteId: null, scopeBranchId: branchIds.length === 1 && !projectIds.length ? branchIds[0] : null,
     scopeProjects, scoped: !!scopeProjects, inScope: (pid) => !scopeProjects || scopeProjects.includes(pid),

@@ -2,7 +2,7 @@ import { recordImport, commitImport } from '../services/assistant.js';
 import { requireAuth, requireCap } from '../auth.js';
 import { HttpError } from '../db.js';
 import * as Fleet from '../services/fleet.js';
-import { h, upload, C, K, sendXlsx } from './_http.js';
+import { h, importUpload, C, K, sendXlsx } from './_http.js';
 
 const F = [...K, requireCap('carrier.fleet')];
 const sendTemplate = (res, buf, name) => { res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="fuelapp.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}.xlsx`); res.end(buf); };
@@ -15,7 +15,7 @@ export default function register(api) {
   api.get('/carrier/drivers', ...K, h(async (req, res) => {
     const r = Fleet.driverList(req.ctx, req.query);
     if (req.query.format !== 'xlsx') return r;
-    return sendXlsx(res, 'fuelapp-drivers', [{ name: 'السائقون', title: `السائقون — ${req.ctx.companyName}`, note: `العدد ${r.rows.length}`, columns: [['name', 'اسم السائق'], ['phone', 'رقم الجوال'], ['national_id', 'رقم الهوية'], ['license_no', 'رقم الرخصة'], ['license_expiry', 'انتهاء الرخصة'], ['license_ar', 'حالة الرخصة'], ['internal_no', 'الرقم الداخلي'], ['activation_code', 'كود التفعيل'], ['activated_ar', 'التطبيق'], ['last_plate', 'آخر مركبة'], ['trips_done', 'رحلات منفذة'], ['status_ar', 'الحالة']],
+    return sendXlsx(res, 'fuelapp-drivers', [{ name: 'السائقون', title: `السائقون — ${req.ctx.companyName}`, note: `العدد ${r.rows.length}`, columns: [['name', 'اسم السائق'], ['phone', 'رقم الجوال'], ['national_id', 'رقم الهوية'], ['license_no', 'رقم الرخصة'], ['license_expiry', 'انتهاء الرخصة'], ['license_ar', 'حالة الرخصة'], ['internal_no', 'الرقم الداخلي'], ['activated_ar', 'التطبيق'], ['last_plate', 'آخر مركبة'], ['trips_done', 'رحلات منفذة'], ['status_ar', 'الحالة']],
       rows: r.rows.map((d) => ({ ...d, license_ar: STATE[d.license_state], activated_ar: d.activated ? 'مفعّل' : 'لم يُفعَّل', status_ar: d.status === 'active' ? 'نشط' : 'غير نشط' })) }]);
   }));
   api.put('/carrier/drivers/:id', ...F, h((req) => Fleet.saveDriver(req.ctx, req.body, req.params.id)));
@@ -25,7 +25,7 @@ export default function register(api) {
   api.get('/carrier/drivers-template', ...K, h(async (_req, res) => sendTemplate(res, await Fleet.driversTemplate(), 'نموذج-رفع-السائقين')));
   const rec = (req, kind, chk, ref) => { if (req.file) recordImport(req.ctx, kind, Buffer.from(req.file.originalname, 'latin1').toString('utf8'), { total: chk.summary.total, ok: chk.summary.new, duplicate: chk.summary.duplicate },
     chk.rows.filter((r) => r.status !== 'new').map((r) => ({ row: r.row, ref: ref(r), reason: r.status === 'duplicate' ? `مسجل مسبقًا${r.existing ? ': ' + r.existing : ''}` : r.errors.join('؛ ') }))); return chk; };
-  api.post('/carrier/drivers-import', ...F, upload.single('file'), h(async (req) => { const rows = await fileRows(req);
+  api.post('/carrier/drivers-import', ...F, importUpload.single('file'), h(async (req) => { const rows = await fileRows(req);
     if (req.query.commit === '1') { const r = Fleet.importDrivers(req.ctx, rows); commitImport(req.ctx, 'drivers', r.created.length); return r; }
     return rec(req, 'drivers', Fleet.checkDrivers(req.ctx, rows), (r) => r.data.name || r.data.phone); }));
   api.post('/auth/driver', h((req) => Fleet.driverLogin(req.body || {})));
@@ -41,7 +41,7 @@ export default function register(api) {
   api.delete('/carrier/vehicles/:id', ...F, h((req) => Fleet.deleteVehicle(req.ctx, req.params.id)));
   api.post('/carrier/vehicles-bulk-status', ...F, h((req) => Fleet.bulkVehicleStatus(req.ctx, req.body.ids, req.body.status)));
   api.get('/carrier/vehicles-template', ...K, h(async (_req, res) => sendTemplate(res, await Fleet.vehiclesTemplate(), 'نموذج-رفع-المركبات')));
-  api.post('/carrier/vehicles-import', ...F, upload.single('file'), h(async (req) => { const rows = await fileRows(req);
+  api.post('/carrier/vehicles-import', ...F, importUpload.single('file'), h(async (req) => { const rows = await fileRows(req);
     if (req.query.commit === '1') { const r = Fleet.importVehicles(req.ctx, rows); commitImport(req.ctx, 'vehicles', r.created); return r; }
     return rec(req, 'vehicles', Fleet.checkVehicles(req.ctx, rows), (r) => r.data.plate); }));
 

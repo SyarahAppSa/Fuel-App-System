@@ -1,0 +1,161 @@
+[
+ [
+  "import_check_500",
+  {
+   "ms": 320,
+   "ok": {
+    "total": 500,
+    "new": 500,
+    "duplicate": 0,
+    "error": 0
+   },
+   "file_kb": 22
+  }
+ ],
+ [
+  "import_commit_500",
+  {
+   "ms": 386,
+   "created": 500
+  }
+ ],
+ [
+  "import_501_rejected",
+  {
+   "status": 413
+  }
+ ],
+ [
+  "assets_with_qr",
+  {
+   "count": 500,
+   "with_qr": 500
+  }
+ ],
+ [
+  "labels_pdf_500",
+  {
+   "ms": 792,
+   "status": 200,
+   "bytes": 757166,
+   "kb": 739
+  }
+ ],
+ [
+  "qr_scan",
+  {
+   "ms": 5,
+   "status": 200
+  }
+ ],
+ [
+  "node_rss_mb_before_after_import",
+  {
+   "before": 80,
+   "after": 164
+  }
+ ],
+ [
+  "export /api/reports/fuelings.xlsx",
+  {
+   "ms": 1564,
+   "status": 200,
+   "kb": 302
+  }
+ ],
+ [
+  "export /api/reports/fuelings.csv",
+  {
+   "ms": 747,
+   "status": 200,
+   "kb": 1379
+  }
+ ],
+ [
+  "concurrent_60s",
+  {
+   "requests": 1683,
+   "rps": 28,
+   "errors_5xx": {}
+  }
+ ],
+ [
+  "latency /api/trips",
+  {
+   "n": 270,
+   "p50": 1045,
+   "p95": 2009,
+   "max": 10005
+  }
+ ],
+ [
+  "latency /api/notifications",
+  {
+   "n": 282,
+   "p50": 1105,
+   "p95": 2206,
+   "max": 5500
+  }
+ ],
+ [
+  "latency /api/me",
+  {
+   "n": 300,
+   "p50": 1073,
+   "p95": 2283,
+   "max": 3416
+  }
+ ],
+ [
+  "latency /api/cx/assets",
+  {
+   "n": 209,
+   "p50": 1156,
+   "p95": 2464,
+   "max": 6641
+  }
+ ],
+ [
+  "latency /api/dashboard",
+  {
+   "n": 206,
+   "p50": 1349,
+   "p95": 2617,
+   "max": 8511
+  }
+ ],
+ [
+  "latency /api/carrier/overview",
+  {
+   "n": 97,
+   "p50": 1067,
+   "p95": 2148,
+   "max": 2588
+  }
+ ],
+ [
+  "latency /api/carrier/fleet",
+  {
+   "n": 118,
+   "p50": 1260,
+   "p95": 2329,
+   "max": 3733
+  }
+ ],
+ [
+  "latency /api/wallet",
+  {
+   "n": 201,
+   "p50": 22,
+   "p95": 1303,
+   "max": 2370
+  }
+ ],
+ [
+  "node_rss_mb_end",
+  {
+   "rss": 588,
+   "peak": 590
+  }
+ ]
+]

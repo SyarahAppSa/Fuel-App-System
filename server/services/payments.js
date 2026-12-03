@@ -1,7 +1,7 @@
 // محفظة الشركة والفروع، الدفع الآجل، وحجز أرامكو
 // المبالغ بالهللة. المتاح يُحسب من دفتر الحركات ناقصًا المحجوز للطلبات المفتوحة (يُحسب لحظيًا،
 // فإلغاء الطلب أو رفضه يحرر المبلغ تلقائيًا دون قيود يدوية)
-import { q, tx, uid, now, nextNumber, audit, notify, HttpError, L } from '../db.js';
+import { q, tx, uid, now, nextNumber, audit, notify, HttpError, L, halalas } from '../db.js';
 
 const sar = (h) => (h / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const OPEN = ['pending_carrier', 'accepted', 'in_progress'];
@@ -41,7 +41,10 @@ export function walletView(ctx) {
   return { main, branches: list, totals: { balance_halalas: total('balance_halalas'), reserved_halalas: total('reserved_halalas'), available_halalas: total('available_halalas') }, ledger, topups };
 }
 
-const amount = (x) => { const v = Math.round(Number(x) * 100); if (!(v > 0)) throw new HttpError(400, 'حدد مبلغًا أكبر من صفر'); return v; };
+// كل مبلغ مُدخل: رقم منتهٍ، أكبر من صفر، وبحد أعلى 10,000,000 ر.س للعملية الواحدة
+const amount = (x) => halalas(x);
+// الحد الآجل وسقوف الفروع: صفر مسموح، وحد أعلى أوسع (مليار ريال) لأنه سقف تراكمي لا عملية واحدة
+const limitAmount = (x) => halalas(x, { allowZero: true, max: 1_000_000_000, msg: 'حد غير صالح' });
 const KIND_AR = { topup: 'شحن', allocate: 'توزيع', return: 'استرجاع للرئيسية', capture: 'سداد فاتورة', withdraw: 'سحب للحساب البنكي' };
 function entry(ctx, branchId, kind, amt, ref = {}, note) {
   q.run('INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note,created_by) VALUES (?,?,?,?,?,?,?,?,?)', uid('wl_'), ctx.companyId, branchId, kind, amt, ref.type || null, ref.id || null, note || KIND_AR[kind], ctx.userId || null);
@@ -171,8 +174,7 @@ export function creditView(ctx, companyId = ctx.companyId) {
 export function setCreditAccount(ctx, companyId, b) {
   const c = q.get("SELECT * FROM companies WHERE id = ? AND type = 'client'", companyId);
   if (!c) throw new HttpError(404, 'الشركة غير موجودة');
-  const limit = Math.round(Number(b.limit_sar) * 100), days = Number(b.terms_days);
-  if (!(limit >= 0)) throw new HttpError(400, 'حد غير صالح');
+  const limit = limitAmount(b.limit_sar), days = Number(b.terms_days);
   if (!(days >= 1 && days <= 180)) throw new HttpError(400, 'أيام السداد من 1 إلى 180');
   const caps = q.get('SELECT COALESCE(SUM(cap_halalas),0) s FROM credit_branch_caps WHERE company_id = ?', companyId).s;
   if (limit < caps) throw new HttpError(409, `مجموع سقوف الفروع ${sar(caps)} ر.س أكبر من الحد الجديد — اطلب من العميل خفضها أولًا`);
@@ -194,7 +196,7 @@ export function setBranchCaps(ctx, caps) {
     let sum = 0;
     for (const c of caps || []) {
       if (!q.get('SELECT 1 FROM branches WHERE id = ? AND company_id = ?', c.branch_id, ctx.companyId)) throw new HttpError(400, 'فرع غير صالح');
-      const v = Math.round(Number(c.cap_sar || 0) * 100); if (v < 0) throw new HttpError(400, 'سقف غير صالح');
+      const v = halalas(c.cap_sar || 0, { allowZero: true, max: 1_000_000_000, msg: 'سقف غير صالح' });
       const committed = creditUsed(ctx.companyId, c.branch_id) + reserved(ctx.companyId, 'credit', c.branch_id);
       if (v < committed) throw new HttpError(409, `سقف الفرع أقل من المستخدم والمحجوز فيه (${sar(committed)} ر.س)`);
       sum += v;

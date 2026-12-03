@@ -1,5 +1,5 @@
 // الفوترة ومستحقات الناقلين: فاتورة للعميل ومستحق للناقل لكل رحلة مسلّمة (مرة واحدة)
-import { q, tx, uid, now, nextNumber, audit, HttpError } from '../db.js';
+import { q, tx, uid, now, nextNumber, audit, HttpError, halalas } from '../db.js';
 import * as Pay from './payments.js';
 import * as Growth from './growth.js';
 
@@ -34,7 +34,7 @@ export function payInvoice(ctx, id, amountSar) {
     const inv = q.get('SELECT * FROM invoices WHERE id = ?', id);
     if (!inv) throw new HttpError(404, 'الفاتورة غير موجودة');
     if (inv.status === 'paid' || inv.status === 'void') throw new HttpError(409, 'الفاتورة مسددة أو ملغاة');
-    const amount = amountSar != null && amountSar !== '' ? Math.round(Number(amountSar) * 100) : inv.total_halalas - inv.paid_halalas;
+    const amount = amountSar != null && amountSar !== '' ? halalas(amountSar, { msg: 'المبلغ غير صحيح' }) : inv.total_halalas - inv.paid_halalas;
     if (!(amount > 0) || inv.paid_halalas + amount > inv.total_halalas) throw new HttpError(400, 'المبلغ غير صحيح');
     const paid = inv.paid_halalas + amount;
     q.run('UPDATE invoices SET paid_halalas = ?, status = ?, paid_at = ? WHERE id = ?', paid, paid === inv.total_halalas ? 'paid' : 'partially_paid', now(), id);

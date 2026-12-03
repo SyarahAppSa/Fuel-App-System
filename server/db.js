@@ -48,9 +48,19 @@ function migrate(d) {
   }
   if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'cx_assets'").get() && !cols('cx_assets').includes('import_batch')) d.exec('ALTER TABLE cx_assets ADD COLUMN import_batch TEXT');
   if (!cols('sessions').includes('restricted')) d.exec('ALTER TABLE sessions ADD COLUMN restricted TEXT');
+  // الأمان: هل اجتازت الجلسة التحقق بخطوتين (تُنقل عند تبديل العضوية فقط إن وُجدت)
+  if (!cols('sessions').includes('mfa')) d.exec('ALTER TABLE sessions ADD COLUMN mfa INTEGER');
   for (const c of ['source_json TEXT', 'referral_code TEXT', 'referred_by TEXT']) if (!cols('companies').includes(c.split(' ')[0])) d.exec(`ALTER TABLE companies ADD COLUMN ${c}`);
   if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'referrals'").get() && !cols('referrals').includes('reward_pct')) d.exec('ALTER TABLE referrals ADD COLUMN reward_pct INTEGER');
   if (!cols('orders').includes('promo_code')) d.exec('ALTER TABLE orders ADD COLUMN promo_code TEXT');
+  // النقل التدريجي إلى .NET: مفاتيح منع تكرار العمليات المالية، وإشعارات تنشئها خدمة .NET وتوزّعها قنوات هذا الخادم
+  d.exec(`CREATE TABLE IF NOT EXISTS idempotency_keys (company_id TEXT NOT NULL, key TEXT NOT NULL, operation TEXT NOT NULL, request_hash TEXT NOT NULL,
+    response_json TEXT NOT NULL, status_code INTEGER NOT NULL, user_id TEXT, created_at TEXT NOT NULL, PRIMARY KEY (company_id, key))`);
+  // الأداء: مرجع آخر استلام للخزان لكل عملية تزويد في التقارير (كان يمسح كل حركات الخزان لكل صف)
+  // الأداء: مجاميع لوحة التحكم من فهرس مغطٍّ بدل قراءة كل صفوف التزويد (373 ← 222 مللي ثانية على 40 ألف عملية)
+  d.exec('CREATE INDEX IF NOT EXISTS ix_fuel_dash ON fuelings(company_id, created_at, status, quantity_ml, cost_halalas, asset_id, project_id)');
+  d.exec(`CREATE INDEX IF NOT EXISTS ix_mov_tank_recv ON fuel_movements(tank_id, effective_at) WHERE status = 'approved' AND quantity_ml > 0 AND kind IN ('receipt','opening','transfer_in')`);
+  if (!cols('notifications').includes('fanout_pending')) d.exec('ALTER TABLE notifications ADD COLUMN fanout_pending INTEGER NOT NULL DEFAULT 0');
   if (!cols('invoices').includes('discount_halalas')) d.exec('ALTER TABLE invoices ADD COLUMN discount_halalas INTEGER NOT NULL DEFAULT 0');
   // تغيير الهوية إلى «هجوم»: اسم الشركة المشغّلة، أسماء مستخدميها، ومقالات المساعد (آمن للتكرار)
   if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'help_articles'").get()) {
@@ -105,11 +115,53 @@ export function getDb() {
   return db;
 }
 
+/**
+ * node:sqlite يرمي RangeError عند قراءة عدد صحيح يتجاوز Number.MAX_SAFE_INTEGER (مبلغ فاسد مخزّن قديمًا)،
+ * فتسقط الصفحة كلها. عند ذلك تُعاد القراءة كـBigInt وتُقصّ القيم إلى أكبر عدد آمن بدل إسقاط الصفحة.
+ */
+const clampBig = (v) => (typeof v === 'bigint' ? Number(v > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : v < BigInt(-Number.MAX_SAFE_INTEGER) ? -Number.MAX_SAFE_INTEGER : v) : v);
+const unbig = (row) => (row && typeof row === 'object' ? Object.fromEntries(Object.entries(row).map(([k, v]) => [k, clampBig(v)])) : row);
+function safeRead(sql, p, mode) {
+  const st = getDb().prepare(sql);
+  try { return st[mode](...p); } catch (e) {
+    if (!(e instanceof RangeError) && e?.code !== 'ERR_OUT_OF_RANGE') throw e;
+    st.setReadBigInts(true);
+    const r = st[mode](...p);
+    return mode === 'all' ? r.map(unbig) : unbig(r);
+  }
+}
 export const q = {
-  get: (sql, ...p) => getDb().prepare(sql).get(...p),
-  all: (sql, ...p) => getDb().prepare(sql).all(...p),
+  get: (sql, ...p) => safeRead(sql, p, 'get'),
+  all: (sql, ...p) => safeRead(sql, p, 'all'),
   run: (sql, ...p) => getDb().prepare(sql).run(...p),
 };
+
+/** الحد الأعلى لأي مبلغ في عملية واحدة (ر.س) */
+export const MAX_SAR = 10_000_000;
+/**
+ * تحويل مبلغ مُدخل بالريال إلى هللات مع التحقق: رقم منتهٍ، موجب (أو صفر إن سُمح)، وحد أعلى للعملية.
+ * الكسور بعد خانتين تُقرّب.
+ */
+export function halalas(x, { allowZero = false, max = MAX_SAR, msg = 'حدد مبلغًا أكبر من صفر' } = {}) {
+  const n = typeof x === 'string' && x.trim() === '' ? NaN : Number(x);
+  if (!Number.isFinite(n)) throw new HttpError(400, 'مبلغ غير صالح');
+  const v = Math.round(n * 100);
+  if (allowZero ? v < 0 : v <= 0) throw new HttpError(400, msg);
+  if (v > max * 100) throw new HttpError(400, `المبلغ يتجاوز الحد الأعلى للعملية الواحدة (${max.toLocaleString('en')} ر.س)`);
+  return v;
+}
+
+/** إزالة رمز الجلسة من الروابط قبل حفظها في أي سجل */
+export const redactUrl = (u) => String(u ?? '').replace(/([?&](?:token|access_token)=)[^&#]*/gi, '$1…');
+/** إزالة رموز الجلسات من بيانات التدقيق (مفتاح token أو روابط تحتويه) */
+export function scrubTokens(v, key = '') {
+  if (v == null) return v;
+  if (/^(token|access_token|auth_token|session_token)$/i.test(key)) return '…';
+  if (typeof v === 'string') return v.includes('token=') ? redactUrl(v) : v;
+  if (Array.isArray(v)) return v.map((x) => scrubTokens(x));
+  if (typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubTokens(x, k)]));
+  return v;
+}
 
 let txDepth = 0;
 /** معاملة صريحة (BEGIN IMMEDIATE يقفل الكتابة فورًا ويمنع السباق بين طلبين متزامنين) */
@@ -142,7 +194,7 @@ export function nextNumber(name, prefix) {
 export function audit(ctx, action, entity, entityId, data) {
   // داخل جلسة دعم: يُسجَّل الإجراء باسم الأدمن المنفذ (user_id) مع رقم الجلسة
   q.run('INSERT INTO audit_log(company_id,user_id,membership_role,action,entity,entity_id,data_json,support_id,login_id) VALUES (?,?,?,?,?,?,?,?,?)',
-    ctx?.companyId ?? null, ctx?.userId ?? null, ctx?.role ?? null, action, entity, entityId, data ? JSON.stringify(data) : null, ctx?.supportId ?? null, ctx?.loginId ?? null);
+    ctx?.companyId ?? null, ctx?.userId ?? null, ctx?.role ?? null, action, entity, entityId, data ? JSON.stringify(scrubTokens(data)) : null, ctx?.supportId ?? null, ctx?.loginId ?? null);
 }
 
 /** الإشعار مرتبط بمفتاح المصدر: إعادة المحاولة لا تنتج إشعارًا مكررًا */

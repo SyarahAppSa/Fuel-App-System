@@ -1,0 +1,44 @@
+# اختبارات آلية لكل تغيير: الخادم الحالي (Node) + خدمة .NET على PostgreSQL وSQLite + بناء صورة التشغيل
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  node:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.21.1', cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+  dotnet:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: pg }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: { HOJOOM_TEST_PG: 'Host=localhost;Username=postgres;Password=pg' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet test dotnet/tests/Hojoom.Tests
+      - run: dotnet test dotnet/tests/Hojoom.Tests
+        env: { HOJOOM_TEST_PROVIDER: Sqlite }
+      - name: لا تغييرات نموذج بلا ترحيل
+        run: |
+          dotnet tool install -g dotnet-ef --version '10.*'
+          HOJOOM_DB='Host=localhost;Database=hojoom_design;Username=postgres;Password=pg' ~/.dotnet/tools/dotnet-ef migrations has-pending-model-changes -p dotnet/src/Hojoom.Data
+      - run: dotnet list dotnet/Hojoom.slnx package --vulnerable --include-transitive | tee vuln.txt && ! grep -qE 'High|Critical' vuln.txt
+  image:
+    runs-on: ubuntu-24.04
+    needs: [node, dotnet]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/Dockerfile -t hojoom:ci .

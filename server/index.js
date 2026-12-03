@@ -10,8 +10,10 @@ import * as Sec from './services/security.js';
 const dbFile = process.env.FUELAPP_DB || path.join(process.cwd(), 'data', 'fuelapp.db');
 openDb(dbFile);
 
+// بيئة التشغيل (FUELAPP_ENV=production): لا تُزرع بيانات العرض أبدًا ولو لم يُضبط FUELAPP_SEED_DEMO
+const PROD = process.env.FUELAPP_ENV === 'production';
 if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
-  if (process.env.FUELAPP_SEED_DEMO === '0') {
+  if (process.env.FUELAPP_SEED_DEMO === '0' || PROD) {
     // تشغيل فعلي: قاعدة فارغة + حساب إدارة واحد من متغيرات البيئة
     const email = (process.env.FUELAPP_ADMIN_EMAIL || '').toLowerCase().trim();
     const pw = process.env.FUELAPP_ADMIN_PASSWORD || '';
@@ -40,47 +42,48 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
   q.run("UPDATE drivers SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE created_at IS NULL");
   q.run("UPDATE vehicles SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE created_at IS NULL");
   // نسخة العرض فقط: أمر شراء تجريبي إن لم يوجد (للقواعد التي أنشئت قبل الميزة)
-  if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM purchase_orders LIMIT 1')) {
+  if (!PROD && q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM purchase_orders LIMIT 1')) {
     const { seedPurchaseOrders } = await import('./seed.js'); seedPurchaseOrders();
   }
   // نسخة العرض فقط: صهريج ورحلات توزيع تجريبية إن لم توجد
-  if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM dist_trips LIMIT 1')) {
+  if (!PROD && q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM dist_trips LIMIT 1')) {
     try { const { seedDistribution } = await import('./seed.js'); seedDistribution(); } catch (e) { console.error('بيانات رحلات التوزيع التجريبية:', e.message); }
   }
   // التتبع: نطاقات نقاط التحميل دائمًا، وأجهزة المحاكاة في النسخة التجريبية فقط
   { const T = await import('./services/tracking.js'); T.ensureLoadingFences();
     const sim = await import('./services/tracksim.js');
-    const demo = !!q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1");
+    const demo = !PROD && !!q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1");
     if (demo) sim.seedTracking();
     Jobs.runJob('tracking_stale', 'فحص انقطاع التتبع', 60_000, () => T.checkStale());
     if (demo || process.env.FUELAPP_TRACKING_SIM === '1') Jobs.runJob('tracking_sim', 'محاكاة التتبع', 15_000, () => { if (!Sec.flag('tracking.sim_paused', false)) sim.tick(); });
   }
   // العمليات التشغيلية: تفعيل الإيقافات المجدولة وتنبيهات قرب العودة كل دقيقة، وبيانات العرض
   { const O = await import('./services/opstatus.js');
-    if (q.get("SELECT 1 FROM companies WHERE id = 'co_car1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); O.seedDemoOps(DEMO_PASSWORD); }
+    if (!PROD && q.get("SELECT 1 FROM companies WHERE id = 'co_car1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); O.seedDemoOps(DEMO_PASSWORD); }
     Jobs.runJob('ops_tick', 'العمليات التشغيلية: الإيقافات المجدولة وتنبيهات العودة', 60_000, () => O.tick());
   }
   // العُهد والطلبات والموافقات: تنبيهات التأخر وانتهاء العقود، وبيانات العرض
   { const X = await import('./services/cx.js');
-    if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); X.seedDemo(DEMO_PASSWORD, hashPassword); }
+    if (!PROD && q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); X.seedDemo(DEMO_PASSWORD, hashPassword); }
     Jobs.runJob('cx_tick', 'العُهد والطلبات: تأخر الموافقات وانتهاء العقود', 300_000, () => X.tick());
   }
   // نسخة العرض فقط: موظف دعم تجريبي
-  if (q.get("SELECT 1 FROM companies WHERE id = 'co_fuelapp' AND is_demo = 1") && !q.get("SELECT 1 FROM users WHERE email = 'support1@fuelapp.demo'")) {
+  if (!PROD && q.get("SELECT 1 FROM companies WHERE id = 'co_fuelapp' AND is_demo = 1") && !q.get("SELECT 1 FROM users WHERE email = 'support1@fuelapp.demo'")) {
     const { DEMO_PASSWORD } = await import('./seed.js');
     const id = uid('usr_'); q.run('INSERT INTO users(id,name,email,phone,password_hash) VALUES (?,?,?,?,?)', id, 'سارة القحطاني', 'support1@fuelapp.demo', '0590000002', hashPassword(DEMO_PASSWORD));
     q.run("INSERT INTO memberships(id,user_id,company_id,role) VALUES (?,?, 'co_fuelapp', 'platform_support')", uid('mem_'), id);
   }
   // نسخة العرض فقط: أرصدة المعدات التجريبية
-  if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM asset_balance_moves LIMIT 1')) {
+  if (!PROD && q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM asset_balance_moves LIMIT 1')) {
     try { const { seedBalances } = await import('./seed.js'); seedBalances(); } catch (e) { console.error('أرصدة المعدات التجريبية:', e.message); }
   }
   // نسخة العرض فقط: رقم ضريبي تجريبي للمنصة حتى تظهر الفاتورة الضريبية ورمزها كاملة
-  q.run("UPDATE companies SET vat_number = '310000000000003' WHERE id = 'co_fuelapp' AND is_demo = 1 AND vat_number IS NULL");
+  if (!PROD) q.run("UPDATE companies SET vat_number = '310000000000003' WHERE id = 'co_fuelapp' AND is_demo = 1 AND vat_number IS NULL");
 }
 
 // نسخة احتياطية يومية متسقة (VACUUM INTO) بجانب قاعدة البيانات، مع الاحتفاظ بآخر 14 نسخة
 const backupDir = process.env.FUELAPP_BACKUPS || path.join(path.dirname(dbFile), 'backups');
+process.env.FUELAPP_BACKUP_DIR_RESOLVED = backupDir;
 function backup() {
   try {
     fs.mkdirSync(backupDir, { recursive: true });
@@ -91,7 +94,7 @@ function backup() {
     const old = fs.readdirSync(backupDir).filter((f) => f.startsWith('fuelapp-') && f.endsWith('.db')).sort().reverse().slice(14);
     for (const f of old) fs.rmSync(path.join(backupDir, f), { force: true });
     console.log('نسخة احتياطية:', name);
-  } catch (e) { console.error('فشل النسخ الاحتياطي:', e.message); }
+  } catch (e) { console.error('فشل النسخ الاحتياطي:', e.message); throw e; } // يُسجَّل فشل المهمة فيظهر في الفحص العميق والتنبيه
 }
 if (process.env.FUELAPP_BACKUPS !== 'off') Jobs.runJob('backup', 'النسخ الاحتياطي', 6 * 3600_000, () => backup(), { delay: 60_000 });
 
@@ -100,6 +103,7 @@ import('./services/operations.js').then((Ops) => Jobs.runJob('recurring', 'تذ�
 // القنوات الخارجية والنمو
 { const Msg = await import('./services/messaging.js'); const G = await import('./services/growth.js');
   Jobs.runJob('messages', 'إرسال واتساب والإيميل', 15_000, () => Msg.tick());
+  Jobs.runJob('notifications_fanout', 'توزيع إشعارات خدمة .NET على القنوات', 15_000, () => Msg.fanoutPending());
   Jobs.runJob('activation', 'تذكيرات تفعيل العملاء', 3600_000, () => G.remindTick(), { delay: 60_000 });
   Jobs.runJob('referral_rewards', 'صرف مكافآت الدعوة', 3600_000, () => G.rewardTick(), { delay: 90_000 });
   q.run("DELETE FROM login_challenges WHERE expires_at < ?", new Date().toISOString());

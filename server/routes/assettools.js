@@ -9,7 +9,7 @@ import * as inv from '../services/inventory.js';
 import { readSheet } from '../services/fleet.js';
 import { TRIP_STATUS_AR } from '../services/trips.js';
 import { PRODUCTS } from '../services/documents.js';
-import { h, upload, C, sendXlsx, reportSheet } from './_http.js';
+import { h, upload, importUpload, C, sendXlsx, reportSheet } from './_http.js';
 import { recordImport, commitImport } from '../services/assistant.js';
 
 const xlsx = (res, name, buf) => {
@@ -58,7 +58,7 @@ export default function register(api) {
     throw new HttpError(400, 'أرفق ملف Excel');
   };
   api.get('/assets/import/template.xlsx', ...C, requireCap('asset.manage'), h(async (req, res) => xlsx(res, 'نموذج-استيراد-المعدات', await IO.template(req.ctx))));
-  api.post('/assets/import/check', ...C, requireCap('asset.manage'), upload.single('file'), h(async (req) => {
+  api.post('/assets/import/check', ...C, requireCap('asset.manage'), importUpload.single('file'), h(async (req) => {
     const rows = await sheetRows(req); if (!rows.length) throw new HttpError(400, 'الملف فارغ');
     if (rows.length > 2000) throw new HttpError(400, 'الحد الأقصى 2000 معدة في الملف');
     const chk = IO.check(req.ctx, rows);
@@ -90,7 +90,8 @@ export default function register(api) {
     const items = String(req.query.items || '').split(',').filter(Boolean).map((x) => { const [k, id] = x.split(':'); return { kind: kind(k), id }; });
     if (!items.length) throw new HttpError(400, 'اختر معدات أو خزانات');
     if (items.length > 300) throw new HttpError(400, 'الحد الأقصى 300 ملصق في المرة');
-    const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
+    // الرابط المطبوع على الملصق من الإعداد (FUELAPP_PUBLIC_URL) لا من ترويسات الطلب
+    const origin = (process.env.FUELAPP_PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
     res.type('html').send(await QR.labelsHtml(req.ctx, items, origin));
   }));
 
@@ -107,7 +108,7 @@ export default function register(api) {
     if (!Array.isArray(req.body.items)) throw new HttpError(400, 'لا توجد صفوف');
     return req.body.items;
   };
-  api.post('/balances/import/check', ...C, requireCap('asset.manage'), upload.single('file'), h(async (req) => {
+  api.post('/balances/import/check', ...C, requireCap('asset.manage'), importUpload.single('file'), h(async (req) => {
     if (req.file) {
       const r = await Bal.previewFile(req.ctx, req.file.buffer, req.file.originalname);
       recordImport(req.ctx, 'balances', Buffer.from(req.file.originalname, 'latin1').toString('utf8'), { total: r.summary.total, ok: r.summary.change + r.summary.unchanged }, r.rows.filter((x) => x.status === 'error').map((x) => ({ row: x.row, ref: x.code, reason: x.reason })));

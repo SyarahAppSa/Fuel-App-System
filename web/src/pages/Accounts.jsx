@@ -130,7 +130,7 @@ export function WalletPage() {
   if (!r.data) return <Spinner />;
   const { wallet: w, credit: c, authorizations: auths } = r.data;
   const manage = can(me, 'wallet.manage') && !me.scope_branch_id;
-  const post = (path, msg) => async (e) => { e.preventDefault(); try { await api(path, { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast(msg); setModal(null); r.reload(); } catch (err) { fail(err); } };
+  const post = (path, msg) => async (e) => { e.preventDefault(); const f = e.target; f.dataset.idem ||= (crypto.randomUUID?.() || String(Date.now()) + Math.random().toString(36).slice(2)); try { await api(path, { method: 'POST', body: Object.fromEntries(new FormData(f)), idem: f.dataset.idem }); toast(msg); setModal(null); r.reload(); } catch (err) { if (err.status) delete f.dataset.idem; fail(err); } };
   const saveCaps = async () => { try { await api('/credit/caps', { method: 'PUT', body: { caps: Object.entries(caps).map(([branch_id, cap_sar]) => ({ branch_id, cap_sar })) } }); toast('حُفظت سقوف الفروع'); setCaps(null); r.reload(); } catch (e) { fail(e); } };
   const auth = auths.find((a) => a.status === 'approved' && !a.expired);
   return (

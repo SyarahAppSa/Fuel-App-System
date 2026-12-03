@@ -39,12 +39,14 @@ export default function register(api) {
   api.post('/sites', ...C, requireCap('org.manage'), h((req) => {
     const b = req.body; if (!b.name || !b.city) throw new HttpError(400, 'الاسم والمدينة مطلوبان');
     const id = uid('sit_'); q.run('INSERT INTO sites(id,company_id,project_id,name,city,lat,lng,receiver_name,receiver_phone,access_notes) VALUES (?,?,?,?,?,?,?,?,?,?)', id, req.ctx.companyId, b.project_id || null, b.name, b.city, b.lat || null, b.lng || null, b.receiver_name || null, b.receiver_phone || null, b.access_notes || null);
+    audit(req.ctx, 'site.create', 'site', id, { name: b.name, city: b.city, project_id: b.project_id || null });
     return { id };
   }));
   api.post('/tanks', ...C, requireCap('org.manage', 'inventory.manage'), h((req) => {
     const b = req.body; if (!b.site_id || !b.code || !b.capacity_liters) throw new HttpError(400, 'الموقع والرمز والسعة مطلوبة');
     if (!q.get('SELECT 1 FROM sites WHERE id = ? AND company_id = ?', b.site_id, req.ctx.companyId)) throw new HttpError(404, 'الموقع غير موجود');
     const id = uid('tnk_'); q.run('INSERT INTO tanks(id,company_id,site_id,code,name,product,capacity_ml,reorder_ml) VALUES (?,?,?,?,?,?,?,?)', id, req.ctx.companyId, b.site_id, b.code, b.name || b.code, b.product || 'diesel', ML(b.capacity_liters), ML(b.reorder_liters || 0));
+    audit(req.ctx, 'tank.create', 'tank', id, { site_id: b.site_id, code: b.code, product: b.product || 'diesel', capacity_liters: Number(b.capacity_liters) });
     return { id };
   }));
 

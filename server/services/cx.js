@@ -1018,6 +1018,11 @@ export const IMPORT_COLS = {
 // أسماء أعمدة بديلة مقبولة (ملفات سابقة)
 const ALIASES = { code: ['الرقم الداخلي'], site: ['المشروع', 'الموقع'] };
 const cellOf = (r, k, l) => { for (const h of [l, ...(ALIASES[k] || []), k]) { const v = r[h]; if (v != null && String(v).trim() !== '') return typeof v === 'string' ? v.trim() : String(v).trim(); } return ''; };
+/** صلاحية الاستيراد (قبل قراءة الملف) */
+export function assertImport(ctx, kind) {
+  if (!IMPORT_COLS[kind]) throw new HttpError(404, 'غير معروف');
+  need(ctx, kind === 'assets' ? 'assets' : 'store');
+}
 export function importCheck(ctx, kind, rows) {
   need(ctx, kind === 'assets' ? 'assets' : 'store');
   if (rows.length > IMPORT_MAX) throw new HttpError(413, `الملف يحتوي على ${rows.length} ${kind === 'assets' ? 'أصلًا' : 'صنفًا'}، والحد الأقصى ${IMPORT_MAX} لكل ملف. قسّم البيانات إلى أكثر من ملف (${Math.ceil(rows.length / IMPORT_MAX)} ملفات على الأقل) وارفع كل ملف على حدة.`, { rows: rows.length, max: IMPORT_MAX });

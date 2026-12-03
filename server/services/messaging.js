@@ -128,6 +128,15 @@ export function onNotify(n) {
   }
 }
 setNotifyHook(onNotify);
+/** إشعارات أنشأتها خدمة .NET (fanout_pending = 1): توزَّع على واتساب/الإيميل هنا حتى يُنقل مرسل الرسائل */
+export function fanoutPending() {
+  const rows = q.all('SELECT * FROM notifications WHERE fanout_pending = 1 ORDER BY id LIMIT 200');
+  for (const n of rows) {
+    q.run('UPDATE notifications SET fanout_pending = 0 WHERE id = ?', n.id);
+    try { onNotify({ companyId: n.company_id, role: n.role, userId: n.user_id, title: n.title, body: n.body, link: n.link, sourceKey: n.source_key }); } catch (e) { console.error('توزيع الإشعار:', e.message); }
+  }
+  return rows.length;
+}
 
 /* ---------------- الإرسال ---------------- */
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

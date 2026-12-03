@@ -341,8 +341,9 @@ export function carrierStatement(ctx, f = {}) {
 /* ٨) سجل الشحنة القابل للتدقيق: من مستند أرامكو حتى تعبئة المعدة          */
 /* ================================================================== */
 export function shipmentChain(ctx, tripId) {
-  const t = q.get('SELECT t.*, o.number order_number, o.created_at order_created_at, o.created_by order_by, o.aramco_document_id, o.quantity_ml order_ml, o.company_id client_id FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.id = ?', tripId);
-  const isClient = t && t.company_id === ctx.companyId, isCarrier = t && ctx.companyType === 'carrier' && t.carrier_id === ctx.companyId, isAdmin = ctx.can('platform.view');
+  const t = q.get('SELECT t.*, o.number order_number, o.created_at order_created_at, o.created_by order_by, o.aramco_document_id, o.quantity_ml order_ml, o.company_id client_id, o.project_id FROM trips t JOIN orders o ON o.id = t.order_id WHERE t.id = ?', tripId);
+  // العميل: صلاحية عرض الطلبات ونطاق الفرع/المشروع للعضوية المقيدة (مثل تفاصيل الرحلة)
+  const isClient = t && t.company_id === ctx.companyId && ctx.can('order.view') && ctx.inScope(t.project_id), isCarrier = t && ctx.companyType === 'carrier' && t.carrier_id === ctx.companyId, isAdmin = ctx.can('platform.view');
   if (!t || !(isClient || isCarrier || isAdmin)) throw new HttpError(404, 'الرحلة غير موجودة');
   const user = (id) => (id ? q.get('SELECT name FROM users WHERE id = ?', id)?.name : null);
   const ev = [];

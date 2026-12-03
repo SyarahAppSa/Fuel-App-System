@@ -197,7 +197,7 @@ export function TripDetail({ id }) {
               </div>
               <div className="photos" style={{ gridTemplateColumns: 'repeat(2,1fr)' }}>{photoCard('before_unloading', s.id)}{photoCard('after_unloading', s.id)}</div>
               {isClient && s.status === 'delivered' && can(me, 'receipt.confirm') && <div className="row mt"><button className="btn primary" onClick={() => setModal({ type: 'confirm', stop: s })}><Check size={16} /> تأكيد الاستلام أو تسجيل فرق</button></div>}
-              {isClient && s.receipt_token && ['pending', 'arrived', 'delivered'].includes(s.status) && can(me, 'order.create') && (
+              {isClient && s.receipt_token && ['pending', 'arrived', 'delivered'].includes(s.status) && can(me, 'order.create', 'receipt.confirm') && (
                 <div className="row mt small"><Link2 size={14} /> رابط محدود لمستلم الموقع:
                   <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(location.origin + '/r/' + s.receipt_token); toast('نُسخ الرابط'); }}>نسخ</button>
                   <a className="btn sm ghost" href={'/r/' + s.receipt_token} target="_blank" rel="noreferrer">فتح</a></div>)}

@@ -21,14 +21,15 @@ export default function register(api) {
   api.post('/security/2fa/confirm', requireAuth, h((req) => Sec.setupConfirm(req.ctx, req.body?.code)));
   api.post('/security/2fa/recovery', requireAuth, h((req) => Sec.regenerateRecovery(req.ctx, req.body?.code)));
   api.post('/security/2fa/disable', requireAuth, h((req) => Sec.disable(req.ctx, req.body?.code, req.body?.user_id)));
-  api.get('/admin/security', V, h(() => ({ staff: Sec.staffOverview(), require_platform: !!Sec.flag('security.require_2fa_platform', false), require_company_admins: !!Sec.flag('security.require_2fa_company_admins', false) })));
+  api.get('/admin/security', V, h(() => ({ staff: Sec.staffOverview(), require_platform: !!Sec.flag('security.require_2fa_platform', Sec.platformDefault()), require_company_admins: !!Sec.flag('security.require_2fa_company_admins', false) })));
   api.put('/admin/security/policy', A, h((req) => {
     if (req.body.require_platform != null) Sec.setFlag(req.ctx, 'security.require_2fa_platform', !!req.body.require_platform);
     if (req.body.require_company_admins != null) Sec.setFlag(req.ctx, 'security.require_2fa_company_admins', !!req.body.require_company_admins);
     return { ok: true };
   }));
   /* الصحة ولوحة الطوارئ */
-  api.get('/health', h(() => Board.health()));
+  // /health البسيط (في core.js) لفحص المنصة المستضيفة؛ هذا الفحص العميق للمراقبة الخارجية والتنبيه
+  api.get('/health/deep', h((_req, res) => { const r = Board.deepHealth(); res.status(r.ok ? 200 : 503); res.setHeader('Cache-Control', 'no-store'); return r; }));
   api.get('/admin/ops-board', V, h((req) => Board.board(req.ctx)));
   api.put('/admin/ops-board/flags/:key', A, h((req) => Board.updateFlag(req.ctx, req.params.key, req.body?.value)));
   /* القنوات */

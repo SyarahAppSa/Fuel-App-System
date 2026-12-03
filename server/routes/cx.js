@@ -4,11 +4,12 @@ import path from 'node:path';
 import { HttpError, q, UPLOAD_DIR } from '../db.js';
 import * as X from '../services/cx.js';
 import { storeFile } from '../services/documents.js';
-import { h, upload, CK, sendXlsx, reportSheet } from './_http.js';
+import { h, upload, importUpload, assertSafeXlsx, CK, sendXlsx, reportSheet } from './_http.js';
 import { labelsPdf } from '../services/labels.js';
 
 async function readSheet(file) {
   if (!file) throw new HttpError(400, 'اختر ملف Excel');
+  assertSafeXlsx(file.buffer);
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(file.buffer);
   const ws = wb.worksheets[0]; if (!ws) throw new HttpError(400, 'الملف فارغ');
@@ -17,7 +18,11 @@ async function readSheet(file) {
   ws.eachRow((r, i) => { if (i === 1) return; const o = {}; head.forEach((k, j) => { o[k] = val(r.getCell(j + 1).value); }); if (Object.values(o).some((v) => String(v).trim())) rows.push(o); });
   return rows;
 }
-const origin = (req) => `${req.protocol}://${req.get('host')}`;
+// رابط QR على الملصقات من الإعداد (FUELAPP_PUBLIC_URL) عند ضبطه، لا من ترويسات الطلب
+const origin = (req) => (process.env.FUELAPP_PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
+// صلاحية الاستيراد تُفحص قبل قراءة الملف المرفوع أو تحليله
+const canImport = (req, _res, next) => { try { X.assertImport(req.ctx, req.params.kind); next(); } catch (e) { next(e); } };
 
 export default function register(api) {
   api.get('/cx/me', ...CK, h((req) => ({ perms: X.myPerms(req.ctx), inbox: X.requests(req.ctx, { box: 'inbox' }).length, fulfil: X.requests(req.ctx, { box: 'fulfil' }).length })));
@@ -79,7 +84,7 @@ export default function register(api) {
     res.setHeader('Content-Disposition', `attachment; filename="fuelapp.xlsx"; filename*=UTF-8''${encodeURIComponent('نموذج رفع الأصول')}.xlsx`);
     res.end(Buffer.from(await wb.xlsx.writeBuffer()));
   }));
-  api.post('/cx/import/:kind/errors', ...CK, upload.single('file'), h(async (req, res) => {
+  api.post('/cx/import/:kind/errors', ...CK, canImport, importUpload.single('file'), h(async (req, res) => {
     const kind = req.params.kind; const rows = X.importErrorRows(req.ctx, kind, await readSheet(req.file));
     await sendXlsx(res, 'أخطاء رفع ' + (kind === 'assets' ? 'الأصول' : 'الأصناف'), [{ name: 'للتصحيح', columns: [...X.IMPORT_COLS[kind].map(([k, l]) => [k, l]), ['_status', 'الحالة'], ['_reason', 'السبب'], ['_row', 'رقم الصف في الملف الأصلي']], rows }]);
   }));
@@ -97,8 +102,8 @@ export default function register(api) {
     res.send(await QR.toString(`${origin(req)}/x/${a.qr_token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
   }));
   api.get('/cx/import/:kind/template', ...CK, h(async (req, res) => { const cols = X.IMPORT_COLS[req.params.kind]; if (!cols) throw new HttpError(404, 'غير معروف'); await sendXlsx(res, req.params.kind === 'assets' ? 'نموذج العهد' : 'نموذج الأصناف', [{ name: 'البيانات', columns: cols, rows: [] }]); }));
-  api.post('/cx/import/:kind/check', ...CK, upload.single('file'), h(async (req) => { const rows = X.importCheck(req.ctx, req.params.kind, await readSheet(req.file)); return { max: X.IMPORT_MAX, rows, summary: { total: rows.length, new: rows.filter((r) => r.status === 'new').length, duplicate: rows.filter((r) => r.status === 'duplicate').length, error: rows.filter((r) => r.status === 'error').length } }; }));
-  api.post('/cx/import/:kind/commit', ...CK, upload.single('file'), h(async (req) => X.importCommit(req.ctx, req.params.kind, await readSheet(req.file))));
+  api.post('/cx/import/:kind/check', ...CK, canImport, importUpload.single('file'), h(async (req) => { const rows = X.importCheck(req.ctx, req.params.kind, await readSheet(req.file)); return { max: X.IMPORT_MAX, rows, summary: { total: rows.length, new: rows.filter((r) => r.status === 'new').length, duplicate: rows.filter((r) => r.status === 'duplicate').length, error: rows.filter((r) => r.status === 'error').length } }; }));
+  api.post('/cx/import/:kind/commit', ...CK, canImport, importUpload.single('file'), h(async (req) => X.importCommit(req.ctx, req.params.kind, await readSheet(req.file))));
   // الطلبات والموافقات
   api.get('/cx/requests', ...CK, h((req) => X.requests(req.ctx, req.query)));
   api.post('/cx/requests', ...CK, h((req) => X.createRequest(req.ctx, req.body || {})));

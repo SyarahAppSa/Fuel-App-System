@@ -2,7 +2,7 @@
 // كل إجراء داخل حساب العميل له مفتاح مستقل يُفحص على الخادم في كل طلب، ويُسجّل باسم موظف الدعم الفعلي
 // مع القيمة قبل وبعد.
 import crypto from 'node:crypto';
-import { q, uid, now, audit, HttpError, L } from '../db.js';
+import { q, uid, now, audit, HttpError, L, redactUrl } from '../db.js';
 import { hashPassword, createSession, endSession } from '../auth.js';
 import { CATALOG, TEMPLATES, LABEL, clean } from './supportperms.js';
 
@@ -129,7 +129,7 @@ export function start(ctx, companyId, { reason, note, minutes = 30, perms, templ
   if (access?.expires_at && access.expires_at < exp) exp = access.expires_at;
   q.run('INSERT INTO support_sessions(id,admin_user_id,admin_membership_id,company_id,reason,grants_json,can_export,started_at,expires_at,ip,access_id,perms_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     id, ctx.userId, ctx.membershipId, c.id, why, '[]', 0, t, exp, ip || null, access?.id || null, JSON.stringify(sessionPerms || clean(JSON.parse(access.perms_json || '[]'))));
-  const token = createSession(ctx.userId, ctx.membershipId, { kind: 'support', supportId: id, companyId: c.id, expiresAt: exp });
+  const token = createSession(ctx.userId, ctx.membershipId, { kind: 'support', supportId: id, companyId: c.id, expiresAt: exp, mfa: ctx.mfa });
   audit(ctx, 'support.start', 'company', c.id, { support_id: id, reason: why, minutes: mins, access_id: access?.id || null });
   return { token, support_id: id, company_name: c.name_ar, expires_at: exp };
 }
@@ -153,7 +153,7 @@ export function forceEnd(ctx, id) {
 }
 
 export function event(supportId, req, result, label, detail) {
-  q.run('INSERT INTO support_events(support_id,method,path,result,label,detail) VALUES (?,?,?,?,?,?)', supportId, req.method, req.originalUrl.replace(/([?&])token=[^&]*/, '$1token=…').slice(0, 300), result, label || null, detail || null);
+  q.run('INSERT INTO support_events(support_id,method,path,result,label,detail) VALUES (?,?,?,?,?,?)', supportId, req.method, redactUrl(req.originalUrl).slice(0, 300), result, label || null, detail || null);
 }
 
 /* ================================================================== */

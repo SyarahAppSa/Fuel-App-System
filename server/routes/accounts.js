@@ -5,16 +5,19 @@ import crypto from 'node:crypto';
 import { HttpError, UPLOAD_DIR } from '../db.js';
 import * as Team from '../services/team.js';
 import * as Pay from '../services/payments.js';
+import { sniffUpload } from '../services/documents.js';
 import { h, C, CK, sendXlsx, upload } from './_http.js';
 
 /** إيصال التحويل البنكي (صورة أو PDF) */
 function saveReceipt(file) {
   if (!file) return null;
-  if (!/^(image\/(png|jpe?g|webp|heic)|application\/pdf)$/.test(file.mimetype)) throw new HttpError(400, 'الإيصال صورة أو PDF');
+  // النوع من محتوى الملف (التوقيع) والامتداد مشتق منه — لا من نوع العميل أو اسم الملف
+  const t = sniffUpload(file.buffer);
+  if (!t) throw new HttpError(400, 'الإيصال صورة أو PDF');
   const dir = path.join(UPLOAD_DIR, 'topups'); fs.mkdirSync(dir, { recursive: true });
-  const name = crypto.randomBytes(12).toString('hex') + path.extname(file.originalname || '').slice(0, 8);
+  const name = crypto.randomBytes(12).toString('hex') + t.ext;
   fs.writeFileSync(path.join(dir, name), file.buffer);
-  return { path: 'topups/' + name, name: Buffer.from(file.originalname || 'إيصال', 'latin1').toString('utf8').slice(0, 120), type: file.mimetype };
+  return { path: 'topups/' + name, name: Buffer.from(file.originalname || 'إيصال', 'latin1').toString('utf8').slice(0, 120), type: t.mime };
 }
 
 const TM = [requireAuth, (req, _r, n) => (['client', 'carrier'].includes(req.ctx.companyType) ? n() : n(new HttpError(403, 'غير مصرح'))), requireCap('team.manage')];
@@ -36,7 +39,7 @@ export default function register(api) {
   api.get('/wallet/bank-accounts', ...C, requireCap('wallet.manage', 'finance.view'), h(() => Pay.bankAccounts().map(({ id, bank_name, beneficiary, iban, iban_fmt, account_no, swift, demo, note }) => ({ id, bank_name, beneficiary, iban, iban_fmt, account_no, swift, demo, note: demo ? 'حساب تجريبي — للعرض فقط' : null }))));
   api.get('/wallet/topups', ...C, requireCap('wallet.manage', 'finance.view'), h((req) => Pay.myTopups(req.ctx)));
   api.post('/wallet/topups', ...C, requireCap('wallet.manage'), upload.single('receipt'), h((req) => Pay.requestTopup(req.ctx, req.body, saveReceipt(req.file))));
-  api.get('/topups/:id/receipt', requireAuth, h((req, res) => { const t = Pay.topupReceipt(req.ctx, req.params.id); res.setHeader('Content-Type', t.receipt_type); res.setHeader('Content-Disposition', `inline; filename="fuelapp"; filename*=UTF-8''${encodeURIComponent(t.receipt_name || 'receipt')}`); res.sendFile(path.join(UPLOAD_DIR, t.receipt_path)); }));
+  api.get('/topups/:id/receipt', requireAuth, h((req, res) => { const t = Pay.topupReceipt(req.ctx, req.params.id); res.setHeader('Content-Type', t.receipt_type); res.setHeader('Content-Disposition', `inline; filename="fuelapp"; filename*=UTF-8''${encodeURIComponent(t.receipt_name || 'receipt')}`); res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(UPLOAD_DIR, t.receipt_path), { cacheControl: false }); }));
   api.get('/admin/bank-accounts', requireAuth, requireCap('platform.view'), h(() => Pay.bankAccounts(true)));
   api.post('/admin/bank-accounts', requireAuth, requireCap('platform.finance'), h((req) => Pay.saveBankAccount(req.ctx, req.body)));
   api.put('/admin/bank-accounts/:id', requireAuth, requireCap('platform.finance'), h((req) => Pay.saveBankAccount(req.ctx, req.body, req.params.id)));

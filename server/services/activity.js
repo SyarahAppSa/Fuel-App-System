@@ -1,7 +1,7 @@
 // «سجل دخول المستخدمين» ونشاط المستخدم: كل إجراء يغيّر بيانات يُربط بجلسته (S-xxxx)،
 // مع السجل المتأثر والقيمة قبل/بعد، وعمليات Excel بعدد السجلات وتفاصيل كل سجل.
 // يُخفي كلمات المرور ورموز التحقق وأي قيم سرية.
-import { q, L, HttpError } from '../db.js';
+import { q, L, HttpError, redactUrl } from '../db.js';
 import { ROLE_LABELS } from '../auth.js';
 
 /* ---------------- إخفاء القيم السرية ---------------- */
@@ -135,7 +135,7 @@ export function track(req, res, next) {
       q.run(`INSERT INTO activity_log(login_id,user_id,company_id,role,support_id,action,category,entity,ref,summary,changes_json,items_json,items_count,method,path) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         ctx.loginId, ctx.userId, ctx.companyId, ctx.role, ctx.supportId || null, verb, spec?.cat || 'other', spec?.entity || null, ref ? String(ref) : null, summary,
         JSON.stringify(changes.length ? changes : detail && Object.keys(detail).length ? [{ field: 'البيانات', from: null, to: JSON.stringify(detail).slice(0, 600) }] : after && !before ? diff(null, after) : []),
-        items ? JSON.stringify(items) : null, items ? items.length : null, req.method, req.originalUrl.replace(/([?&])token=[^&]*/, '$1token=…').slice(0, 300));
+        items ? JSON.stringify(items) : null, items ? items.length : null, req.method, redactUrl(req.originalUrl).slice(0, 300));
     } catch (e) { console.error('سجل النشاط:', e.message); }
   });
   next();

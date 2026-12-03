@@ -4,16 +4,19 @@ import crypto from 'node:crypto';
 import { requireAuth } from '../auth.js';
 import { HttpError, UPLOAD_DIR } from '../db.js';
 import * as As from '../services/assistant.js';
+import { sniffUpload } from '../services/documents.js';
 import { h, upload } from './_http.js';
 
 /** حفظ مرفق المحادثة (صور وPDF فقط) */
 function saveFile(file) {
   if (!file) return null;
-  if (!/^(image\/(png|jpe?g|webp|heic)|application\/pdf)$/.test(file.mimetype)) throw new HttpError(400, 'المرفقات المسموحة: صور أو PDF');
+  // النوع من محتوى الملف (التوقيع) والامتداد مشتق منه — لا من نوع العميل أو اسم الملف
+  const t = sniffUpload(file.buffer);
+  if (!t) throw new HttpError(400, 'المرفقات المسموحة: صور أو PDF');
   const dir = path.join(UPLOAD_DIR, 'chat'); fs.mkdirSync(dir, { recursive: true });
-  const name = crypto.randomBytes(12).toString('hex') + path.extname(file.originalname || '').slice(0, 8);
+  const name = crypto.randomBytes(12).toString('hex') + t.ext;
   fs.writeFileSync(path.join(dir, name), file.buffer);
-  return { attachment_name: Buffer.from(file.originalname || 'مرفق', 'latin1').toString('utf8').slice(0, 120), attachment_path: 'chat/' + name, attachment_type: file.mimetype };
+  return { attachment_name: Buffer.from(file.originalname || 'مرفق', 'latin1').toString('utf8').slice(0, 120), attachment_path: 'chat/' + name, attachment_type: t.mime };
 }
 
 /** «مساعد هجوم» للعميل والناقل + صندوق «محادثات وتذاكر الدعم» في الأدمن */
@@ -32,7 +35,7 @@ export default function register(api) {
   api.get('/assist/attachments/:id', requireAuth, h((req, res) => {
     const m = As.attachment(req.ctx, req.params.id);
     res.setHeader('Content-Type', m.attachment_type); res.setHeader('Content-Disposition', `inline; filename="fuelapp"; filename*=UTF-8''${encodeURIComponent(m.attachment_name)}`);
-    res.sendFile(path.join(UPLOAD_DIR, m.attachment_path));
+    res.setHeader('Cache-Control', 'private, no-store'); res.sendFile(path.join(UPLOAD_DIR, m.attachment_path), { cacheControl: false });
   }));
   // صندوق الدعم (الأدمن وموظفو الدعم)
   api.get('/admin/tickets', requireAuth, h((req) => As.tickets(req.ctx, req.query)));

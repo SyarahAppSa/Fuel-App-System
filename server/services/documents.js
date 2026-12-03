@@ -31,6 +31,21 @@ const ALLOWED = {
   'image/webp': [0x52, 0x49, 0x46, 0x46],
 };
 
+/**
+ * نوع الملف الفعلي من بايتاته الأولى (لا من نوع العميل أو اسم الملف): PDF / JPEG / PNG / WebP / HEIC.
+ * يعيد { mime, ext } أو null لأي محتوى آخر.
+ */
+export function sniffUpload(buffer) {
+  const b = buffer || Buffer.alloc(0);
+  const at = (i, bytes) => bytes.every((x, j) => b[i + j] === x);
+  if (at(0, [0x25, 0x50, 0x44, 0x46])) return { mime: 'application/pdf', ext: '.pdf' };
+  if (at(0, [0xff, 0xd8, 0xff])) return { mime: 'image/jpeg', ext: '.jpg' };
+  if (at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { mime: 'image/png', ext: '.png' };
+  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return { mime: 'image/webp', ext: '.webp' };
+  if (b.length >= 12 && b.toString('latin1', 4, 8) === 'ftyp' && /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(b.toString('latin1', 8, 12))) return { mime: 'image/heic', ext: '.heic' };
+  return null;
+}
+
 /** حفظ ملف في التخزين الخاص بعد فحص نوعه الفعلي (التوقيع) */
 export function storeFile(ctx, { buffer, originalname, mimetype }, kind, companyId = ctx.companyId) {
   const sig = ALLOWED[mimetype];
@@ -142,6 +157,13 @@ export function authorizeFile(ctx, fileId, action = 'view') {
   let ok = false;
   if (f.company_id === ctx.companyId && ctx.companyType === 'client') {
     ok = f.kind !== 'aramco_doc' || ctx.can('doc.view') || ctx.can('fueling.create');
+    // عضوية مقيدة بفرع/مشروع: ملف مرتبط برحلة أو طلب يُعرض فقط إن كان مشروعه ضمن النطاق
+    if (ok && ctx.scoped) {
+      const pids = f.kind === 'trip_photo'
+        ? q.all('SELECT o.project_id FROM trip_photos p JOIN trips t ON t.id = p.trip_id JOIN orders o ON o.id = t.order_id WHERE p.file_id = ?', fileId)
+        : f.kind === 'aramco_doc' ? q.all('SELECT o.project_id FROM orders o JOIN aramco_documents d ON d.id = o.aramco_document_id WHERE d.file_id = ?', fileId) : [];
+      if (pids.length && !pids.some((r) => ctx.inScope(r.project_id))) ok = false;
+    }
   }
   if (ctx.can('platform.view')) ok = true;
   if (!ok && f.kind === 'aramco_doc') {
@@ -151,8 +173,9 @@ export function authorizeFile(ctx, fileId, action = 'view') {
     ok = !!t && (ctx.can('carrier.dispatch') || (ctx.role === 'driver' && t.driver_id === ctx.driverId));
   }
   if (!ok && f.kind === 'trip_photo') {
-    const t = q.get(`SELECT t.company_id, t.carrier_id, t.driver_id FROM trip_photos p JOIN trips t ON t.id = p.trip_id WHERE p.file_id = ?`, fileId);
-    ok = !!t && (t.company_id === ctx.companyId || t.carrier_id === ctx.companyId);
+    const t = q.get(`SELECT t.company_id, t.carrier_id, t.driver_id, o.project_id FROM trip_photos p JOIN trips t ON t.id = p.trip_id JOIN orders o ON o.id = t.order_id WHERE p.file_id = ?`, fileId);
+    // صور الرحلة يخزنها السائق باسم الناقل: العميل يراها ضمن نطاق فرعه/مشروعه فقط
+    ok = !!t && ((t.company_id === ctx.companyId && ctx.inScope(t.project_id)) || t.carrier_id === ctx.companyId);
   }
   if (String(f.kind).startsWith('cx')) ok = ctx.can('platform.view') || CxFiles.canSeeFile(ctx, fileId);
   if (String(f.kind).startsWith('ops')) ok = ctx.can('platform.view') || OpsFiles.canSeeFile(ctx, fileId);

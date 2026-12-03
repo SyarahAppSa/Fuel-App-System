@@ -31,9 +31,18 @@ import hub from './routes/hub.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', true); // عنوان IP الحقيقي خلف موازن Render
+  // عنوان IP الحقيقي: قفزة واحدة (موازن Render يضيف عنوان العميل في آخر X-Forwarded-For)؛ القيم السابقة يرسلها العميل ولا يُوثق بها
+  // FUELAPP_TRUST_PROXY يغيّر عدد القفزات إن أُضيف وكيل آخر أمام Render (مثل CDN)
+  const hops = Number.parseInt(process.env.FUELAPP_TRUST_PROXY ?? '1', 10);
+  app.set('trust proxy', Number.isInteger(hops) && hops >= 0 ? hops : 1);
   app.use(express.json({ limit: '2mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/tracking/ingest/') || req.url.startsWith('/api/webhooks/')) req.rawBody = buf; } }));
-  app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); next(); });
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin');
+    // منع تأطير الصفحات من نطاقات أخرى (clickjacking)
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN'); res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+    if (process.env.FUELAPP_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    next();
+  });
   app.use('/api', authMiddleware);
   // جلسة تحتاج تفعيل التحقق بخطوتين: لا يُسمح إلا بصفحة التفعيل
   app.use('/api', (req, _res, next) => (req.ctx?.restricted === '2fa_setup' && !SETUP_ALLOWED.test(req.path) ? next(new HttpError(403, 'فعّل التحقق بخطوتين أولًا لمتابعة استخدام المنصة', { code: '2fa_setup' })) : next()));
@@ -49,7 +58,8 @@ export function createApp() {
   /* ---------------- معالجة الأخطاء ---------------- */
   api.use((_req, _res, next) => next(new HttpError(404, 'المسار غير موجود')));
   app.use((err, req, res, _next) => {
-    const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);
+    const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : String(err.code || '').startsWith('LIMIT_') ? 400 : 500);
+    if (err.code === 'LIMIT_FILE_SIZE') err.message = 'حجم الملف أكبر من المسموح';
     const intended = err instanceof HttpError; // رسائلنا المقصودة (مثل الصيانة 503) تظهر كما هي
     if (status >= 500 && !intended) { console.error(err); captureError(req, err, status); }
     res.status(status).json({ error: status >= 500 && !intended ? 'خطأ داخلي في الخادم' : err.message, details: err.details });

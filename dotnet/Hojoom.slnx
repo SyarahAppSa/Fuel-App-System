@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Hojoom.Api/Hojoom.Api.csproj" />
+    <Project Path="src/Hojoom.Data/Hojoom.Data.csproj" />
+    <Project Path="src/Hojoom.Migrator/Hojoom.Migrator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Hojoom.Tests/Hojoom.Tests.csproj" />
+  </Folder>
+</Solution>

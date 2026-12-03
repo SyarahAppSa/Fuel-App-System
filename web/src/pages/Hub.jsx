@@ -370,7 +370,7 @@ export function QueuesAdmin() {
 export function SecurityAdmin() {
   const r = useApi('/admin/security'); const me = useMe(); if (!r.data) return <Spinner />; const d = r.data;
   const set = async (k, v) => { if (!confirm(v ? 'تفعيل الإلزام؟ من لم يفعّل سيُطلب منه التفعيل عند دخوله القادم.' : 'إلغاء الإلزام؟')) return; try { await api('/admin/security/policy', { method: 'PUT', body: { [k]: v } }); r.reload(); } catch (e) { fail(e); } };
-  const reset = async (u) => { if (!confirm(`إعادة ضبط التحقق بخطوتين لـ ${u.name}؟ سيُطلب منه التفعيل من جديد.`)) return; try { await api('/security/2fa/disable', { method: 'POST', body: { user_id: u.id } }); r.reload(); } catch (e) { fail(e); } };
+  const reset = async (u) => { if (!confirm(`إعادة ضبط التحقق بخطوتين لـ ${u.name}؟ سيُطلب منه التفعيل من جديد.`)) return; const code = me?.security?.twofa ? prompt('أدخل رمز التحقق بخطوتين الخاص بك لتأكيد الإجراء') : ''; if (code === null) return; try { await api('/security/2fa/disable', { method: 'POST', body: { user_id: u.id, code } }); r.reload(); } catch (e) { fail(e); } };
   const admin = me.caps.includes('platform.staff');
   return (
     <>

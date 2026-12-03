@@ -708,5 +708,7 @@ export function tripView(ctx, tripId) {
     out.stops = out.stops.map((s) => ({ ...s, receipt_token: undefined, tank_id: undefined }));
   }
   if (isClient && !ctx.can('doc.view')) { out.doc_file_id = null; }
+  // رمز رابط الاستلام العام يكافئ صلاحية «تأكيد الاستلام»: لا يظهر إلا لمن يملكها أو ينشئ الطلبات (يرسل الرابط للمستلم) أو لموظفي هجوم
+  if (!(ctx.can('receipt.confirm') || ctx.can('order.create') || isAdmin)) out.stops = out.stops.map((s) => ({ ...s, receipt_token: undefined }));
   return out;
 }

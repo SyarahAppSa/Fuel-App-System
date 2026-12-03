@@ -2,10 +2,11 @@
 // وفواتير العميل بنمط فواتير الزكاة مع رمز QR (المرحلة الأولى: توليد الفاتورة)
 import crypto from 'node:crypto';
 import { q, tx, uid, now, audit, HttpError, L, ML } from '../db.js';
-import { createSession, hashPassword, loginAttempt, loginIdOf } from '../auth.js';
+import { createSession, hashPassword, loginAttempt, loginIdOf, assertNotLocked, BLOCKED_COMPANY, COMPANY_BLOCKED_MSG } from '../auth.js';
 import { PRODUCTS } from './documents.js';
 import { ACTIVE_TRIP, TRIP_STATUS_AR } from './trips.js';
 import * as OpsF from './opstatus.js';
+import { assertSafeXlsx } from '../routes/_http.js';
 
 const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const in30 = () => new Date(Date.now() + 33 * 864e5).toISOString().slice(0, 10);
@@ -18,6 +19,7 @@ const newCode = (companyId) => { let c; do c = code6(); while (q.get('SELECT 1 F
 /** يقرأ xlsx أو csv ويعيد صفوفًا بمفاتيح العناوين */
 export async function readSheet(buf, filename = '', headerHint = null) {
   if (/\.xlsx$/i.test(filename) || (buf[0] === 0x50 && buf[1] === 0x4b)) {
+    assertSafeXlsx(buf); // ليس ZIP أو قنبلة فك ضغط: يُرفض قبل exceljs
     const { default: ExcelJS } = await import('exceljs');
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
     const ws = wb.worksheets[0]; if (!ws) return [];
@@ -128,6 +130,8 @@ export function regenerateCode(ctx, id) {
   const d = q.get('SELECT * FROM drivers WHERE id = ? AND company_id = ?', id, ctx.companyId);
   if (!d) throw new HttpError(404, 'السائق غير موجود');
   const c = newCode(ctx.companyId); q.run('UPDATE drivers SET activation_code = ? WHERE id = ?', c, id);
+  // إعادة الإصدار تعني غالبًا أن الكود القديم تسرّب: الكود القديم لا يعمل بعدها، وتُنهى جلسات السائق المفتوحة به
+  if (d.user_id) q.run("DELETE FROM sessions WHERE membership_id IN (SELECT id FROM memberships WHERE user_id = ? AND company_id = ? AND role = 'driver')", d.user_id, ctx.companyId);
   audit(ctx, 'driver.code', 'driver', id); return { activation_code: c };
 }
 
@@ -172,8 +176,12 @@ export function importDrivers(ctx, rows) {
 export function driverLogin(b) {
   const phone = normPhone(b.phone || ''), code = AR_DIGITS(String(b.code || '').trim());
   if (!phone || !/^\d{6}$/.test(code)) throw new HttpError(400, 'أدخل رقم الجوال وكود التفعيل المكون من 6 أرقام');
-  const d = q.get("SELECT d.*, c.status company_status FROM drivers d JOIN companies c ON c.id = d.company_id WHERE d.phone = ? AND d.activation_code = ?", phone, code);
+  // الحماية من التخمين: 5 محاولات فاشلة لكل جوال و30 لكل عنوان خلال 15 دقيقة
+  assertNotLocked({ email: phone, method: 'driver_code' });
+  const d = q.get("SELECT d.*, c.status company_status, c.is_demo FROM drivers d JOIN companies c ON c.id = d.company_id WHERE d.phone = ? AND d.activation_code = ?", phone, code);
   if (!d) { loginAttempt({ email: phone, method: 'driver_code', result: 'failed', reason: 'الجوال أو الكود غير صحيح' }); throw new HttpError(401, 'الجوال أو كود التفعيل غير صحيح'); }
+  if (BLOCKED_COMPANY.includes(d.company_status)) { loginAttempt({ email: phone, userId: d.user_id, companyId: d.company_id, method: 'driver_code', result: 'failed', reason: 'حساب الشركة موقوف' }); throw new HttpError(403, COMPANY_BLOCKED_MSG); }
+  if (process.env.FUELAPP_ENV === 'production' && d.is_demo) { loginAttempt({ email: phone, userId: d.user_id, companyId: d.company_id, method: 'driver_code', result: 'failed', reason: 'حساب عرض تجريبي في بيئة التشغيل' }); throw new HttpError(403, 'حسابات العرض التجريبي غير متاحة في بيئة التشغيل'); }
   if (d.status !== 'active') { loginAttempt({ email: phone, userId: d.user_id, companyId: d.company_id, method: 'driver_code', result: 'failed', reason: 'السائق موقوف' }); throw new HttpError(403, 'حسابك موقوف لدى شركة النقل'); }
   return tx(() => {
     let userId = d.user_id;
