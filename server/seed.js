@@ -10,6 +10,7 @@ import * as fuel from './services/fueling.js';
 import * as docs from './services/documents.js';
 import { sampleAramcoPdf, makePng, PHOTO_COLORS } from './samples.js';
 import * as K from './services/contracts.js';
+import * as Dist from './services/distribution.js';
 
 export const DEMO_PASSWORD = 'FuelApp@2026';
 
@@ -297,6 +298,7 @@ async function seedHistory({ ctx, admin, supervisor }) {
   seedSiteOps();
   seedAccounts();
   seedPurchaseOrders();
+  seedDistribution();
 }
 
 /** بيانات تجربة الحجز: بطاقة دخول الموقع، مفضلو المشاريع، وتقييمات رحلات موثقة */
@@ -535,4 +537,34 @@ export function seedPurchaseOrders() {
   q.run("INSERT INTO po_allocations(po_id,project_id,allocated_ml) VALUES ('po_1','prj_1',?), ('po_1','prj_2',?)", ML(150000), ML(110000));
   q.run("UPDATE orders SET po_id = 'po_1' WHERE company_id = 'co_cli1' AND product = 'diesel' AND status NOT IN ('cancelled','rejected')");
   q.run("INSERT OR IGNORE INTO counters(name,value) VALUES ('purchase_order', 1)");
+}
+
+/** صهريج الشركة وثلاث رحلات توزيع: مطابقة، وتحتاج مراجعة، ومفتوحة في الميدان — الصرف عبر مسار NFC الفعلي */
+export function seedDistribution() {
+  const c = (email) => { const m = q.get("SELECT m.id, m.user_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = ? AND m.company_id = 'co_cli1' ORDER BY m.rowid LIMIT 1", email); return m && loadContext(createSession(m.user_id, m.id)); };
+  const keeper = c('client1@fuelapp.demo'), driver = c('fuel1@fuelapp.demo'), pm = c('pm1@fuelapp.demo');
+  if (!keeper || !driver || !q.get("SELECT 1 FROM tanks WHERE id = 'tnk_1'")) return;
+  const bw = Dist.createBowser(keeper, { site_id: 'sit_1', code: 'T-01', name: 'صهريج توزيع 8,000 لتر', product: 'diesel', capacity_liters: 8000, plate: 'ص ه ر 3120' }).id;
+  for (const [code, rate] of [['EX-336-01', 21], ['LD-950-02', 17], ['GR-14M-03', 15], ['GEN-500-04', 24], ['CR-50T-07', 14], ['GEN-250-08', 13]]) q.run('UPDATE assets SET ref_rate = ? WHERE code = ? AND company_id = ?', rate, code, 'co_cli1');
+  const at = (daysAgo, h) => new Date(Date.now() - daysAgo * 864e5 + (h - 3) * 3600e3).toISOString().slice(0, 11) + String(h - 3).padStart(2, '0') + ':00:00.000Z';
+  const meter = (assetId) => (q.get("SELECT MAX(meter_value) v FROM fuelings WHERE asset_id = ? AND status = 'approved'", assetId).v || 1000);
+  let n = 0;
+  const fill = (asset, uidx, liters, hours, when, recv) => fuel.createFueling(driver, { client_op_id: 'seed_dist_' + (++n), uid: `04A1B2C3D4E5${String(uidx).padStart(2, '0')}`, source_type: 'tank', source_id: bw, quantity_liters: liters,
+    meter_value: Math.round((meter(asset) + hours) * 10) / 10, captured_at: when, receiver_name: recv, receiver_staff_no: recv ? '2' + String(uidx).padStart(3, '0') : null });
+  const open = (days, h, liters, project) => { const t = Dist.openTrip(keeper, { bowser_id: bw, source_tank_id: 'tnk_1', driver_user_id: driver.userId, project_id: project, loaded_liters: liters, out_at: at(days, h) });
+    q.run('UPDATE dist_trips SET out_at = ? WHERE id = ?', at(days, h), t.id); return t; };
+  // ١) مطابقة: 1,300 محمّل، 1,290 مزوّد، 0 مرتجع ← فرق 10 لتر (0.8٪)
+  const t1 = open(5, 7, 1300, 'prj_1');
+  fill('ast_1', 1, 450, 22, at(5, 8), 'ماجد السبيعي'); fill('ast_2', 2, 380, 23, at(5, 9), 'ماجد السبيعي'); fill('ast_4', 4, 460, 19, at(5, 10), 'ماجد السبيعي');
+  Dist.returnTrip(keeper, t1.id, { returned_liters: 0, return_at: at(5, 15) });
+  // ٢) تحتاج مراجعة: 2,000 محمّل، 1,520 مزوّد، 420 مرتجع ← فرق 60 لتر (3٪) — ومعدة من مشروع آخر بلا مستلم
+  const t2 = open(2, 6, 2000, 'prj_1');
+  fill('ast_3', 3, 400, 26, at(2, 8), 'تركي المطيري'); fill('ast_1', 1, 560, 25, at(2, 9), 'ماجد السبيعي'); fill('ast_8', 8, 280, 21, at(2, 11), null); fill('ast_7', 7, 280, 20, at(2, 12), 'تركي المطيري');
+  Dist.returnTrip(keeper, t2.id, { returned_liters: 420, return_at: at(2, 16) });
+  // ٣) مفتوحة الآن في الميدان
+  const t3 = open(0, 6, 2500, 'prj_2');
+  fill('ast_8', 8, 300, 22, at(0, 7), 'تركي المطيري'); fill('ast_7', 7, 260, 18, at(0, 8), 'تركي المطيري');
+  void pm;
+  q.run("UPDATE dist_trips SET return_at = ? WHERE id = ?", at(5, 15), t1.id); q.run("UPDATE dist_trips SET return_at = ? WHERE id = ?", at(2, 16), t2.id);
+  q.run("DELETE FROM sessions WHERE user_id IN (?, ?)", keeper.userId, driver.userId);
 }

@@ -8,9 +8,9 @@ export const TAG_STATUS_AR = {
   lost: 'مفقودة', damaged: 'تالفة', replaced: 'مستبدلة',
 };
 
-function companySettings(companyId) {
+export function companySettings(companyId) {
   const c = q.get('SELECT settings_json FROM companies WHERE id = ?', companyId);
-  return { allow_qr: true, allow_manual: true, rapid_repeat_minutes: 15, cost_method: 'weighted_average', require_meter: true, ...JSON.parse(c?.settings_json || '{}') };
+  return { allow_qr: true, allow_manual: true, rapid_repeat_minutes: 15, cost_method: 'weighted_average', require_meter: true, dist_tolerance_pct: 1, high_consumption_factor: 1.3, ...JSON.parse(c?.settings_json || '{}') };
 }
 
 function tagEvent(companyId, tag, action, result, reason, userId, assetId) {
@@ -120,7 +120,9 @@ export function resolveSource(ctx, source_type, source_id) {
   if (source_type === 'tank') {
     const t = q.get('SELECT t.*, s.project_id FROM tanks t JOIN sites s ON s.id = t.site_id WHERE t.id = ? AND t.company_id = ?', source_id, ctx.companyId);
     if (!t) throw new HttpError(404, 'مصدر الوقود غير موجود');
-    return { type: 'tank', id: t.id, site_id: t.site_id, project_id: t.project_id, product: t.product, label: t.code, balance_ml: tankBalance(t.id).available_ml };
+    const dist = t.mobile ? q.get("SELECT * FROM dist_trips WHERE bowser_id = ? AND status = 'open'", t.id) : null;
+    return { type: 'tank', id: t.id, site_id: t.site_id, project_id: t.project_id, product: t.product, label: t.code, balance_ml: tankBalance(t.id).available_ml,
+      mobile: !!t.mobile, dist_trip_id: dist?.id || null, dist_trip: dist || null };
   }
   if (source_type === 'batch') {
     const b = q.get(`SELECT b.*, s.project_id, t.id trip_id, t.number trip_number, t.status trip_status FROM fuel_batches b JOIN sites s ON s.id = b.site_id
@@ -163,7 +165,12 @@ export function authorize(ctx, { uid: tagUid, asset_id, verification = 'nfc', so
     if (asset.status !== 'active') reasons.push({ code: 'asset_inactive', msg: 'الأصل غير نشط' });
     if (source) {
       if (source.product !== asset.fuel_type) reasons.push({ code: 'fuel_type', msg: `نوع الوقود مختلف: الأصل ${asset.fuel_type} والمصدر ${source.product}` });
-      if (source.site_id !== asset.site_id && source.project_id !== asset.project_id) reasons.push({ code: 'site_project', msg: 'المصدر في موقع/مشروع مختلف عن الأصل' });
+      if (source.mobile) {
+        // صهريج متنقل: الصرف فقط ضمن رحلة توزيع مفتوحة، ومن يحمّل لا يصرف
+        if (!source.dist_trip) reasons.push({ code: 'no_dist_trip', msg: 'لا توجد رحلة توزيع مفتوحة لهذا الصهريج' });
+        else if (source.dist_trip.opened_by === ctx.userId) reasons.push({ code: 'segregation', msg: 'من فتح الرحلة (التحميل) لا يسجل الصرف عليها' });
+        else if (source.dist_trip.project_id && asset.project_id !== source.dist_trip.project_id) warnings.push({ code: 'other_project', msg: 'المعدة تتبع مشروعًا آخر غير مشروع الرحلة' });
+      } else if (source.site_id !== asset.site_id && source.project_id !== asset.project_id) reasons.push({ code: 'site_project', msg: 'المصدر في موقع/مشروع مختلف عن الأصل' });
       if (source.type === 'batch' && !['at_site', 'delivered', 'under_review', 'closed', 'to_delivery'].includes(source.trip_status)) reasons.push({ code: 'batch_trip', msg: 'الصهريج لم يصل للموقع' });
     }
     const qty = quantity_liters != null && quantity_liters !== '' ? ML(quantity_liters) : null;
@@ -256,6 +263,7 @@ export function createFueling(ctx, body) {
       -qty, cost == null ? null : -cost, id, `صرف ${number} - ${asset.code}`, ctx.userId, ctx.userId);
     q.run(`INSERT INTO fuelings(${cols},status,cost_halalas,exception_flag,movement_id,approved_at) VALUES (${cols.split(',').map(() => '?').join(',')},'approved',?,?,?,?)`,
       ...base, cost, flags, mid, now());
+    if (source.dist_trip_id || body.receiver_name) q.run('UPDATE fuelings SET dist_trip_id = ?, receiver_name = ?, receiver_staff_no = ? WHERE id = ?', source.dist_trip_id || null, body.receiver_name || null, body.receiver_staff_no || null, id);
     if (verification !== 'nfc') openException(ctx.companyId, 'alt_verification', 'fueling', id, `تحقق بديل (${verification === 'qr' ? 'QR' : 'يدوي'}) في ${number}`, { asset: asset.code });
     if (res.warnings.some((w) => w.code === 'meter_rollback' || w.code === 'rapid_repeat'))
       notify(ctx.companyId, 'project_manager', `تنبيه رقابي على ${asset.code}`, res.warnings.map((w) => w.msg).join('، '), `/fuelings/${id}`, `warn:${id}`);

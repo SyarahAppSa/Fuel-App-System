@@ -21,7 +21,7 @@ const LEAD_DAYS = 2; // مهلة الطلب حتى التسليم
 export function tankForecast(ctx) {
   const [sc, sp] = scopeSql(ctx, 's.project_id');
   const tanks = q.all(`SELECT t.*, s.name site_name, s.city, s.project_id, p.code project_code FROM tanks t JOIN sites s ON s.id = t.site_id LEFT JOIN projects p ON p.id = s.project_id
-    WHERE t.company_id = ?${sc} ORDER BY s.name, t.code`, ctx.companyId, ...sp);
+    WHERE t.company_id = ? AND t.mobile = 0${sc} ORDER BY s.name, t.code`, ctx.companyId, ...sp);
   const today = riyadhDate();
   return tanks.map((t) => {
     const book = tankBalance(t.id).book_ml;

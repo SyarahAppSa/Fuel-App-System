@@ -81,7 +81,10 @@ export function batchBalance(batchId) {
 /** مصادر الصرف المتاحة في موقع: خزانات + دفعات مباشرة لرحلات في الموقع */
 export function sourcesForSite(ctx, siteId) {
   const tanks = q.all('SELECT t.*, s.name site_name FROM tanks t JOIN sites s ON s.id = t.site_id WHERE t.company_id = ?' + (siteId ? ' AND t.site_id = ?' : ''),
-    ...[ctx.companyId, siteId].filter(Boolean)).map((t) => ({ type: 'tank', id: t.id, label: `${t.code} - ${t.name}`, site_id: t.site_id, site_name: t.site_name, product: t.product, balance_ml: tankBalance(t.id).available_ml }));
+    ...[ctx.companyId, siteId].filter(Boolean)).map((t) => {
+      const dist = t.mobile ? q.get("SELECT number FROM dist_trips WHERE bowser_id = ? AND status = 'open'", t.id) : null;
+      return { type: 'tank', id: t.id, label: t.mobile ? `صهريج ${t.code} — رحلة ${dist?.number || ''}` : `${t.code} - ${t.name}`, site_id: t.site_id, site_name: t.site_name, product: t.product, balance_ml: tankBalance(t.id).available_ml, mobile: !!t.mobile, dist_trip: dist?.number || null };
+    }).filter((t) => !t.mobile || t.dist_trip);
   const batches = q.all(`SELECT b.*, t.number trip_number, t.id trip_id, t.status trip_status, s.name site_name FROM fuel_batches b
       JOIN trip_stops ts ON ts.id = b.trip_stop_id JOIN trips t ON t.id = ts.trip_id JOIN sites s ON s.id = b.site_id
       WHERE b.company_id = ? AND b.mode = 'direct'` + (siteId ? ' AND b.site_id = ?' : ''), ...[ctx.companyId, siteId].filter(Boolean))

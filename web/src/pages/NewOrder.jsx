@@ -156,7 +156,7 @@ export function NewOrder() {
             <Field label="سعر لتر الوقود (ر.س)" hint="لاحتساب تكلفة الصرف؛ اتركه فارغًا إن لم يكن معلومًا"><input type="number" step="0.01" className="input" value={d.fuel_price_per_liter} onChange={(e) => setD({ ...d, fuel_price_per_liter: e.target.value })} /></Field>
           </div>
           <h4 className="mt" style={{ marginBottom: 10 }}><MapPin size={15} /> موقع التسليم والكمية</h4>
-          {d.stops.map((s, i) => { const tanks = (org?.tanks || []).filter((t) => t.site_id === s.site_id && t.product === d.product); return (
+          {d.stops.map((s, i) => { const tanks = (org?.tanks || []).filter((t) => t.site_id === s.site_id && t.product === d.product && !t.mobile); return (
             <div key={i} className="card mb" style={{ padding: 14, background: 'var(--surface-2)' }}><div className="form-grid">
               <Field label={`الموقع ${i + 1}`}><select className="input" value={s.site_id} onChange={(e) => setStop(i, { site_id: e.target.value, tank_id: '' })}><option value="">اختر…</option>{(org?.sites || []).map((x) => <option key={x.id} value={x.id}>{x.name} — {x.city}</option>)}</select></Field>
               <Field label="طريقة التسليم"><select className="input" value={s.mode} onChange={(e) => setStop(i, { mode: e.target.value })}><option value="tank">إلى خزان الموقع</option><option value="direct">تزويد مباشر للمعدات</option></select></Field>

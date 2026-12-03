@@ -875,3 +875,23 @@ CREATE TABLE IF NOT EXISTS po_allocations (
   allocated_ml INTEGER NOT NULL CHECK (allocated_ml > 0),
   PRIMARY KEY (po_id, project_id)
 );
+
+-- ===== رحلات توزيع الوقود الداخلية (صهريج الشركة: تحميل ← صرف على المعدات ← مرتجع ← مطابقة) =====
+CREATE TABLE IF NOT EXISTS dist_trips (
+  id TEXT PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  bowser_id TEXT NOT NULL REFERENCES tanks(id),          -- الصهريج (خزان متنقل)
+  source_tank_id TEXT NOT NULL REFERENCES tanks(id),     -- خزان المستودع الذي حُمّل منه ويُرجع إليه
+  driver_user_id TEXT REFERENCES users(id),
+  project_id TEXT REFERENCES projects(id),               -- مشروع الرحلة
+  product TEXT NOT NULL,
+  loaded_ml INTEGER NOT NULL CHECK (loaded_ml > 0),
+  out_at TEXT NOT NULL,
+  returned_ml INTEGER, return_at TEXT,
+  dispensed_ml INTEGER, variance_ml INTEGER, variance_pct REAL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed_ok','closed_review','approved','cancelled')),
+  opened_by TEXT, closed_by TEXT, approved_by TEXT, approved_at TEXT, approve_reason TEXT,
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);

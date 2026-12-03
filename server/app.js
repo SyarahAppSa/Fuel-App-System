@@ -14,6 +14,7 @@ import operations from './routes/operations.js';
 import accounts from './routes/accounts.js';
 import fleet from './routes/fleet.js';
 import purchase from './routes/purchase.js';
+import distribution from './routes/distribution.js';
 
 export function createApp() {
   const app = express();
@@ -25,7 +26,7 @@ export function createApp() {
   app.use('/api', api);
 
   // المسارات مقسمة حسب المجال: الحساب، الموقع والمعدات، النقل، التقارير، الناقل، الإدارة
-  for (const register of [core, site, transport, reports, carrier, fleet, purchase, operations, accounts, admin]) register(api);
+  for (const register of [core, site, transport, reports, carrier, fleet, purchase, distribution, operations, accounts, admin]) register(api);
 
   /* ---------------- معالجة الأخطاء ---------------- */
   api.use((_req, _res, next) => next(new HttpError(404, 'المسار غير موجود')));

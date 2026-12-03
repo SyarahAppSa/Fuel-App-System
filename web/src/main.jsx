@@ -33,6 +33,7 @@ import Contracts from './pages/Contracts.jsx';
 import { DriversList, VehiclesList, InvoicesList } from './pages/Lists.jsx';
 import { PurchaseOrders, PurchaseOrderPage } from './pages/Purchase.jsx';
 import { ClientRatings, CarrierRatings } from './pages/Ratings.jsx';
+import { DistributionBoard, DistributionTrip, MonthlyQuotas } from './pages/Distribution.jsx';
 import { Team, InviteAccept, WalletPage, UnifiedReport, AdminPayments } from './pages/Accounts.jsx';
 import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
@@ -54,6 +55,7 @@ const CLIENT_NAV = [
   { to: '/tanks', label: 'الخزانات والمخزون', icon: Container, cap: 'inventory.view' },
   { to: '/forecast', label: 'توقع النفاد', icon: Gauge, cap: 'inventory.view' },
   { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
+  { to: '/distribution', label: 'رحلات توزيع الوقود', icon: Truck, cap: ['inventory.view', 'fueling.view'] },
   { to: '/equipment', label: 'المعدات والاستهلاك', icon: Activity, cap: 'asset.view' },
   { to: '/assets', label: 'سجل المعدات', icon: Tractor, cap: 'asset.view' },
   { to: '/nfc', label: 'شرائح NFC', icon: Nfc, cap: 'nfc.manage' },
@@ -101,7 +103,7 @@ function routes(me) {
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }

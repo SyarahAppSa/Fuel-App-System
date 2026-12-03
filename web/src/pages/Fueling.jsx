@@ -132,6 +132,8 @@ export function FuelSession() {
                   <Field label="الكمية الفعلية (لتر)"><input autoFocus type="number" inputMode="decimal" className="input" style={{ fontSize: 22, fontWeight: 700 }} value={form.quantity_liters} onChange={(e) => setForm({ ...form, quantity_liters: e.target.value })} /></Field>
                   {a.meter_type !== 'none' && <Field label={a.meter_type === 'km' ? 'عداد الكيلومترات' : 'ساعات التشغيل'}><input type="number" inputMode="decimal" className="input" style={{ fontSize: 22 }} value={form.meter_value} onChange={(e) => setForm({ ...form, meter_value: e.target.value })} /></Field>}
                 </div>
+                {src?.mobile && <div className="grid g2"><Field label="اسم المستلم في الموقع"><input className="input" value={form.receiver_name || ''} onChange={(e) => setForm({ ...form, receiver_name: e.target.value })} /></Field>
+                  <Field label="رقمه الوظيفي"><input className="input" inputMode="numeric" value={form.receiver_staff_no || ''} onChange={(e) => setForm({ ...form, receiver_staff_no: e.target.value })} /></Field></div>}
                 <Field label="مصدر القياس"><select className="input" value={form.measure_source} onChange={(e) => setForm({ ...form, measure_source: e.target.value })}><option value="pump_meter">عداد المضخة (قراءة يدوية)</option><option value="manual">تقدير يدوي</option><option value="tank_dip">قياس الخزان</option></select></Field>
                 <button className="btn primary lg block" disabled={busy || !form.quantity_liters} onClick={submit}><CheckCircle2 size={20} /> اعتماد التزويد</button>
                 {!navigator.onLine && <Alert tone="warn"><WifiOff size={14} /> دون اتصال: ستُحفظ كمسودة معلقة حتى يعيد الخادم التحقق.</Alert>}
