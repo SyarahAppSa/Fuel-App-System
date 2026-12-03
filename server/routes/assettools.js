@@ -38,6 +38,18 @@ const inBranch = (ctx, branchId) => (pid) => !branchId || q.get('SELECT branch_i
 
 /** إضافة المعدات جماعيًا، رموز QR، أرصدة المعدات، وتصدير Excel لكل تقارير العميل */
 export default function register(api) {
+  // نطاق الفرع/المشروع على كل تعديل لمعدة (للمستخدم المقيد ولموظف الدعم المقيد بفرع)
+  const assetScope = (req, _res, next) => {
+    if (req.method === 'GET' || !req.ctx || ['import'].includes(req.params.id)) return next();
+    const a = q.get('SELECT project_id FROM assets WHERE id = ? AND company_id = ?', req.params.id, req.ctx.companyId);
+    if (!a || (req.ctx.scoped && !req.ctx.inScope(a.project_id))) return next(new HttpError(404, 'المعدة غير موجودة أو خارج نطاقك'));
+    next();
+  };
+  api.all('/assets/:id', assetScope); api.all('/assets/:id/*', assetScope);
+  api.post('/assets', (req, _res, next) => {
+    if (req.ctx?.scoped) { const pid = req.body?.project_id || q.get('SELECT project_id FROM sites WHERE id = ?', req.body?.site_id || '')?.project_id; if (!req.ctx.inScope(pid)) return next(new HttpError(403, 'المشروع خارج نطاقك')); }
+    next();
+  });
   /* ---------------- استيراد المعدات من Excel ---------------- */
   const sheetRows = async (req) => {
     if (req.file) return readSheet(req.file.buffer, req.file.originalname, 'رقم المعدة');

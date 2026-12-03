@@ -3,14 +3,16 @@ import React, { useState } from 'react';
 import { Download, Upload, FileSpreadsheet, QrCode, Printer, Ban, RefreshCw, Fuel, ExternalLink, Wallet, Pencil, History, AlertTriangle } from 'lucide-react';
 import { api, useApi, navigate, liters, n, dt, fail, toast, auth, PRODUCTS, CATEGORY, today } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Alert } from '../ui.jsx';
-import { Title, useMe, can } from '../ctx.jsx';
+import { Title, useMe, can, allow, exportKeys } from '../ctx.jsx';
 import { StatBar } from './Lists.jsx';
 
 const qsOf = (f) => new URLSearchParams(Object.entries(f).filter(([, v]) => v !== '' && v != null)).toString();
 
 /** زر تحميل Excel لتقرير بنفس الفلاتر الحالية (كل السجلات) */
 export function ExcelLink({ path, f = {}, label = 'تحميل Excel', sm }) {
+  const me = useMe();
   const qs = qsOf(f);
+  if (!allow(me, ...exportKeys(path))) return null;
   return <a className={'btn outline-good' + (sm ? ' sm' : '')} href={`/api${path}?${qs}${qs ? '&' : ''}token=${auth.token}`}><FileSpreadsheet size={sm ? 14 : 16} /> {label}</a>;
 }
 
@@ -101,7 +103,8 @@ export function QrPanel({ kind, id }) {
   const me = useMe();
   const r = useApi(`/qr/${kind}/${id}`, [kind, id]);
   const [dis, setDis] = useState(false); const [reason, setReason] = useState('');
-  const manage = can(me, 'asset.manage', 'inventory.manage');
+  const manage = can(me, 'asset.manage', 'inventory.manage') && allow(me, 'qrnfc.issue');
+  const canReplace = can(me, 'asset.manage', 'inventory.manage') && allow(me, 'qrnfc.replace');
   if (!r.data) return null;
   const cur = r.data.history.find((x) => x.status === 'active');
   const issue = async () => { try { await api('/qr/issue', { method: 'POST', body: { items: [{ kind, id }] } }); toast('صدر رمز QR'); r.reload(); } catch (e) { fail(e); } };
@@ -112,7 +115,7 @@ export function QrPanel({ kind, id }) {
         <div className="row"><Chip tone="good">نشط</Chip><span className="small muted">صدر {dt(cur.issued_at)} · طُبع {cur.prints} مرة{cur.last_printed_at ? ` · آخرها ${dt(cur.last_printed_at)}` : ''}</span></div>
         {manage && <div className="row no-print" style={{ flexWrap: 'wrap' }}>
           <button className="btn sm primary" onClick={() => { openLabels([{ kind, id }]); setTimeout(r.reload, 1500); }}><Printer size={14} /> {cur.prints ? 'إعادة طباعة' : 'طباعة الملصق'}</button>
-          <button className="btn sm" onClick={() => setDis(true)}><Ban size={14} /> تعطيل وإصدار رمز جديد</button></div>}
+          {canReplace && <button className="btn sm" onClick={() => setDis(true)}><Ban size={14} /> تعطيل وإصدار رمز جديد</button>}</div>}
       </div> : <div className="stack" style={{ gap: 8 }}><div className="small muted">لم يصدر رمز QR بعد.</div>
         {manage && <button className="btn sm primary" onClick={issue}><QrCode size={14} /> إصدار QR</button>}</div>}
       {r.data.history.filter((x) => x.status === 'disabled').map((x) => <div key={x.id} className="tiny muted" style={{ marginTop: 6 }}>رمز معطّل {dt(x.disabled_at)} — {x.disable_reason} ({x.disabled_by_name})</div>)}
@@ -143,7 +146,7 @@ export function QrCenter() {
         <input className="input" placeholder="بحث بالرقم أو الاسم" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         {!me.scope_project_id && <select className="input" value={f.project_id} onChange={(e) => setF({ ...f, project_id: e.target.value })}><option value="">كل المشاريع</option>{org?.projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}</select>}
         <div className="grow" />
-        {can(me, 'asset.manage', 'inventory.manage') && <button className="btn primary" disabled={!picked.length} onClick={printSel}><Printer size={15} /> إصدار وطباعة المحدد ({picked.length})</button>}
+        {can(me, 'asset.manage', 'inventory.manage') && allow(me, 'qrnfc.issue') && <button className="btn primary" disabled={!picked.length} onClick={printSel}><Printer size={15} /> إصدار وطباعة المحدد ({picked.length})</button>}
       </div>
       <Card flush>{r.loading ? <Spinner /> : !rows.length ? <Empty /> : <div className="tscroll"><table className="t">
         <thead><tr><th style={{ width: 36 }}><input type="checkbox" checked={all} onChange={(e) => setSel(e.target.checked ? Object.fromEntries(rows.map((x) => [x.kind + x.id, true])) : {})} /></th><th>{KIND_AR[f.kind]}</th><th>المشروع / الموقع</th><th>الوقود</th><th>رمز QR</th><th>الطباعة</th></tr></thead>
@@ -191,7 +194,7 @@ export function BalanceCard({ asset, onChange }) {
   const moves = useApi(`/balances/moves?asset_id=${asset.id}`, [asset.id, asset.balance_ml]);
   const save = async () => { try { await api(`/assets/${asset.id}/balance`, { method: 'PUT', body: v }); toast('حُدّث الرصيد وسُجلت الحركة'); setEdit(false); onChange?.(); moves.reload(); } catch (e) { fail(e); } };
   return (
-    <Card title="رصيد المعدة" icon={<Wallet size={17} color="var(--brand)" />} actions={can(me, 'asset.manage') && <button className="btn sm" onClick={() => { setV({ liters: asset.balance_ml == null ? '' : asset.balance_ml / 1000, reason: '' }); setEdit(true); }}><Pencil size={14} /> {asset.balance_ml == null ? 'إضافة رصيد' : 'تعديل الرصيد'}</button>}>
+    <Card title="رصيد المعدة" icon={<Wallet size={17} color="var(--brand)" />} actions={can(me, 'asset.manage') && allow(me, 'balances.add', 'balances.edit') && <button className="btn sm" onClick={() => { setV({ liters: asset.balance_ml == null ? '' : asset.balance_ml / 1000, reason: '' }); setEdit(true); }}><Pencil size={14} /> {asset.balance_ml == null ? 'إضافة رصيد' : 'تعديل الرصيد'}</button>}>
       <div className="row"><b className="num" style={{ fontSize: 26 }}>{asset.balance_ml == null ? '—' : liters(asset.balance_ml, 1)}</b><span className="muted">{asset.balance_ml == null ? 'لا يوجد رصيد مسجل (التزويد غير مقيد بالرصيد)' : 'لتر متاح للتزويد'}</span></div>
       {moves.data?.rows.slice(0, 4).map((m) => <div key={m.id} className="tiny muted" style={{ marginTop: 4 }}>{dt(m.created_at)} · {m.kind_ar} · {liters(m.before_ml, 1)} ← {liters(m.after_ml, 1)} لتر{m.reason ? ` · ${m.reason}` : ''}{m.fueling_number ? ` · ${m.fueling_number}` : ''} · {m.user_name}</div>)}
       {edit && <Modal title={`رصيد ${asset.code}`} onClose={() => setEdit(false)} footer={<><button className="btn primary" disabled={v.liters === '' || !v.reason} onClick={save}>حفظ</button><button className="btn" onClick={() => setEdit(false)}>إلغاء</button></>}>
@@ -246,7 +249,7 @@ export function Balances() {
   const mfAll = { ...mf, branch_id: f.branch_id, project_id: f.project_id };
   const mv = useApi('/balances/moves?' + qsOf(mfAll), [qsOf(mfAll), r.data]);
   const [modal, setModal] = useState(null);
-  const manage = can(me, 'asset.manage');
+  const manage = can(me, 'asset.manage') && allow(me, 'balances.import');
   const d = r.data;
   return (
     <>
@@ -255,7 +258,7 @@ export function Balances() {
         <BranchProjectFilter f={f} setF={setF} org={org} me={me} />
         <input className="input" placeholder="بحث برقم المعدة أو اسمها" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <div className="grow" />
-        <a className="btn outline-good" href={`/api/balances/export.xlsx?${qsOf({ branch_id: f.branch_id, project_id: f.project_id })}&token=${auth.token}`}><FileSpreadsheet size={16} /> تحميل ملف الأرصدة Excel</a>
+        {allow(me, 'balances.import', 'reports.excel') && <a className="btn outline-good" href={`/api/balances/export.xlsx?${qsOf({ branch_id: f.branch_id, project_id: f.project_id })}&token=${auth.token}`}><FileSpreadsheet size={16} /> تحميل ملف الأرصدة Excel</a>}
         {manage && <button className="btn primary" onClick={() => setModal('import')}><Upload size={15} /> رفع ملف الأرصدة</button>}
       </div>
       {!d ? <Spinner /> : <>
@@ -269,7 +272,7 @@ export function Balances() {
             <td className="small">{a.last_move_at ? <>{a.last_move_kind}<div className="tiny muted">{dt(a.last_move_at)}</div></> : '—'}</td></tr>)}</tbody></table></div>}</Card>
       </>}
       <Card className="mt" title="سجل حركات الأرصدة" icon={<History size={17} color="var(--brand)" />} flush
-        actions={<a className="btn sm outline-good" href={`/api/balances/moves?${qsOf(mfAll)}&format=xlsx&token=${auth.token}`}><FileSpreadsheet size={14} /> تحميل سجل حركات الأرصدة Excel</a>}>
+        actions={allow(me, 'reports.excel') && <a className="btn sm outline-good" href={`/api/balances/moves?${qsOf(mfAll)}&format=xlsx&token=${auth.token}`}><FileSpreadsheet size={14} /> تحميل سجل حركات الأرصدة Excel</a>}>
         <div className="filters" style={{ padding: '10px 12px', margin: 0 }}>
           <label className="field"><span>من</span><input type="date" className="input" value={mf.from} onChange={(e) => setMf({ ...mf, from: e.target.value })} /></label>
           <label className="field"><span>إلى</span><input type="date" className="input" value={mf.to} onChange={(e) => setMf({ ...mf, to: e.target.value })} /></label>

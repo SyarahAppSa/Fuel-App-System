@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeftRight, ClipboardList, PlusCircle } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, dt, fail, toast, PRODUCTS } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, TankGauge, Alert } from '../ui.jsx';
-import { Title, useMe, can } from '../ctx.jsx';
+import { Title, useMe, can, allow } from '../ctx.jsx';
 import { ExcelLink, BranchProjectFilter, QrPanel } from './AssetTools.jsx';
 
 const KIND = { opening: 'رصيد افتتاحي', receipt: 'استلام رحلة', issue: 'صرف لمعدة', transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', return: 'مرتجع', adjustment: 'تسوية', reversal: 'تصحيح', direct_allocation: 'تخصيص مباشر' };
@@ -17,7 +17,7 @@ export function Tanks() {
   return (
     <>
       <Title sub="أرصدة دفترية من الحركات المعتمدة">الخزانات والمخزون</Title>
-      <TankFilters me={me} org={org.data} manage={can(me, 'inventory.manage')} onTransfer={() => setModal(true)} />
+      <TankFilters me={me} org={org.data} manage={can(me, 'inventory.manage') && allow(me, 'tanks.move')} onTransfer={() => setModal(true)} />
       <div className="grid g3">{tanks.map((t) => (
         <div key={t.id} className="card" style={{ padding: 16, cursor: 'pointer' }} onClick={() => navigate('/tanks/' + t.id)}>
           <TankGauge t={t} />
@@ -73,7 +73,7 @@ export function TankDetail({ id }) {
         <div className="card stack" style={{ padding: 16 }}>
           <TankGauge t={{ ...tank, ...balance }} />
           <ExcelLink sm path="/export/tanks.xlsx" f={{ tank_id: tank.id }} label="حركات الخزان Excel" />
-          {can(me, 'inventory.manage') && <div className="row"><button className="btn sm" onClick={() => setModal('count')}><ClipboardList size={14} /> تسجيل جرد</button>{!movements.some((m) => m.kind === 'opening') && <button className="btn sm" onClick={() => setModal('opening')}><PlusCircle size={14} /> رصيد افتتاحي</button>}</div>}
+          {can(me, 'inventory.manage') && allow(me, 'tanks.move') && <div className="row"><button className="btn sm" onClick={() => setModal('count')}><ClipboardList size={14} /> تسجيل جرد</button>{!movements.some((m) => m.kind === 'opening') && <button className="btn sm" onClick={() => setModal('opening')}><PlusCircle size={14} /> رصيد افتتاحي</button>}</div>}
         </div>
       </div>
       <div className="mt"><QrPanel kind="tank" id={tank.id} /></div>

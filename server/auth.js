@@ -23,8 +23,9 @@ export const ROLE_CAPS = {
   carrier_admin:   ['team.manage','carrier.dispatch','carrier.fleet','carrier.prices','price.view'],
   dispatcher:      ['carrier.dispatch','price.view'],
   driver:          ['driver.execute'],
-  platform_admin:  ['platform.admin', 'platform.view', 'platform.finance', 'platform.export', 'platform.manage', 'platform.support', 'platform.support.act', 'platform.support.export'],
-  platform_ops:    ['platform.view', 'platform.export', 'platform.manage', 'platform.support'],
+  platform_admin:  ['platform.admin', 'platform.view', 'platform.finance', 'platform.export', 'platform.manage', 'platform.support', 'platform.staff'],
+  platform_ops:    ['platform.view', 'platform.export', 'platform.manage'],
+  platform_support: ['platform.support'],
   platform_reviewer: ['platform.view', 'platform.finance', 'platform.export'],
   supplier_admin:  [],
 };
@@ -32,15 +33,10 @@ export const ROLE_CAPS = {
 export const ROLE_LABELS = {
   client_admin: 'مدير حساب الشركة', procurement: 'المشتريات', project_manager: 'مدير المشروع',
   fuel_supervisor: 'مشرف الوقود', finance: 'المالية', site_receiver: 'مستلم الموقع',
-  carrier_admin: 'مدير الناقل', dispatcher: 'مسؤول الإسناد', driver: 'سائق', platform_admin: 'إدارة فيول آب', platform_ops: 'العمليات (فيول آب)', platform_reviewer: 'المراجعة (فيول آب)', fuelapp_support: 'أدمن فيول آب (جلسة دعم)', supplier_admin: 'مدير المورد',
+  carrier_admin: 'مدير الناقل', dispatcher: 'مسؤول الإسناد', driver: 'سائق', platform_admin: 'إدارة فيول آب', platform_ops: 'العمليات (فيول آب)', platform_reviewer: 'المراجعة (فيول آب)', fuelapp_support: 'دعم فني فيول آب (داخل حساب العميل)', platform_support: 'موظف دعم فيول آب', supplier_admin: 'مدير المورد',
 };
 
-/**
- * جلسة الدعم: صلاحيات مشاهدة فقط داخل الشركة المختارة، تضاف إليها إجراءات محددة يمنحها الأدمن المخوّل.
- * التصدير صلاحية منفصلة (can_export). الأرصدة والتحويلات المالية وصلاحيات المستخدمين لا تُمنح أبدًا.
- */
-export const SUPPORT_VIEW_CAPS = ['order.view', 'price.view', 'asset.view', 'fueling.view', 'inventory.view', 'report.view', 'finance.view', 'doc.view'];
-export const SUPPORT_GRANTS = { asset_data: { label: 'تصحيح بيانات معدة', caps: ['asset.manage'] } };
+import { capsFor, clean } from './services/supportperms.js';
 
 export function createSession(userId, membershipId) {
   const token = crypto.randomBytes(32).toString('hex');
@@ -72,22 +68,37 @@ export function loadContext(token) {
   };
 }
 
+/**
+ * جلسة الدعم داخل حساب عميل: الشركة المختارة فقط، وصلاحيات تُقرأ في كل طلب من منحة الوصول
+ * (فسحب صلاحية ينعكس فورًا على الجلسة المفتوحة). الحارس في services/support.js يفحص كل إجراء بمفتاحه.
+ */
 function supportContext(s) {
   const sp = q.get('SELECT ss.*, c.name_ar company_name, c.type company_type, c.status company_status FROM support_sessions ss JOIN companies c ON c.id = ss.company_id WHERE ss.id = ?', s.support_id);
   const nowIso = new Date().toISOString();
   if (!sp || sp.ended_at) return null;
-  if (sp.expires_at < nowIso) { q.run("UPDATE support_sessions SET ended_at = expires_at, end_reason = 'انتهت المدة' WHERE id = ? AND ended_at IS NULL", sp.id); return null; }
-  const grants = JSON.parse(sp.grants_json || '[]');
-  // المشاهدة: نفس ما يراه مدير حساب العميل. أي طلب تعديل يمر على حارس الجلسة (services/support.js)
-  // الذي يقصر الصلاحيات على المشاهدة + الإجراءات الممنوحة فقط.
-  const caps = new Set(ROLE_CAPS.client_admin);
-  const writeCaps = new Set([...SUPPORT_VIEW_CAPS, ...grants.flatMap((g) => SUPPORT_GRANTS[g]?.caps || [])]);
+  const close = (why) => { q.run('UPDATE support_sessions SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL', why === 'انتهت المدة' ? sp.expires_at : nowIso, why, sp.id); return null; };
+  if (sp.expires_at < nowIso) return close('انتهت المدة');
+  let perms, branchIds = [], projectIds = [], access = null;
+  if (sp.access_id) {
+    access = q.get('SELECT * FROM support_access WHERE id = ?', sp.access_id);
+    if (!access || access.status !== 'active') return close(access?.status === 'suspended' ? 'أوقف الأدمن الصلاحية' : 'سُحبت الصلاحية');
+    if (access.expires_at && access.expires_at < nowIso) return close('انتهت مدة الصلاحية');
+    if (access.company_id && access.company_id !== sp.company_id) return close('تغير نطاق الصلاحية');
+    perms = clean(JSON.parse(access.perms_json || '[]'));
+    if (access.company_id) { branchIds = JSON.parse(access.branch_ids_json || '[]'); projectIds = JSON.parse(access.project_ids_json || '[]'); }
+  } else perms = clean(JSON.parse(sp.perms_json || '[]'));
+  const scopeProjects = branchIds.length || projectIds.length
+    ? [...new Set([...q.all(`SELECT id FROM projects WHERE company_id = ? AND branch_id IN (${branchIds.map(() => '?').join(',') || "''"})`, sp.company_id, ...branchIds).map((x) => x.id), ...projectIds])] : null;
+  const caps = capsFor(perms);
+  const branches = branchIds.length ? q.all(`SELECT name FROM branches WHERE id IN (${branchIds.map(() => '?').join(',')})`, ...branchIds).map((b) => b.name) : [];
   return {
     token: s.token, userId: s.user_id, userName: s.user_name, email: s.email,
     membershipId: s.membership_id, companyId: sp.company_id, companyType: sp.company_type, companyName: sp.company_name, companyStatus: sp.company_status,
-    role: 'fuelapp_support', scopeProjectId: null, scopeSiteId: null, scopeBranchId: null, scopeProjects: null, scoped: false, inScope: () => true,
-    approvalLimit: null, driverId: null, caps, can: (c) => caps.has(c),
-    supportId: sp.id, writeCaps, support: { id: sp.id, company_id: sp.company_id, company_name: sp.company_name, reason: sp.reason, grants, can_export: !!sp.can_export, started_at: sp.started_at, expires_at: sp.expires_at, admin_name: s.user_name },
+    role: 'fuelapp_support', scopeProjectId: !branchIds.length && projectIds.length === 1 ? projectIds[0] : null, scopeSiteId: null, scopeBranchId: branchIds.length === 1 && !projectIds.length ? branchIds[0] : null,
+    scopeProjects, scoped: !!scopeProjects, inScope: (pid) => !scopeProjects || scopeProjects.includes(pid),
+    approvalLimit: null, driverId: null, caps, can: (c) => caps.has(c), perms: new Set(perms),
+    supportId: sp.id, support: { id: sp.id, company_id: sp.company_id, company_name: sp.company_name, reason: sp.reason, perms, branches, scoped: !!scopeProjects,
+      started_at: sp.started_at, expires_at: sp.expires_at, staff_name: s.user_name, access_id: sp.access_id, by_access: !!access },
   };
 }
 

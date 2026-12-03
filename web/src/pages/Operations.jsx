@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, n, dt, dOnly, today, fail, toast, auth, PRODUCTS, TRIP_TONE } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Alert, Meter, Kpi } from '../ui.jsx';
-import { Title, useMe, can } from '../ctx.jsx';
+import { Title, useMe, can, allow } from '../ctx.jsx';
 import { ExcelLink, BranchProjectFilter, QrPanel } from './AssetTools.jsx';
 
 const go = (to) => (e) => { e?.preventDefault?.(); navigate(to); };
@@ -183,7 +183,7 @@ export function Equipment() {
             <td className="tiny">{a.per_tx_limit_ml ? `عملية ${liters(a.per_tx_limit_ml)}` : ''}{a.daily_limit_ml ? ` · يوم ${liters(a.daily_limit_ml)}` : ''}{!a.per_tx_limit_ml && !a.daily_limit_ml && <span className="muted">بلا حدود</span>}</td>
             <td>{a.flags.map((f) => <div key={f}><Chip tone={f.includes('أعلى') ? 'bad' : 'warn'}>{f}</Chip></div>)}{a.maintenance_due.map((m) => <div key={m.id} className="tiny muted">{m.title}: {m.remaining <= 0 ? `متأخرة ${n(-m.remaining)}` : `باقي ${n(m.remaining)}`}</div>)}</td>
             <td><div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-              {can(me, 'asset.manage') && <button className="btn sm ghost" title="حدود التعبئة" onClick={() => setLimits(a)}><ShieldCheck size={15} /></button>}
+              {can(me, 'asset.manage') && allow(me, 'assets.edit') && <button className="btn sm ghost" title="حدود التعبئة" onClick={() => setLimits(a)}><ShieldCheck size={15} /></button>}
               <button className="btn sm ghost" title="الصيانة" onClick={() => setMaint(a.id)}><Wrench size={15} /></button></div></td>
           </tr>))}</tbody></table></div>{!rows.length && <Empty>لا توجد معدات تطابق الفلتر</Empty>}</Card>
       {limits && <LimitsModal a={limits} onClose={() => setLimits(null)} onDone={() => { setLimits(null); r.reload(); }} />}

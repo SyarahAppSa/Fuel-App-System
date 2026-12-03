@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import '@fontsource-variable/readex-pro';
 import './styles.css';
@@ -38,7 +38,7 @@ import { Team, InviteAccept, WalletPage, UnifiedReport, AdminPayments } from './
 import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
 import { Balances, QrCenter, QrScan } from './pages/AssetTools.jsx';
-import { SupportBar, SupportLog } from './pages/Support.jsx';
+import { SupportBar, SupportLog, SupportStaff, SupportHome } from './pages/Support.jsx';
 
 
 const CLIENT_NAV = [
@@ -96,12 +96,15 @@ const RECEIVER_NAV = [{ grp: 'مستلم الموقع' }, { to: '/', label: 'ر�
 const ADMIN_NAV = [{ grp: 'إدارة فيول آب' }, { to: '/', label: 'مركز التشغيل', icon: LayoutDashboard }, { to: '/admin/search', label: 'الطلبات والرحلات', icon: Route },
   { to: '/admin/companies', label: 'الشركات', icon: Building2 }, { to: '/admin/payments', label: 'المدفوعات وحجوزات أرامكو', icon: Wallet }, { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
   { grp: 'الحوكمة' }, { to: '/admin/approvals', label: 'الاعتماد والوثائق', icon: ShieldCheck, cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق', icon: ClipboardCheck },
+  { to: '/admin/support-staff', label: 'موظفو الدعم وصلاحيات الوصول', icon: KeyRound, cap: 'platform.staff' },
   { to: '/admin/support', label: 'سجل الدخول إلى حسابات العملاء', icon: Headset }];
+const SUPPORT_NAV = [{ grp: 'الدعم الفني' }, { to: '/', label: 'حسابات العملاء', icon: Building2 }];
 
 function routes(me) {
   const t = me.company.type, role = me.role;
+  if (t === 'platform' && role === 'platform_support') return [['/', SupportHome]];
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
-    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
+    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
   if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
@@ -122,7 +125,7 @@ function Shell({ me, reloadMe, openDemo }) {
   const [open, setOpen] = useState(false);
   const [bell, setBell] = useState(false);
   const notes = useApi(bell ? '/notifications' : null, [bell]);
-  const nav = me.company.type === 'platform' ? ADMIN_NAV : me.role === 'driver' ? DRIVER_NAV : me.company.type === 'carrier' ? CARRIER_NAV : me.role === 'site_receiver' ? RECEIVER_NAV : CLIENT_NAV;
+  const nav = me.role === 'platform_support' ? SUPPORT_NAV : me.company.type === 'platform' ? ADMIN_NAV : me.role === 'driver' ? DRIVER_NAV : me.company.type === 'carrier' ? CARRIER_NAV : me.role === 'site_receiver' ? RECEIVER_NAV : CLIENT_NAV;
   const has = (cap) => !cap || (Array.isArray(cap) ? cap : [cap]).some((c) => me.caps.includes(c));
   let page = null, params = {};
   for (const [p, C] of routes(me)) { const m = match(p, path); if (m) { page = C; params = m; break; } }
@@ -162,7 +165,7 @@ function Shell({ me, reloadMe, openDemo }) {
           </div>
         </aside>
         <div className="main">
-          {me.support ? <SupportBar me={me} /> : <div className="rolebar"><UserCog size={18} /><span className="grow">أنت تستخدم حساب {me.role_ar} في {me.company.name}{openDemo && <span className="rb-long"> — وضع العرض: الدخول بلا كلمة مرور</span>}</span><span className="demo-badge" style={{ background: 'rgba(255,255,255,.16)', color: '#fff', borderColor: 'rgba(255,255,255,.25)' }}>بيانات تجريبية</span><button onClick={logout}>خروج</button></div>}
+          {me.support ? <SupportBar me={me} reloadMe={reloadMe} /> : <div className="rolebar"><UserCog size={18} /><span className="grow">أنت تستخدم حساب {me.role_ar} في {me.company.name}{openDemo && <span className="rb-long"> — وضع العرض: الدخول بلا كلمة مرور</span>}</span><span className="demo-badge" style={{ background: 'rgba(255,255,255,.16)', color: '#fff', borderColor: 'rgba(255,255,255,.25)' }}>بيانات تجريبية</span><button onClick={logout}>خروج</button></div>}
           <div className="top">
             <button className="circle-btn menu-btn" onClick={() => setOpen(!open)} aria-label="القائمة"><Menu size={20} /></button>
             <div id="page-title" className="grow" />
@@ -197,6 +200,7 @@ function Shell({ me, reloadMe, openDemo }) {
 
 const PORTALS = {
   '/portal/admin': { email: 'admin@fuelapp.demo', home: '/' },
+  '/portal/support': { email: 'support1@fuelapp.demo', home: '/' },
   '/portal/company': { email: 'client1@fuelapp.demo', home: '/' },
   '/portal/carrier': { email: 'carrier1@fuelapp.demo', home: '/' },
   '/portal/driver': { email: 'driver1@fuelapp.demo', home: '/' },

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Upload, Printer, Download, ArrowLeftRight, Nfc, Gauge, Fuel, Wallet, Clock, Hash, QrCode } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, n, dt, dOnly, fail, toast, auth, PRODUCTS, CATEGORY, VERIFY, TAG_TONE } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Kpi, Alert } from '../ui.jsx';
-import { Title, useMe, can } from '../ctx.jsx';
+import { Title, useMe, can, allow } from '../ctx.jsx';
 import { EquipmentImport, ExcelLink, BranchProjectFilter, QrPanel, BalanceCard, openLabels } from './AssetTools.jsx';
 
 function AssetForm({ org, asset, onClose, onDone }) {
@@ -43,6 +43,7 @@ export function AssetList() {
   const [sel, setSel] = useState({});
   const rows = r.data || [];
   const picked = rows.filter((a) => sel[a.id]);
+  const qrSel = can(me, 'asset.manage') && allow(me, 'qrnfc.issue');
   const printQr = async () => { try { await api('/qr/issue', { method: 'POST', body: { items: picked.map((a) => ({ kind: 'asset', id: a.id })) } }); openLabels(picked.map((a) => ({ kind: 'asset', id: a.id }))); } catch (e) { fail(e); } };
   return (
     <>
@@ -53,19 +54,19 @@ export function AssetList() {
         <select className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option value="">كل التصنيفات</option>{Object.entries(CATEGORY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       </div>
       <div className="row toolbar no-print" style={{ flexWrap: 'wrap' }}>
-        {can(me, 'asset.manage') && <>
+        {can(me, 'asset.manage') && allow(me, 'assets.import') && <>
           <a className="btn" href={`/api/assets/import/template.xlsx?token=${auth.token}`}><Download size={15} /> تحميل نموذج Excel</a>
-          <button className="btn" onClick={() => setModal('import')}><Upload size={15} /> استيراد المعدات من Excel</button>
-          <button className="btn" disabled={!picked.length} onClick={printQr}><QrCode size={15} /> طباعة QR للمحدد ({picked.length})</button></>}
+          <button className="btn" onClick={() => setModal('import')}><Upload size={15} /> استيراد المعدات من Excel</button></>}
+        {qrSel && <button className="btn" disabled={!picked.length} onClick={printQr}><QrCode size={15} /> طباعة QR للمحدد ({picked.length})</button>}
         <div className="grow" />
         <ExcelLink path="/export/assets.xlsx" f={f} />
-        {can(me, 'asset.manage') && <button className="btn primary" onClick={() => setModal('add')}><Plus size={15} /> إضافة معدة</button>}
+        {can(me, 'asset.manage') && allow(me, 'assets.create') && <button className="btn primary" onClick={() => setModal('add')}><Plus size={15} /> إضافة معدة</button>}
       </div>
       <Card flush>{r.loading ? <Spinner /> : !rows.length ? <Empty /> : <div className="tscroll"><table className="t">
-        <thead><tr>{can(me, 'asset.manage') && <th style={{ width: 34 }}><input type="checkbox" checked={picked.length === rows.length} onChange={(e) => setSel(e.target.checked ? Object.fromEntries(rows.map((a) => [a.id, true])) : {})} /></th>}<th>الأصل</th><th>التصنيف</th><th>المشروع / الموقع</th><th>الشريحة</th><th>آخر تزويد</th><th>آخر قراءة</th><th>آخر 30 يومًا</th><th>الرصيد</th><th>الحالة</th></tr></thead>
+        <thead><tr>{qrSel && <th style={{ width: 34 }}><input type="checkbox" checked={picked.length === rows.length} onChange={(e) => setSel(e.target.checked ? Object.fromEntries(rows.map((a) => [a.id, true])) : {})} /></th>}<th>الأصل</th><th>التصنيف</th><th>المشروع / الموقع</th><th>الشريحة</th><th>آخر تزويد</th><th>آخر قراءة</th><th>آخر 30 يومًا</th><th>الرصيد</th><th>الحالة</th></tr></thead>
         <tbody>{rows.map((a) => (
           <tr key={a.id} className="click" onClick={() => navigate('/assets/' + a.id)}>
-            {can(me, 'asset.manage') && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={!!sel[a.id]} onChange={(e) => setSel({ ...sel, [a.id]: e.target.checked })} /></td>}
+            {qrSel && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={!!sel[a.id]} onChange={(e) => setSel({ ...sel, [a.id]: e.target.checked })} /></td>}
             <td><b>{a.code}</b><div className="small muted">{a.name} · {a.plate_or_serial}</div></td>
             <td>{CATEGORY[a.category]}<div className="tiny muted">{PRODUCTS[a.fuel_type]}</div></td>
             <td className="small">{a.project_code}<div className="tiny muted">{a.site_name}</div></td>
@@ -129,8 +130,8 @@ export function AssetReport({ id }) {
             <div className="row no-print">
               <button className="btn sm" onClick={() => print()}><Printer size={14} /> طباعة / PDF</button>
               <ExcelLink sm path="/export/fuelings.xlsx" f={{ asset_id: a.id, ...f }} />
-              {can(me, 'asset.manage') && <button className="btn sm" onClick={() => setModal('move')}><ArrowLeftRight size={14} /> نقل لمشروع</button>}
-              {can(me, 'asset.manage') && <button className="btn sm" onClick={() => setModal('edit')}>تعديل</button>}
+              {can(me, 'asset.manage') && allow(me, 'assets.edit') && <button className="btn sm" onClick={() => setModal('move')}><ArrowLeftRight size={14} /> نقل لمشروع</button>}
+              {can(me, 'asset.manage') && allow(me, 'assets.edit') && <button className="btn sm" onClick={() => setModal('edit')}>تعديل</button>}
             </div>
             <div className="tiny muted">آخر تحديث {dt(r.data.generated_at)}</div>
           </div>

@@ -23,6 +23,17 @@ export function openDb(file = process.env.FUELAPP_DB || path.join(ROOT, 'data', 
 /** ترحيل قواعد البيانات القائمة: أعمدة أُضيفت بعد الإصدار الأول */
 function migrate(d) {
   const cols = (t) => d.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+  // دور «موظف دعم فيول آب»: توسيع قيد الأدوار في جدول العضويات (إعادة بناء الجدول بنفس البيانات)
+  const msql = d.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'memberships'").get()?.sql || '';
+  if (msql && !msql.includes('platform_support')) {
+    d.exec('PRAGMA foreign_keys = OFF');
+    try {
+      d.exec('BEGIN');
+      d.exec(msql.replace(/CREATE TABLE (IF NOT EXISTS )?"?memberships"?/, 'CREATE TABLE memberships_new').replace("'platform_reviewer',", "'platform_reviewer','platform_support',"));
+      d.exec('INSERT INTO memberships_new SELECT * FROM memberships; DROP TABLE memberships; ALTER TABLE memberships_new RENAME TO memberships;');
+      d.exec('COMMIT');
+    } catch (e) { d.exec('ROLLBACK'); throw e; } finally { d.exec('PRAGMA foreign_keys = ON'); }
+  }
   const oc = cols('orders');
   for (const c of ['contract_id', 'contract_rate_id', 'package_id', 'reservation_id', 'quote_request_id']) if (!oc.includes(c)) d.exec(`ALTER TABLE orders ADD COLUMN ${c} TEXT`);
   const sc = cols('sites');
@@ -37,6 +48,7 @@ function migrate(d) {
   for (const c of ['dist_trip_id TEXT', 'receiver_name TEXT', 'receiver_staff_no TEXT']) if (!fc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE fuelings ADD COLUMN ${c}`);
   d.exec('CREATE INDEX IF NOT EXISTS ix_fuelings_dist ON fuelings(dist_trip_id)');
   if (!cols('assets').includes('ref_rate')) d.exec('ALTER TABLE assets ADD COLUMN ref_rate REAL');
+  if (!cols('support_sessions').includes('access_id')) { d.exec('ALTER TABLE support_sessions ADD COLUMN access_id TEXT'); d.exec("ALTER TABLE support_sessions ADD COLUMN perms_json TEXT"); }
   if (!cols('sessions').includes('support_id')) d.exec('ALTER TABLE sessions ADD COLUMN support_id TEXT');
   if (!cols('audit_log').includes('support_id')) d.exec('ALTER TABLE audit_log ADD COLUMN support_id TEXT');
   if (!cols('fuelings').includes('qr_code_id')) d.exec('ALTER TABLE fuelings ADD COLUMN qr_code_id TEXT');

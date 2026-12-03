@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS memberships (
   user_id TEXT NOT NULL REFERENCES users(id),
   company_id TEXT NOT NULL REFERENCES companies(id),
   role TEXT NOT NULL CHECK (role IN ('client_admin','procurement','project_manager','fuel_supervisor','finance',
-                                     'carrier_admin','dispatcher','driver','site_receiver','platform_admin','platform_ops','platform_reviewer','supplier_admin')),
+                                     'carrier_admin','dispatcher','driver','site_receiver','platform_admin','platform_ops','platform_reviewer','platform_support','supplier_admin')),
   scope_project_id TEXT,
   scope_site_id TEXT,
   approval_limit_halalas INTEGER,
@@ -943,3 +943,12 @@ CREATE TABLE IF NOT EXISTS support_events (
   method TEXT, path TEXT, result TEXT NOT NULL CHECK (result IN ('allowed','denied','export')), label TEXT, detail TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_support_events ON support_events(support_id, at);
+
+-- صلاحيات وصول موظفي الدعم للعملاء: كل العملاء، أو شركة محددة، أو فروع/مشاريع داخلها؛ مؤقتة أو مستمرة
+CREATE TABLE IF NOT EXISTS support_access (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, company_id TEXT, branch_ids_json TEXT NOT NULL DEFAULT '[]', project_ids_json TEXT NOT NULL DEFAULT '[]',
+  perms_json TEXT NOT NULL DEFAULT '[]', template TEXT, kind TEXT NOT NULL DEFAULT 'permanent' CHECK (kind IN ('temporary','permanent')), expires_at TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','revoked')), note TEXT,
+  created_by TEXT, created_at TEXT NOT NULL, updated_by TEXT, updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_support_access_user ON support_access(user_id, status);

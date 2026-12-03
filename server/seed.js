@@ -146,6 +146,7 @@ export async function seedDemo({ history = true } = {}) {
   // حسابات المنصة الإضافية والمورد
   member(user('reviewer@fuelapp.demo', 'مراجع المنصة'), 'co_fuelapp', 'platform_reviewer');
   member(user('ops@fuelapp.demo', 'عمليات فيول آب', '0590000001'), 'co_fuelapp', 'platform_ops');
+  member(user('support1@fuelapp.demo', 'سارة القحطاني', '0590000002'), 'co_fuelapp', 'platform_support');
   company('co_sup1', 'supplier', 'شركة إمداد الطاقة (تجريبي)', 'Imdad Energy (Demo)', 'الرياض');
   member(user('supplier1@fuelapp.demo', 'وليد السهلي'), 'co_sup1', 'supplier_admin');
   q.run("INSERT INTO company_documents(id,company_id,doc_type,number,expires_at,status) VALUES (?, 'co_sup1', 'cr', '7001234567', '2027-04-01', 'approved')", uid('cd_'));

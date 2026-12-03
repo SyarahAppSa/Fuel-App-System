@@ -45,6 +45,12 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM dist_trips LIMIT 1')) {
     try { const { seedDistribution } = await import('./seed.js'); seedDistribution(); } catch (e) { console.error('بيانات رحلات التوزيع التجريبية:', e.message); }
   }
+  // نسخة العرض فقط: موظف دعم تجريبي
+  if (q.get("SELECT 1 FROM companies WHERE id = 'co_fuelapp' AND is_demo = 1") && !q.get("SELECT 1 FROM users WHERE email = 'support1@fuelapp.demo'")) {
+    const { DEMO_PASSWORD } = await import('./seed.js');
+    const id = uid('usr_'); q.run('INSERT INTO users(id,name,email,phone,password_hash) VALUES (?,?,?,?,?)', id, 'سارة القحطاني', 'support1@fuelapp.demo', '0590000002', hashPassword(DEMO_PASSWORD));
+    q.run("INSERT INTO memberships(id,user_id,company_id,role) VALUES (?,?, 'co_fuelapp', 'platform_support')", uid('mem_'), id);
+  }
   // نسخة العرض فقط: أرصدة المعدات التجريبية
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM asset_balance_moves LIMIT 1')) {
     try { const { seedBalances } = await import('./seed.js'); seedBalances(); } catch (e) { console.error('أرصدة المعدات التجريبية:', e.message); }
