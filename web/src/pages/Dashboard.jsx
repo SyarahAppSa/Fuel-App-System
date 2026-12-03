@@ -1,20 +1,57 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Fuel, Droplets, Container, Wallet, Clock, AlertTriangle, ArrowLeft, Building2, MapPin, Tractor, Nfc, Truck, Users, FilePlus2,
-  ClipboardList, Link2, Calendar, Gauge, PackageCheck,
+  ClipboardList, Link2, Calendar, Gauge, PackageCheck, ChevronLeft, Crown,
 } from 'lucide-react';
 import { useApi, navigate, liters, sar, n, dt, ago, EXC_TYPE, CATEGORY } from '../lib.js';
 import { Card, Kpi, Bars, TankGauge, Meter, Spinner, Empty, Donut, SERIES } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
-import { Briefing } from './Operations.jsx';
 
 const RENEWAL = '2026-12-30T23:59:59+03:00';
-function Countdown() {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
-  const ms = Math.max(0, new Date(RENEWAL) - now);
-  const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
-  return <div className="count"><b className="num">{d}</b> <span>يوم</span> | <b className="num">{h}</b> <span>ساعات</span> | <b className="num">{m}</b> <span>دقيقة</span></div>;
+const firstName = (name) => name.split(' ').find((w) => !w.endsWith('.') && !['م', 'د', 'أ'].includes(w)) || name;
+
+/** بطاقة مؤشر موحّدة */
+function Stat({ icon: I, label, value, unit, foot, onClick, primary, tone }) {
+  return (
+    <button type="button" className={'dk' + (primary ? ' primary' : '') + (tone ? ' ' + tone : '')} onClick={onClick}>
+      <div className="dk-top"><span className="dk-ic"><I size={19} /></span><span className="dk-lbl">{label}</span></div>
+      <div className="dk-val">{value}{unit && <small>{unit}</small>}</div>
+      {foot && <div className="dk-foot">{foot}</div>}
+    </button>
+  );
+}
+
+/** «يحتاج انتباهك»: الملخص اليومي + التنبيهات في قائمة واحدة مرتبة حسب الأهمية */
+function Attention({ items }) {
+  const order = { bad: 0, warn: 1, info: 2 };
+  const list = [...items].sort((a, b) => order[a.tone] - order[b.tone]);
+  const urgent = list.filter((i) => i.tone !== 'info').length;
+  return (
+    <div className="card att">
+      <div className="att-head"><b>يحتاج انتباهك</b><span className={'att-count ' + (list.some((i) => i.tone === 'bad') ? 'bad' : urgent ? 'warn' : 'good')}>{urgent ? `${urgent} بند` : 'لا شيء عاجل'}</span></div>
+      {!list.length ? <div className="empty">كل شيء على ما يرام.</div> : <div className="att-list">{list.map((i, k) => (
+        <a key={k} href={i.link} className={'att-row ' + i.tone} onClick={(e) => { e.preventDefault(); navigate(i.link); }}>
+          <span className="att-dot" />
+          <span className="grow"><span className="att-t">{i.title}</span>{i.detail && <span className="att-d">{i.detail}</span>}</span>
+          <ChevronLeft size={16} className="muted" />
+        </a>))}</div>}
+    </div>
+  );
+}
+
+function Plan() {
+  const days = Math.max(0, Math.ceil((new Date(RENEWAL) - Date.now()) / 864e5));
+  const pct = Math.min(100, Math.max(0, 100 - (days / 365) * 100));
+  return (
+    <div className="card plan-card">
+      <div className="pc-top"><Crown size={18} /><b>الاشتراك</b><span className="pc-tag">تشغيل تجريبي</span></div>
+      <div className="pc-name">باقة فيول آب للشركات</div>
+      <div className="pc-sub">لوحة إدارة الوقود · سوق النقل · شرائح NFC</div>
+      <div className="pc-bar"><i style={{ width: pct + '%' }} /></div>
+      <div className="pc-row"><span>التجديد <b className="num">30/12/2026</b></span><span><b className="num">{days}</b> يومًا متبقيًا</span></div>
+      <button className="btn sm" onClick={() => navigate('/contracts')}>إدارة الاشتراك</button>
+    </div>
+  );
 }
 
 export default function Dashboard() {
@@ -23,6 +60,7 @@ export default function Dashboard() {
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const { data: d, loading } = useApi('/dashboard?' + qs, [qs]);
   const org = useApi('/org');
+  const brief = useApi('/briefing').data;
   if (loading && !d) return <Spinner />;
   if (!d) return null;
   const days = [];
@@ -35,86 +73,61 @@ export default function Dashboard() {
   const totalBalance = d.stock_ml + d.direct_balance_ml;
   const projects = d.by_project.filter((p) => p.ml > 0);
   const donut = projects.map((p, i) => ({ key: p.id, label: p.code, value: p.ml, color: SERIES[i % SERIES.length] }));
-  const lowTanks = d.tanks.filter((t) => d.low_tanks.includes(t.id));
   const spendTotal = money ? (money.fuel_halalas == null ? null : money.transport_halalas + money.fuel_halalas) : null;
+  const attention = [
+    ...(d.needs_carrier || []).map((o) => ({ tone: 'bad', title: `الطلب ${o.number} يحتاج ناقلًا آخر`, detail: 'اعتذر الناقل أو انتهت مهلة الرد', link: '/orders/new?reoffer=' + o.id })),
+    ...(brief?.items || []),
+  ];
+  const greeting = brief?.greeting || 'مرحبًا';
+  const quick = [
+    can(me, 'order.create') && ['/orders/new', FilePlus2, 'طلب نقل جديد'], can(me, 'fueling.create') && ['/fuel', Fuel, 'جلسة تزويد'],
+    can(me, 'nfc.manage') && ['/nfc', Link2, 'ربط شريحة'], can(me, 'inventory.view') && ['/tanks', ClipboardList, 'جرد الخزانات'],
+    can(me, 'report.view') && ['/reports', Gauge, 'التقارير'], can(me, 'asset.view') && ['/assets', Tractor, 'المعدات'],
+    can(me, 'exception.decide') && ['/approvals', AlertTriangle, 'الموافقات'], can(me, 'team.manage') && ['/team', Users, 'المستخدمون'],
+  ].filter(Boolean);
   return (
     <>
       <Title sub={`آخر تحديث ${dt(d.generated_at)}`}>لوحة التحكم</Title>
-      <div className="stack" style={{ gap: 18 }}>
-        <Briefing />
-        {/* الباقة */}
-        <div className="plan">
+      <div className="stack" style={{ gap: 20 }}>
+        {/* الترحيب والفترة */}
+        <div className="dash-head">
           <div className="grow">
-            <h2>باقة فيول آب للشركات — التشغيل التجريبي</h2>
-            <div className="renew">تاريخ تجديد الاشتراك: <span className="num">30/12/2026</span> · لوحة إدارة الوقود + سوق النقل + شرائح NFC</div>
+            <h2>{greeting}، {firstName(me.user.name)}</h2>
+            <div className="muted small">{me.company.name} · {me.role_ar}</div>
           </div>
-          <Countdown />
-          <button className="btn" onClick={() => navigate('/contracts')}>ترقية الاشتراك</button>
-        </div>
-
-        {/* بطاقة الرصيد */}
-        <div className="balance">
-          <div className="main-bal" style={{ cursor: 'pointer' }} onClick={() => navigate('/tanks')}>
-            <div className="bub"><Droplets size={32} /></div>
-            <div><div className="lbl">الرصيد الإجمالي للوقود</div><div className="big"><span className="num">{liters(totalBalance)}</span><small>لتر</small></div>
-              <div className="tiny" style={{ color: 'var(--on-dark-soft)' }}>خزانات + دفعات تزويد مباشر</div></div>
-          </div>
-          <div className="col">
-            <div className="sub" onClick={() => navigate('/tanks')}><div className="bub sm"><Container size={24} /></div><div><div className="t">مخزون الخزانات</div><div className="mid"><span className="num">{liters(d.stock_ml)}</span><small>لتر</small></div></div></div>
-            <div className="sub" onClick={() => navigate('/fuel')}><div className="bub sm"><Truck size={24} /></div><div><div className="t">دفعات التزويد المباشر</div><div className="mid"><span className="num">{liters(d.direct_balance_ml)}</span><small>لتر</small></div></div></div>
-          </div>
-          <div className="col">
-            <div className="sub" onClick={() => navigate('/fuel/log')}><div className="bub sm"><Fuel size={24} /></div><div><div className="t">المصروف آخر 30 يومًا</div><div className="mid"><span className="num">{liters(d.month_issued_ml)}</span><small>لتر</small></div></div></div>
-          </div>
-          <div className="col">
-            <div className="sub" onClick={() => navigate('/reports?tab=cycle')}><div className="bub sm"><PackageCheck size={24} /></div><div><div className="t">المستلم في الفترة</div><div className="mid"><span className="num">{liters(d.received_ml)}</span><small>لتر</small></div></div></div>
-            <div className="sub" onClick={() => navigate('/reports?tab=cycle')}><div className="bub sm"><Wallet size={24} /></div><div><div className="t">الإنفاق (نقل + وقود)</div>
-              <div className="mid">{money ? (spendTotal == null ? <span style={{ fontSize: 15 }}>غير متوفر كاملًا</span> : <><span className="num">{sar(spendTotal)}</span><small>ر.س</small></>) : <span style={{ fontSize: 15 }}>غير متاح لدورك</span>}</div></div></div>
+          <div className="dash-filters">
+            <label className="pick"><Calendar size={15} /><span className="small muted">من</span><input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+            <label className="pick"><Calendar size={15} /><span className="small muted">إلى</span><input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+            {!me.scope_project_id && <label className="pick"><Building2 size={15} /><select value={f.project_id} onChange={(e) => setF({ ...f, project_id: e.target.value })}>
+              <option value="">كل المشاريع</option>{(org.data?.projects || []).map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}</select></label>}
           </div>
         </div>
 
-        {/* الفترة */}
-        <div className="ranges">
-          <label className="pick"><Calendar size={16} /><span className="small muted">من</span><input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
-          <b className="muted">إلى</b>
-          <label className="pick"><Calendar size={16} /><span className="small muted">إلى</span><input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
-          {!me.scope_project_id && <label className="pick"><Building2 size={16} /><select value={f.project_id} onChange={(e) => setF({ ...f, project_id: e.target.value })}>
-            <option value="">كل المشاريع</option>{(org.data?.projects || []).map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}</select></label>}
+        {/* الوقود والمال */}
+        <div className="dash-kpis">
+          <Stat primary icon={Droplets} label="الرصيد الإجمالي للوقود" value={<span className="num">{liters(totalBalance)}</span>} unit="لتر" foot={`خزانات ${liters(d.stock_ml)} · تزويد مباشر ${liters(d.direct_balance_ml)}`} onClick={() => navigate('/tanks')} />
+          <Stat icon={Fuel} label="المصروف آخر 30 يومًا" value={<span className="num">{liters(d.month_issued_ml)}</span>} unit="لتر" foot={`${n(d.issued_count)} عملية تزويد في الفترة`} onClick={() => navigate('/fuel/log')} />
+          <Stat icon={PackageCheck} label="المستلم في الفترة" value={<span className="num">{liters(d.received_ml)}</span>} unit="لتر" foot="من رحلات النقل المؤكدة" onClick={() => navigate('/reports?tab=cycle')} />
+          <Stat icon={Wallet} label="الإنفاق (نقل + وقود)" value={money ? (spendTotal == null ? 'غير متوفر كاملًا' : <span className="num">{sar(spendTotal)}</span>) : 'غير متاح لدورك'} unit={money && spendTotal != null ? 'ر.س' : null} foot="خلال الفترة المحددة" onClick={() => navigate('/reports?tab=cycle')} />
+        </div>
+        {/* التشغيل */}
+        <div className="dash-kpis">
+          <Stat icon={Truck} label="رحلات قيد التنفيذ" value={d.counts.active_trips} foot={d.trips_by_status.map((x) => `${x.label} ${x.n}`).slice(0, 2).join(' · ') || '—'} onClick={() => navigate('/trips')} />
+          <Stat icon={Clock} label="التسليم في الموعد" value={d.on_time.pct == null ? '—' : <span className="num">{d.on_time.pct}٪</span>} foot={d.on_time.pct == null ? 'بيانات غير كافية' : `${d.on_time.on_time} من ${d.on_time.counted} رحلة`} onClick={() => navigate('/trips')} />
+          <Stat icon={Tractor} label="المعدات والمركبات النشطة" value={d.counts.assets} foot={`${d.counts.active_tags} بشريحة NFC · ${d.counts.projects} مشاريع`} onClick={() => navigate('/assets')} />
+          <Stat icon={AlertTriangle} label="عمليات معلّقة" value={pending} tone={pending ? 'warn' : ''} foot={pending ? 'استثناءات وتأكيدات بانتظار إجراء' : 'لا شيء معلّق'} onClick={() => navigate('/approvals')} />
         </div>
 
-        {/* التنبيهات */}
-        {(lowTanks.length > 0 || pending > 0 || d.needs_carrier?.length > 0) && (
-          <div className="alerts">
-            {(d.needs_carrier || []).map((o) => <div key={o.id} className="al bad" onClick={() => navigate('/orders/new?reoffer=' + o.id)}><Truck size={15} /> الطلب {o.number}: اعتذر الناقل أو انتهت مهلته — اختر ناقلًا آخر</div>)}
-            {lowTanks.map((t) => <div key={t.id} className="al warn" onClick={() => navigate('/tanks/' + t.id)}><AlertTriangle size={15} /> الخزان {t.code} تحت حد إعادة الطلب — اطلب نقلًا</div>)}
-            {d.awaiting_receipt_confirmation > 0 && <div className="al warn" onClick={() => navigate('/trips?status=delivered')}><PackageCheck size={15} /> {d.awaiting_receipt_confirmation} تسليم بانتظار تأكيد الاستلام</div>}
-            {d.open_exceptions.map((e) => <div key={e.type} className="al bad" onClick={() => navigate('/approvals')}><AlertTriangle size={15} /> {e.n} {EXC_TYPE[e.type] || e.type} بانتظار القرار</div>)}
+        {/* الانتباه + الإجراءات والاشتراك */}
+        <div className="dash-main">
+          <Attention items={attention} />
+          <div className="stack" style={{ gap: 16 }}>
+            <div className="card qa-card"><b>إجراءات سريعة</b>
+              <div className="qa2">{quick.map(([to, I, l]) => <button key={to} onClick={() => navigate(to)}><I size={18} /><span>{l}</span></button>)}</div>
+            </div>
+            <Plan />
           </div>
-        )}
-
-        {/* المؤشرات */}
-        <div className="grid g3">
-          <Kpi icon={Building2} label="عدد المشاريع" value={d.counts.projects} foot={`${d.counts.sites} موقع تسليم`} onClick={() => navigate('/projects')} />
-          <Kpi icon={Tractor} label="المعدات والمركبات النشطة" value={d.counts.assets} foot={`${d.counts.active_tags} بشريحة NFC نشطة`} onClick={() => navigate('/assets')} />
-          <Kpi icon={Fuel} label="عمليات التزويد" value={n(d.issued_count)} foot={`${liters(d.issued_ml)} لتر في الفترة`} onClick={() => navigate('/fuel/log')} />
-          <Kpi icon={Truck} label="رحلات قيد التنفيذ" value={d.counts.active_trips} foot={d.trips_by_status.map((s) => `${s.label} ${s.n}`).slice(0, 3).join(' · ')} onClick={() => navigate('/trips')} />
-          <Kpi icon={Clock} label="التسليم في الموعد" value={d.on_time.pct == null ? 'بيانات غير كافية' : d.on_time.pct + '%'} foot={`${d.on_time.on_time} من ${d.on_time.counted} رحلة ذات نافذة مسجلة`} onClick={() => navigate('/trips')} />
-          <Kpi icon={AlertTriangle} label="عمليات معلّقة" value={pending} tone={pending ? 'warn' : undefined} foot={pending ? 'استثناءات وتأكيدات بانتظار إجراء' : 'لا شيء معلق'} onClick={() => navigate('/approvals')} />
         </div>
-
-        {/* إجراءات سريعة */}
-        <Card title="إجراءات سريعة">
-          <div className="qa">
-            {can(me, 'order.create') && <button onClick={() => navigate('/orders/new')}><i><FilePlus2 size={20} /></i>طلب نقل جديد</button>}
-            {can(me, 'fueling.create') && <button onClick={() => navigate('/fuel')}><i><Fuel size={20} /></i>جلسة تزويد NFC</button>}
-            {can(me, 'nfc.manage') && <button onClick={() => navigate('/nfc')}><i><Link2 size={20} /></i>ربط شريحة بمعدة</button>}
-            {can(me, 'inventory.view') && <button onClick={() => navigate('/tanks')}><i><ClipboardList size={20} /></i>جرد الخزانات</button>}
-            {can(me, 'report.view') && <button onClick={() => navigate('/reports')}><i><Gauge size={20} /></i>التقارير</button>}
-            {can(me, 'asset.view') && <button onClick={() => navigate('/assets')}><i><Tractor size={20} /></i>المعدات</button>}
-            {can(me, 'exception.decide') && <button onClick={() => navigate('/approvals')}><i><AlertTriangle size={20} /></i>الموافقات</button>}
-            {can(me, 'org.manage') && <button onClick={() => navigate('/settings')}><i><Users size={20} /></i>المستخدمون</button>}
-          </div>
-        </Card>
 
         {/* الرسوم */}
         <div className="grid g2">
