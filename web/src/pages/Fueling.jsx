@@ -5,6 +5,9 @@ import { Card, Chip, Spinner, Empty, Field, NfcReader, Alert, Modal } from '../u
 import { Title, useMe, can } from '../ctx.jsx';
 import * as outbox from '../outbox.js';
 import { SourceChain } from './Assets.jsx';
+import { ExcelLink, BranchProjectFilter } from './AssetTools.jsx';
+import { query } from '../lib.js';
+const qrToken = (v) => { const s = String(v || '').trim(); const m = s.match(/\/q\/([A-Za-z0-9_-]+)/); return m ? m[1] : s; };
 
 export function SyncBar({ scope }) {
   const [items, setItems] = useState(outbox.items());
@@ -37,6 +40,13 @@ export function FuelSession() {
   const [receipt, setReceipt] = useState(null);
   const [busy, setBusy] = useState(false);
   const op = useMemo(() => opId(), [read, alt]);
+  const [pendingQr, setPendingQr] = useState(() => query().qr || null);
+  const [qrInput, setQrInput] = useState('');
+  const wantSource = useMemo(() => (query().source || '').split(':'), []);
+  useEffect(() => { // ?source=tank:ID من مسح QR الخزان
+    if (!src && wantSource[1] && sources.data) { const s = sources.data.find((x) => x.type === wantSource[0] && x.id === wantSource[1]); if (s) setSrc(s); else if (site) setSite(''); }
+  }, [sources.data]);
+  useEffect(() => { if (src && pendingQr && !read) { const p = { verification: 'qr', qr_token: pendingQr }; setRead(p); check(p); setPendingQr(null); } }, [src, pendingQr]);
   useEffect(() => { try { localStorage.setItem('hj_site', site); } catch {} }, [site]);
 
   async function check(payload) {
@@ -101,16 +111,19 @@ export function FuelSession() {
               </label>))}</div>
           )}
         </Card>
+        {pendingQr && !src && <Alert tone="info">تم مسح رمز QR للمعدة — اختر مصدر الوقود لإكمال التزويد.</Alert>}
         {src && !read && (
           <Card title="2. تعريف المعدة">
             <NfcReader onRead={onTag} demoTags={demoTags} />
             {(settings.allow_qr !== false || settings.allow_manual !== false) && (
               <div className="mt"><button className="btn sm ghost" onClick={() => setAlt(alt ? null : 'manual')}><KeyRound size={14} /> الشريحة تالفة أو مفقودة؟ تحقق بديل</button>
                 {alt && <div className="row mt">
-                  <select className="input" style={{ maxWidth: 140 }} value={alt} onChange={(e) => setAlt(e.target.value)}>{settings.allow_qr !== false && <option value="qr">QR احتياطي</option>}{settings.allow_manual !== false && <option value="manual">مرجع الأصل يدويًا</option>}</select>
-                  <select className="input grow" defaultValue="" onChange={(e) => e.target.value && onAlt(e.target.value, alt)}><option value="">اختر الأصل…</option>{(assets.data || []).map((x) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}</select>
+                  <select className="input" style={{ maxWidth: 160 }} value={alt} onChange={(e) => setAlt(e.target.value)}>{settings.allow_qr !== false && <option value="qr">رمز QR للمعدة</option>}{settings.allow_manual !== false && <option value="manual">مرجع الأصل يدويًا</option>}</select>
+                  {alt === 'qr' ? <><input className="input grow" placeholder="امسح الملصق بكاميرا الجوال أو الصق الرابط / الرمز" value={qrInput} onChange={(e) => setQrInput(e.target.value)} />
+                    <button className="btn" disabled={!qrInput} onClick={() => { const p = { verification: 'qr', qr_token: qrToken(qrInput) }; setRead(p); check(p); }}>تحقق</button></>
+                    : <select className="input grow" defaultValue="" onChange={(e) => e.target.value && onAlt(e.target.value, alt)}><option value="">اختر الأصل…</option>{(assets.data || []).map((x) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}</select>}
                 </div>}
-                {alt && <div className="tiny muted" style={{ marginTop: 6 }}>تُسجل العملية كتحقق بديل وتظهر في تقرير الاستثناءات، وتخضع للصلاحيات والسقوف نفسها.</div>}
+                {alt && <div className="tiny muted" style={{ marginTop: 6 }}>{alt === 'qr' ? 'رمز QR الصادر من النظام يُسجل كطريقة تحقق QR. الرمز المعطّل يُرفض.' : 'الإدخال اليدوي يُسجل كتحقق بديل ويظهر في تقرير الاستثناءات، ويخضع للصلاحيات والسقوف نفسها.'}</div>}
               </div>)}
           </Card>
         )}
@@ -120,8 +133,8 @@ export function FuelSession() {
             {a && (
               <div className="asset-card mb">
                 <div className="row"><div className="grow"><div className="muted tiny">{CATEGORY[a.category]} · {PRODUCTS[a.fuel_type]}</div><b style={{ fontSize: 18 }}>{a.code} — {a.name}</b><div className="muted small">{a.project_code} {a.project_name} · {a.site_name} · {a.cost_center_code}</div></div>
-                  {auth_.tag && <Chip tone={auth_.tag.status === 'active' ? 'good' : 'bad'}>{auth_.tag.display_no} · {auth_.tag.status_ar}</Chip>}{read?.verification !== 'nfc' && <Chip tone="warn">{VERIFY[read.verification]}</Chip>}</div>
-                <div className="tiny muted mt" style={{ marginTop: 6 }}>سقف العملية {liters(a.per_tx_limit_ml)} · اليومي {liters(a.daily_limit_ml)} لتر</div>
+                  {auth_.tag && <Chip tone={auth_.tag.status === 'active' ? 'good' : 'bad'}>{auth_.tag.display_no} · {auth_.tag.status_ar}</Chip>}{read?.verification !== 'nfc' && <Chip tone={read?.qr_token ? 'good' : 'warn'}>{read?.qr_token ? 'QR' : VERIFY[read.verification]}</Chip>}</div>
+                <div className="tiny muted mt" style={{ marginTop: 6 }}>سقف العملية {liters(a.per_tx_limit_ml)} · اليومي {liters(a.daily_limit_ml)} لتر{a.balance_ml != null && <> · رصيد المعدة <b>{liters(a.balance_ml, 1)}</b> لتر</>}</div>
               </div>
             )}
             {auth_.reasons.length > 0 && <Alert tone="bad"><b>رُفض التفويض</b><ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{auth_.reasons.map((r, i) => <li key={i}>{r.msg}</li>)}</ul></Alert>}
@@ -150,37 +163,41 @@ export function FuelSession() {
 export function FuelLog() {
   const me = useMe();
   const org = useApi('/org').data;
-  const [f, setF] = useState({ from: '', to: '', project_id: '', site_id: '', tank_id: '', verification: '', status: '' });
+  const [f, setF] = useState({ from: '', to: '', branch_id: '', project_id: '', site_id: '', tank_id: '', verification: '', status: '' });
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const r = useApi('/fuelings?' + qs, [qs]);
-  const sum = (r.data || []).filter((x) => x.status === 'approved').reduce((s, x) => s + x.quantity_ml, 0);
+  const sm = useApi('/fuelings/summary?' + qs, [qs]).data;
   return (
     <>
-      <Title sub="سجل التزويد وعمليات NFC">سجل التزويد</Title>
+      <Title sub="سجل التزويد وعمليات NFC وQR">سجل التزويد</Title>
       <div className="filters">
-        <input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} title="من" />
-        <input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} title="إلى" />
-        <select className="input" value={f.project_id} onChange={(e) => setF({ ...f, project_id: e.target.value })}><option value="">كل المشاريع</option>{org?.projects.map((p) => <option key={p.id} value={p.id}>{p.code}</option>)}</select>
+        <label className="field"><span>من</span><input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+        <label className="field"><span>إلى</span><input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+        <BranchProjectFilter f={f} setF={setF} org={org} me={me} />
         <select className="input" value={f.site_id} onChange={(e) => setF({ ...f, site_id: e.target.value })}><option value="">كل المواقع</option>{org?.sites.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <select className="input" value={f.tank_id} onChange={(e) => setF({ ...f, tank_id: e.target.value })}><option value="">كل الخزانات</option>{org?.tanks.map((p) => <option key={p.id} value={p.id}>{p.code}</option>)}</select>
         <select className="input" value={f.verification} onChange={(e) => setF({ ...f, verification: e.target.value })}><option value="">كل طرق التحقق</option>{Object.entries(VERIFY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <div className="grow" />
-        <a className="btn" href={`/api/reports/fuelings.xlsx?${qs}&token=${auth.token}`}><Download size={15} /> تصدير Excel</a><a className="btn ghost" href={`/api/reports/fuelings.csv?${qs}&token=${auth.token}`}>CSV</a>
+      </div>
+      <div className="row toolbar no-print"><div className="grow" />
+        <ExcelLink path="/export/fuelings.xlsx" f={f} /><a className="btn ghost" href={`/api/reports/fuelings.csv?${qs}&token=${auth.token}`}>CSV</a>
         {can(me, 'fueling.create') && <button className="btn primary" onClick={() => navigate('/fuel')}><Fuel size={15} /> جلسة تزويد</button>}
       </div>
-      <Card flush title={`${r.data?.length ?? 0} عملية · ${liters(sum)} لتر معتمد`}>{r.loading ? <Spinner /> : !r.data.length ? <Empty /> : <div className="tscroll"><table className="t">
-        <thead><tr><th>العملية</th><th>الوقت</th><th>الأصل</th><th>الشريحة / التحقق</th><th>اللترات</th>{can(me, 'price.view') && <th>التكلفة</th>}<th>المصدر</th><th>المشروع</th><th>العداد</th><th>المشغّل</th><th>الحالة</th></tr></thead>
+      <Card flush title={sm ? <span data-summary-count={sm.count} data-summary-ml={sm.liters_ml}>{n(sm.count)} عملية · {liters(sm.liters_ml, 1)} لتر معتمد{sm.by_verification && <span className="small muted"> · NFC {sm.by_verification.NFC} · QR {sm.by_verification.QR + sm.by_verification['QR بديل']} · يدوي {sm.by_verification['يدوي']}</span>}</span> : '…'}>
+        {r.loading ? <Spinner /> : !r.data.length ? <Empty /> : <div className="tscroll"><table className="t">
+        <thead><tr><th>العملية</th><th>الوقت</th><th>الأصل</th><th>الشريحة / التحقق</th><th>اللترات</th>{can(me, 'price.view') && <th>التكلفة</th>}<th>المصدر</th><th>الفرع / المشروع</th><th>العداد</th><th>المشغّل</th><th>الحالة</th></tr></thead>
         <tbody>{r.data.map((x) => (
           <tr key={x.id} className="click" onClick={() => navigate('/fuelings/' + x.id)}>
             <td className="num"><b>{x.number}</b></td><td className="small">{dt(x.created_at)}</td>
             <td><b>{x.asset_code}</b><div className="tiny muted">{x.asset_name}</div></td>
-            <td className="small">{x.tag_display_no || '—'} <Chip tone={x.verification === 'nfc' ? 'good' : 'warn'}>{VERIFY[x.verification]}</Chip></td>
+            <td className="small">{x.tag_display_no || '—'} <Chip tone={x.verification === 'nfc' || x.verification_ar === 'QR' ? 'good' : 'warn'}>{x.verification_ar || VERIFY[x.verification]}</Chip></td>
             <td className="num"><b>{liters(x.quantity_ml, 1)}</b></td>
             {can(me, 'price.view') && <td className="num small">{x.cost_halalas == null ? <Chip tone="warn">غير متوفرة</Chip> : sar(x.cost_halalas)}</td>}
             <td className="small">{x.source_type === 'tank' ? `خزان ${x.tank_code}` : <>مباشر · {x.trip_number}</>}</td>
-            <td className="small">{x.project_code}</td><td className="num small">{x.meter_value ?? '—'}</td><td className="small">{x.operator_name}</td>
+            <td className="small">{x.branch_name}<div className="tiny muted">{x.project_code}</div></td><td className="num small">{x.meter_value ?? '—'}</td><td className="small">{x.operator_name}</td>
             <td><Chip tone={{ approved: 'good', rejected: 'bad', draft: 'warn' }[x.status]}>{{ approved: 'معتمدة', rejected: 'مرفوضة', draft: 'مسودة', reversed: 'معكوسة' }[x.status]}</Chip>{x.corrects_number && <div className="tiny muted">تصحيح {x.corrects_number}</div>}</td>
-          </tr>))}</tbody></table></div>}</Card>
+          </tr>))}</tbody></table></div>}
+        {sm && r.data && sm.count > r.data.length && <div className="tiny muted" style={{ padding: 10 }}>يعرض أحدث {r.data.length} عملية من {n(sm.count)} — الملخص أعلاه وملف Excel يشملان كل العمليات المطابقة للفلاتر.</div>}
+      </Card>
     </>
   );
 }
@@ -205,7 +222,7 @@ export function FuelingDetail({ id }) {
             <dt>الكمية</dt><dd><span className="num">{liters(x.quantity_ml, 3)}</span> لتر · {({ manual: 'تقدير يدوي', pump_meter: 'عداد المضخة', tank_dip: 'قياس الخزان', correction: 'تصحيح' })[x.measure_source] || x.measure_source}</dd>
             <dt>نوع الوقود</dt><dd>{PRODUCTS[x.product]}</dd>
             {can(me, 'price.view') && <><dt>التكلفة</dt><dd className="num">{x.cost_halalas == null ? 'غير متوفرة' : sar(x.cost_halalas) + ' ر.س'}</dd></>}
-            <dt>التحقق</dt><dd>{VERIFY[x.verification]} {x.tag_display_no}</dd>
+            <dt>التحقق</dt><dd>{x.verification_ar || VERIFY[x.verification]} {x.tag_display_no}</dd>
             <dt>العداد</dt><dd className="num">{x.meter_value ?? '—'} {x.meter_unit}</dd>
             <dt>المصدر</dt><dd>{x.source_type === 'tank' ? `خزان ${x.tank_code}` : `تزويد مباشر من رحلة ${x.trip_number}`}</dd>
             {x.trip_number && <><dt>الرحلة / الطلب</dt><dd>{x.trip_number} · {x.order_number} · مستند {x.doc_number}</dd></>}

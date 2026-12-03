@@ -895,3 +895,38 @@ CREATE TABLE IF NOT EXISTS dist_trips (
   note TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- ===== رموز QR للمعدات والخزانات =====
+CREATE TABLE IF NOT EXISTS qr_codes (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  kind TEXT NOT NULL CHECK (kind IN ('asset','tank')),
+  ref_id TEXT NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled')),
+  issued_by TEXT, issued_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  disabled_by TEXT, disabled_at TEXT, disable_reason TEXT,
+  prints INTEGER NOT NULL DEFAULT 0, last_printed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_qr_ref ON qr_codes(kind, ref_id, status);
+
+-- ===== أرصدة المعدات (لترات مخصصة لكل معدة) =====
+CREATE TABLE IF NOT EXISTS asset_balance_moves (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  asset_id TEXT NOT NULL REFERENCES assets(id),
+  kind TEXT NOT NULL CHECK (kind IN ('set','import','fueling','correction')),
+  before_ml INTEGER, after_ml INTEGER, delta_ml INTEGER NOT NULL,
+  reason TEXT, ref_id TEXT, batch_id TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_abm_asset ON asset_balance_moves(asset_id, created_at);
+-- رصيد الفرع أو الشركة الذي تُوزّع منه أرصدة المعدات (اختياري؛ branch_id = '' يعني الشركة)
+CREATE TABLE IF NOT EXISTS balance_pools (
+  company_id TEXT NOT NULL REFERENCES companies(id),
+  branch_id TEXT NOT NULL DEFAULT '',
+  pool_ml INTEGER NOT NULL CHECK (pool_ml >= 0),
+  updated_by TEXT, updated_at TEXT,
+  PRIMARY KEY (company_id, branch_id)
+);

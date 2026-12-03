@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { q, tx, uid, now, nextNumber, audit, notify, HttpError, L, ML } from '../db.js';
 import { tankBalance, batchBalance } from './inventory.js';
 import { openException } from './trips.js';
+import * as QR from './qr.js';
+import * as Bal from './balances.js';
 
 export const TAG_STATUS_AR = {
   in_custody: 'في العهدة', pending_activation: 'بانتظار التفعيل', active: 'نشطة', suspended: 'موقوفة',
@@ -136,10 +138,10 @@ export function resolveSource(ctx, source_type, source_id) {
 /**
  * يعيد بطاقة الأصل ونتيجة التحقق. لا يكشف بيانات الأصل لشريحة لا تخص الشركة.
  */
-export function authorize(ctx, { uid: tagUid, asset_id, verification = 'nfc', source_type, source_id, quantity_liters, meter_value, at }) {
+export function authorize(ctx, { uid: tagUid, asset_id, qr_token, verification = 'nfc', source_type, source_id, quantity_liters, meter_value, at }) {
   const reasons = [], warnings = [];
   const settings = companySettings(ctx.companyId);
-  let tag = null, asset = null;
+  let tag = null, asset = null, qrCode = null;
   if (verification === 'nfc') {
     tag = q.get('SELECT * FROM nfc_tags WHERE uid = ? AND company_id = ?', String(tagUid || '').toUpperCase(), ctx.companyId);
     if (!tag) {
@@ -150,6 +152,10 @@ export function authorize(ctx, { uid: tagUid, asset_id, verification = 'nfc', so
     if (tag.status !== 'active') reasons.push({ code: 'tag_' + tag.status, msg: `الشريحة ${TAG_STATUS_AR[tag.status]}` });
     asset = tag.asset_id ? q.get('SELECT * FROM assets WHERE id = ?', tag.asset_id) : null;
     if (!asset) reasons.push({ code: 'tag_unbound', msg: 'الشريحة غير مرتبطة بأصل' });
+  } else if (verification === 'qr' && qr_token) {
+    // رمز QR صادر من النظام للمعدة: تحقق موثّق مثل NFC (لا يُفتح استثناء)
+    if (!settings.allow_qr) reasons.push({ code: 'qr_disabled', msg: 'سياسة الشركة لا تسمح بـ QR' });
+    const r = QR.assetFromToken(ctx, qr_token); asset = r.asset; qrCode = r.qr;
   } else {
     if (verification === 'qr' && !settings.allow_qr) reasons.push({ code: 'qr_disabled', msg: 'سياسة الشركة لا تسمح بـ QR' });
     if (verification === 'manual' && !settings.allow_manual) reasons.push({ code: 'manual_disabled', msg: 'سياسة الشركة لا تسمح بالإدخال اليدوي' });
@@ -186,6 +192,7 @@ export function authorize(ctx, { uid: tagUid, asset_id, verification = 'nfc', so
       const m = q.all("SELECT quantity_ml, created_at FROM fuelings WHERE asset_id = ? AND status IN ('approved','draft')", asset.id)
         .filter((f) => riyadhDay(f.created_at).slice(0, 7) === month).reduce((s, f) => s + f.quantity_ml, 0);
       if (asset.monthly_limit_ml && m + qty > asset.monthly_limit_ml) reasons.push({ code: 'monthly_limit', msg: `تتجاوز السقف الشهري (${L(asset.monthly_limit_ml)} لتر)` });
+      const bal = Bal.checkFueling(asset, qty); if (bal) reasons.push(bal);
       if (source && qty > source.balance_ml) reasons.push({ code: 'source_balance', msg: `الكمية أكبر من المتاح في المصدر (${L(source.balance_ml)} لتر)` });
     }
     const last = q.get("SELECT created_at, meter_value FROM fuelings WHERE asset_id = ? AND status='approved' AND quantity_ml > 0 ORDER BY created_at DESC LIMIT 1", asset.id);
@@ -199,7 +206,7 @@ export function authorize(ctx, { uid: tagUid, asset_id, verification = 'nfc', so
       reasons.push({ code: 'meter_required', msg: asset.meter_type === 'km' ? 'قراءة عداد الكيلومترات مطلوبة' : 'قراءة ساعات التشغيل مطلوبة' });
   }
   const card = asset && (tag ? tag.status === 'active' || true : true) ? assetCard(asset) : null;
-  return { authorized: reasons.length === 0, reasons, warnings, asset: card, tag: tag ? { id: tag.id, display_no: tag.display_no, status: tag.status, status_ar: TAG_STATUS_AR[tag.status] } : null, source };
+  return { authorized: reasons.length === 0, reasons, warnings, asset: card, qr: qrCode ? { id: qrCode.id } : null, tag: tag ? { id: tag.id, display_no: tag.display_no, status: tag.status, status_ar: TAG_STATUS_AR[tag.status] } : null, source };
 }
 
 function assetCard(a) {
@@ -264,7 +271,9 @@ export function createFueling(ctx, body) {
     q.run(`INSERT INTO fuelings(${cols},status,cost_halalas,exception_flag,movement_id,approved_at) VALUES (${cols.split(',').map(() => '?').join(',')},'approved',?,?,?,?)`,
       ...base, cost, flags, mid, now());
     if (source.dist_trip_id || body.receiver_name) q.run('UPDATE fuelings SET dist_trip_id = ?, receiver_name = ?, receiver_staff_no = ? WHERE id = ?', source.dist_trip_id || null, body.receiver_name || null, body.receiver_staff_no || null, id);
-    if (verification !== 'nfc') openException(ctx.companyId, 'alt_verification', 'fueling', id, `تحقق بديل (${verification === 'qr' ? 'QR' : 'يدوي'}) في ${number}`, { asset: asset.code });
+    if (res.qr) q.run('UPDATE fuelings SET qr_code_id = ? WHERE id = ?', res.qr.id, id);
+    Bal.onFueling(ctx, asset.id, qty, id);
+    if (verification !== 'nfc' && !res.qr) openException(ctx.companyId, 'alt_verification', 'fueling', id, `تحقق بديل (${verification === 'qr' ? 'QR' : 'يدوي'}) في ${number}`, { asset: asset.code });
     if (res.warnings.some((w) => w.code === 'meter_rollback' || w.code === 'rapid_repeat'))
       notify(ctx.companyId, 'project_manager', `تنبيه رقابي على ${asset.code}`, res.warnings.map((w) => w.msg).join('، '), `/fuelings/${id}`, `warn:${id}`);
     if (res.tag) tagEvent(ctx.companyId, { id: res.tag.id, uid: body.uid }, 'read', 'authorized', number, ctx.userId, asset.id);
@@ -285,6 +294,8 @@ export function correctFueling(ctx, fuelingId, { new_quantity_liters, reason }) 
     const target = ML(new_quantity_liters);
     const delta = target - current;
     if (delta === 0) throw new HttpError(400, 'لا يوجد تغيير');
+    const ab = q.get('SELECT balance_ml FROM assets WHERE id = ?', f.asset_id).balance_ml;
+    if (delta > 0 && ab != null && delta > ab) throw new HttpError(409, `رصيد المعدة لا يكفي للتصحيح (${L(ab)} لتر)`);
     if (delta > 0) {
       const bal = f.source_type === 'tank' ? tankBalance(f.tank_id).available_ml : batchBalance(f.batch_id).balance_ml;
       if (delta > bal) throw new HttpError(409, 'رصيد المصدر لا يكفي للتصحيح');
@@ -299,6 +310,7 @@ export function correctFueling(ctx, fuelingId, { new_quantity_liters, reason }) 
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'correction',?,?,?,?,?,'approved','correction',?,?,?,?,?,?)`,
       id, number, ctx.companyId, f.asset_id, f.tag_id, f.verification, f.source_type, f.tank_id, f.batch_id, f.trip_id, ctx.userId, delta,
       f.project_id, f.site_id, f.cost_center_id, f.product, cost, mid, f.id, 'corr:' + id, now(), now(), reason);
+    Bal.onFueling(ctx, f.asset_id, delta, id, 'correction', reason);
     audit(ctx, 'fueling.correct', 'fueling', f.id, { delta, reason, correction: id });
     return { ok: true, id, number, delta_ml: delta };
   });

@@ -79,7 +79,7 @@ export const ago = (iso) => {
 export { nf };
 export const PRODUCTS = { diesel: 'ديزل', gasoline91: 'بنزين 91', gasoline95: 'بنزين 95' };
 export const CATEGORY = { heavy_equipment: 'معدة ثقيلة', generator: 'مولد', vehicle: 'مركبة', fixed: 'أصل ثابت' };
-export const VERIFY = { nfc: 'NFC', qr: 'QR بديل', manual: 'إدخال يدوي' };
+export const VERIFY = { nfc: 'NFC', qr: 'QR', manual: 'إدخال يدوي' };
 export const EXC_TYPE = { quantity_variance: 'فرق كمية', missing_proof: 'إثبات ناقص', alt_verification: 'تحقق بديل', stock_variance: 'فرق جرد', offline_conflict: 'تعارض مزامنة', eligibility_change: 'تغير أهلية' };
 export const TAG_TONE = { active: 'good', pending_activation: 'info', in_custody: '', suspended: 'warn', lost: 'bad', damaged: 'bad', replaced: '' };
 export const TRIP_TONE = { awaiting_acceptance: 'warn', awaiting_assignment: 'warn', assigned: 'info', to_loading: 'info', at_loading: 'info', loaded: 'info', to_delivery: 'info', at_site: 'brand', delivered: 'brand', under_review: 'bad', closed: 'good', cancelled: '', rejected: 'bad', on_hold: 'warn' };

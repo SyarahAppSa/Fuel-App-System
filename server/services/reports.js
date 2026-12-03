@@ -24,25 +24,39 @@ export function fuelingRows(ctx, f = {}) {
   for (const [k, col] of [['asset_id', 'f.asset_id'], ['project_id', 'f.project_id'], ['site_id', 'f.site_id'], ['tank_id', 'f.tank_id'], ['trip_id', 'f.trip_id'], ['status', 'f.status'], ['verification', 'f.verification'], ['product', 'f.product']]) {
     if (f[k]) { where.push(`${col} = ?`); p.push(f[k]); }
   }
+  if (f.branch_id) { where.push('f.project_id IN (SELECT id FROM projects WHERE branch_id = ? AND company_id = f.company_id)'); p.push(f.branch_id); }
+  if (f.q) { where.push('(a.code LIKE ? OR a.name LIKE ? OR f.number LIKE ?)'); p.push(...Array(3).fill(`%${f.q}%`)); }
+  const lim = f.limit === 'all' ? '' : ` LIMIT ${Math.min(Number(f.limit) || 500, 5000)}`;
   const showCost = ctx.can('price.view') || ctx.can('finance.view') || ctx.role === 'client_admin';
   return q.all(`SELECT f.*, a.code asset_code, a.name asset_name, a.category, a.plate_or_serial, u.name operator_name,
-      p.name project_name, p.code project_code, s.name site_name, cc.code cost_center_code, cc.name cost_center_name,
+      p.name project_name, p.code project_code, br.name branch_name, s.name site_name, cc.code cost_center_code, cc.name cost_center_name,
       tg.display_no tag_display_no, tk.code tank_code, tk.name tank_name, t.number trip_number, t.id trip_ref_id, o.number order_number, o.id order_ref_id, ad.doc_number,
       (SELECT number FROM fuelings x WHERE x.id = f.corrects_fueling_id) corrects_number
     FROM fuelings f JOIN assets a ON a.id = f.asset_id JOIN users u ON u.id = f.operator_user_id
-    LEFT JOIN projects p ON p.id = f.project_id LEFT JOIN sites s ON s.id = f.site_id LEFT JOIN cost_centers cc ON cc.id = f.cost_center_id
+    LEFT JOIN projects p ON p.id = f.project_id LEFT JOIN branches br ON br.id = p.branch_id LEFT JOIN sites s ON s.id = f.site_id LEFT JOIN cost_centers cc ON cc.id = f.cost_center_id
     LEFT JOIN nfc_tags tg ON tg.id = f.tag_id LEFT JOIN tanks tk ON tk.id = f.tank_id
     LEFT JOIN trips t ON t.id = COALESCE(f.trip_id, (SELECT ts.trip_id FROM fuel_movements m JOIN fuel_batches b ON b.id = m.batch_id JOIN trip_stops ts ON ts.id = b.trip_stop_id WHERE m.id = f.movement_id))
     LEFT JOIN orders o ON o.id = t.order_id LEFT JOIN aramco_documents ad ON ad.id = o.aramco_document_id
-    WHERE ${where.join(' AND ')} ORDER BY f.created_at DESC LIMIT ${Math.min(Number(f.limit) || 500, 5000)}`, ...p)
+    WHERE ${where.join(' AND ')} ORDER BY f.created_at DESC${lim}`, ...p)
     .map((r) => {
       // للصرف من خزان: مرجع آخر رحلة استلام دخلت الخزان قبل العملية (المصدر بالمتوسط المرجح)
       if (r.source_type === 'tank' && r.tank_id) {
         const c = tankReceiptsBefore(r.tank_id, r.created_at).find((x) => x.trip_id);
         if (c) Object.assign(r, { trip_number: c.trip_number, trip_ref_id: c.trip_id, order_number: c.order_number, order_ref_id: c.order_id, doc_number: c.doc_number, source_via_tank: 1 });
       }
+      r.verification_ar = VERIFY_AR(r);
       return showCost ? r : { ...r, cost_halalas: undefined };
     });
+}
+
+/** طريقة التحقق كما تظهر في المنصة وExcel: NFC، QR (رمز صادر من النظام)، QR بديل، يدوي */
+export const VERIFY_AR = (r) => (r.verification === 'nfc' ? 'NFC' : r.verification === 'qr' ? (r.qr_code_id ? 'QR' : 'QR بديل') : r.verification === 'manual' ? 'يدوي' : r.verification);
+
+/** ملخص سجل التزويد لنفس الفلاتر (كل الصفحات): عدد العمليات وإجمالي اللترات المعتمدة */
+export function fuelingSummary(rows) {
+  const ok = rows.filter((r) => r.status === 'approved');
+  return { count: rows.length, approved: ok.length, liters_ml: ok.reduce((s, r) => s + r.quantity_ml, 0), cost_halalas: ok.some((r) => r.cost_halalas === undefined) ? null : ok.reduce((s, r) => s + (r.cost_halalas || 0), 0),
+    by_verification: Object.fromEntries(['NFC', 'QR', 'QR بديل', 'يدوي'].map((k) => [k, rows.filter((r) => r.verification_ar === k).length])) };
 }
 
 /** مصدر لترات عملية صرف من خزان: آخر استلامات الخزان (تتبع على مستوى المتوسط المرجح) */
@@ -261,7 +275,7 @@ export function toCsv(rows, cols) {
 
 export const FUELING_CSV_COLS = [
   ['number', 'رقم العملية'], [(r) => RT(r.created_at), 'الوقت (الرياض)'], ['site_name', 'الموقع'], ['project_name', 'المشروع'], ['asset_code', 'رقم الأصل'],
-  ['asset_name', 'الأصل'], ['tag_display_no', 'الشريحة'], [(r) => ({ nfc: 'NFC', qr: 'QR بديل', manual: 'يدوي' }[r.verification]), 'طريقة التحقق'], [(r) => PRODUCTS[r.product], 'نوع الوقود'],
+  ['asset_name', 'الأصل'], ['tag_display_no', 'الشريحة'], ['verification_ar', 'طريقة التحقق'], [(r) => PRODUCTS[r.product], 'نوع الوقود'],
   [(r) => L(r.quantity_ml), 'اللترات'], [(r) => (r.cost_halalas == null ? 'غير متوفرة' : r.cost_halalas / 100), 'التكلفة (ر.س)'],
   ['meter_value', 'قراءة العداد'], ['meter_unit', 'وحدة العداد'], [(r) => ({ manual: 'يدوي', pump_meter: 'عداد المضخة', tank_dip: 'قياس الخزان', correction: 'تصحيح' }[r.measure_source] || r.measure_source), 'مصدر القياس'], ['operator_name', 'المشغّل'],
   [(r) => (r.source_type === 'tank' ? 'خزان ' + (r.tank_code || '') : 'تزويد مباشر'), 'المصدر'], ['trip_number', 'رحلة المصدر'], ['order_number', 'طلب النقل'],

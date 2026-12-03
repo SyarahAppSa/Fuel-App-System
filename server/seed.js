@@ -299,6 +299,7 @@ async function seedHistory({ ctx, admin, supervisor }) {
   seedAccounts();
   seedPurchaseOrders();
   seedDistribution();
+  seedBalances();
 }
 
 /** بيانات تجربة الحجز: بطاقة دخول الموقع، مفضلو المشاريع، وتقييمات رحلات موثقة */
@@ -567,4 +568,18 @@ export function seedDistribution() {
   void pm;
   q.run("UPDATE dist_trips SET return_at = ? WHERE id = ?", at(5, 15), t1.id); q.run("UPDATE dist_trips SET return_at = ? WHERE id = ?", at(2, 16), t2.id);
   q.run("DELETE FROM sessions WHERE user_id IN (?, ?)", keeper.userId, driver.userId);
+}
+
+/** أرصدة المعدات التجريبية والرصيد العام للفروع (تُسجل كحركات رصيد افتتاحي) */
+export function seedBalances() {
+  if (q.get("SELECT 1 FROM asset_balance_moves WHERE company_id = 'co_cli1' LIMIT 1")) return;
+  const by = q.get("SELECT id FROM users WHERE email = 'client1@fuelapp.demo'")?.id;
+  if (!by || !q.get("SELECT 1 FROM assets WHERE id = 'ast_1'")) return;
+  for (const [code, l] of [['EX-336-01', 6000], ['LD-950-02', 4000], ['GR-14M-03', 3500], ['GEN-500-04', 8000], ['VH-HLX-05', 900], ['WT-20K-06', 2500], ['CR-50T-07', 420], ['GEN-250-08', 3000], ['DZ-D8-09', 150]]) {
+    const a = q.get("SELECT id FROM assets WHERE code = ? AND company_id = 'co_cli1'", code); if (!a) continue;
+    q.run('UPDATE assets SET balance_ml = ? WHERE id = ?', ML(l), a.id);
+    q.run("INSERT INTO asset_balance_moves(id,company_id,asset_id,kind,before_ml,after_ml,delta_ml,reason,created_by) VALUES (?, 'co_cli1', ?, 'set', NULL, ?, ?, 'رصيد افتتاحي', ?)", uid('abm_'), a.id, ML(l), ML(l), by);
+  }
+  for (const [b, l] of [['br_1', 50000], ['br_2', 15000]]) if (q.get('SELECT 1 FROM branches WHERE id = ?', b))
+    q.run("INSERT OR IGNORE INTO balance_pools(company_id,branch_id,pool_ml,updated_by,updated_at) VALUES ('co_cli1', ?, ?, ?, ?)", b, ML(l), by, new Date().toISOString());
 }

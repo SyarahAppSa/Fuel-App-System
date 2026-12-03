@@ -54,6 +54,7 @@ export default function register(api) {
       (SELECT COUNT(*) FROM nfc_tags WHERE asset_id = a.id AND status='pending_activation') tag_pending,
       (SELECT MAX(created_at) FROM fuelings WHERE asset_id = a.id AND status='approved') last_fueling_at,
       (SELECT meter_value FROM fuelings WHERE asset_id = a.id AND status='approved' AND meter_value IS NOT NULL ORDER BY created_at DESC LIMIT 1) last_meter,
+      (SELECT 1 FROM qr_codes WHERE kind='asset' AND ref_id = a.id AND status='active') has_qr,
       (SELECT COALESCE(SUM(quantity_ml),0) FROM fuelings WHERE asset_id = a.id AND status='approved' AND created_at >= ?) month_ml
     FROM assets a LEFT JOIN projects p ON p.id = a.project_id LEFT JOIN sites s ON s.id = a.site_id LEFT JOIN cost_centers cc ON cc.id = a.cost_center_id`;
   const monthStart = () => new Date(Date.now() - 30 * 864e5).toISOString();
@@ -62,6 +63,7 @@ export default function register(api) {
     const where = ['a.company_id = ?']; const p = [monthStart(), req.ctx.companyId];
     for (const k of ['project_id', 'site_id', 'category', 'status']) if (req.query[k]) { where.push(`a.${k} = ?`); p.push(req.query[k]); }
     if (req.query.q) { where.push('(a.code LIKE ? OR a.name LIKE ? OR a.plate_or_serial LIKE ?)'); p.push(...Array(3).fill(`%${req.query.q}%`)); }
+    if (req.query.branch_id) { where.push('p.branch_id = ?'); p.push(req.query.branch_id); }
     return q.all(`${assetSelect} WHERE ${where.join(' AND ')}${sc.sql} ORDER BY a.code`, ...p, ...sc.params);
   }));
   api.get('/assets/:id', ...C, requireCap('asset.view', 'fueling.create'), h((req) => {

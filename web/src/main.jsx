@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import '@fontsource-variable/readex-pro';
 import './styles.css';
@@ -37,6 +37,7 @@ import { DistributionBoard, DistributionTrip, MonthlyQuotas } from './pages/Dist
 import { Team, InviteAccept, WalletPage, UnifiedReport, AdminPayments } from './pages/Accounts.jsx';
 import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
+import { Balances, QrCenter, QrScan } from './pages/AssetTools.jsx';
 
 
 const CLIENT_NAV = [
@@ -57,7 +58,9 @@ const CLIENT_NAV = [
   { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
   { to: '/distribution', label: 'رحلات توزيع الوقود', icon: Truck, cap: ['inventory.view', 'fueling.view'] },
   { to: '/equipment', label: 'المعدات والاستهلاك', icon: Activity, cap: 'asset.view' },
-  { to: '/assets', label: 'سجل المعدات', icon: Tractor, cap: 'asset.view' },
+  { to: '/assets', label: 'المعدات والمركبات', icon: Tractor, cap: 'asset.view' },
+  { to: '/balances', label: 'أرصدة المعدات', icon: Wallet, cap: 'asset.view' },
+  { to: '/qr', label: 'رموز QR', icon: QrCode, cap: ['asset.view', 'inventory.view'] },
   { to: '/nfc', label: 'شرائح NFC', icon: Nfc, cap: 'nfc.manage' },
   { grp: 'المالية والرقابة' },
   { to: '/wallet', label: 'المحفظة والدفع الآجل', icon: Wallet, cap: ['wallet.manage', 'finance.view'] },
@@ -104,6 +107,7 @@ function routes(me) {
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
     ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }

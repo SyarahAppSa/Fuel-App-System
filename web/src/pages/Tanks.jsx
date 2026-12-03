@@ -3,6 +3,7 @@ import { ArrowLeftRight, ClipboardList, PlusCircle } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, dt, fail, toast, PRODUCTS } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, TankGauge, Alert } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
+import { ExcelLink, BranchProjectFilter, QrPanel } from './AssetTools.jsx';
 
 const KIND = { opening: 'رصيد افتتاحي', receipt: 'استلام رحلة', issue: 'صرف لمعدة', transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', return: 'مرتجع', adjustment: 'تسوية', reversal: 'تصحيح', direct_allocation: 'تخصيص مباشر' };
 
@@ -16,7 +17,7 @@ export function Tanks() {
   return (
     <>
       <Title sub="أرصدة دفترية من الحركات المعتمدة">الخزانات والمخزون</Title>
-      <div className="filters"><div className="grow" />{can(me, 'inventory.manage') && <button className="btn" onClick={() => setModal(true)}><ArrowLeftRight size={15} /> تحويل بين خزانات</button>}</div>
+      <TankFilters me={me} org={org.data} manage={can(me, 'inventory.manage')} onTransfer={() => setModal(true)} />
       <div className="grid g3">{tanks.map((t) => (
         <div key={t.id} className="card" style={{ padding: 16, cursor: 'pointer' }} onClick={() => navigate('/tanks/' + t.id)}>
           <TankGauge t={t} />
@@ -36,6 +37,16 @@ export function Tanks() {
       )}
     </>
   );
+}
+
+function TankFilters({ me, org, manage, onTransfer }) {
+  const [f, setF] = useState({ branch_id: '', project_id: '', from: '', to: '' });
+  return <div className="filters">
+    <BranchProjectFilter f={f} setF={setF} org={org} me={me} />
+    <label className="field"><span>حركات من</span><input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+    <label className="field"><span>إلى</span><input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+    <div className="grow" /><ExcelLink path="/export/tanks.xlsx" f={f} label="تقرير الخزانات والمخزون Excel" />
+    {manage && <button className="btn" onClick={onTransfer}><ArrowLeftRight size={15} /> تحويل بين خزانات</button>}</div>;
 }
 
 export function TankDetail({ id }) {
@@ -61,9 +72,11 @@ export function TankDetail({ id }) {
         </Card>
         <div className="card stack" style={{ padding: 16 }}>
           <TankGauge t={{ ...tank, ...balance }} />
+          <ExcelLink sm path="/export/tanks.xlsx" f={{ tank_id: tank.id }} label="حركات الخزان Excel" />
           {can(me, 'inventory.manage') && <div className="row"><button className="btn sm" onClick={() => setModal('count')}><ClipboardList size={14} /> تسجيل جرد</button>{!movements.some((m) => m.kind === 'opening') && <button className="btn sm" onClick={() => setModal('opening')}><PlusCircle size={14} /> رصيد افتتاحي</button>}</div>}
         </div>
       </div>
+      <div className="mt"><QrPanel kind="tank" id={tank.id} /></div>
       <Card className="mt" title="دفتر الحركات" flush><div className="tscroll"><table className="t">
         <thead><tr><th>الوقت</th><th>الحركة</th><th>المرجع</th><th>الكمية</th><th>الرصيد</th><th>التكلفة</th><th>بواسطة</th><th>الحالة</th></tr></thead>
         <tbody>{movements.map((m) => (

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Plus, Upload, Printer, Download, ArrowLeftRight, Nfc, Gauge, Fuel, Wallet, Clock, Hash } from 'lucide-react';
+import { Plus, Upload, Printer, Download, ArrowLeftRight, Nfc, Gauge, Fuel, Wallet, Clock, Hash, QrCode } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, n, dt, dOnly, fail, toast, auth, PRODUCTS, CATEGORY, VERIFY, TAG_TONE } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Kpi, Alert } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
+import { EquipmentImport, ExcelLink, BranchProjectFilter, QrPanel, BalanceCard, openLabels } from './AssetTools.jsx';
 
 function AssetForm({ org, asset, onClose, onDone }) {
   const [v, setV] = useState(asset ? { ...asset, tank_capacity_liters: asset.tank_capacity_ml / 1000 || '', per_tx_limit_liters: asset.per_tx_limit_ml / 1000 || '', daily_limit_liters: asset.daily_limit_ml / 1000 || '', monthly_limit_liters: asset.monthly_limit_ml / 1000 || '' }
@@ -32,70 +33,51 @@ function AssetForm({ org, asset, onClose, onDone }) {
   );
 }
 
-const TEMPLATE = 'code,name,category,fuel_type,plate_or_serial,project_code,site_name,cost_center_code,meter_type,per_tx_limit_liters,daily_limit_liters\nEX-200-10,حفار 200,معدة ثقيلة,ديزل,SN-0001,PRJ-101,موقع الخرج - كيلو 42,CC-410,ساعات,500,900\n';
-function parseCsv(text) {
-  const rows = []; let row = [], cur = '', q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
-    else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += c;
-  }
-  if (cur || row.length) { row.push(cur); rows.push(row); }
-  const [h, ...rest] = rows.filter((r) => r.some((x) => x.trim()));
-  return rest.map((r) => Object.fromEntries(h.map((k, i) => [k.replace(/^﻿/, '').trim(), (r[i] || '').trim()])));
-}
-function ImportModal({ onClose, onDone }) {
-  const [rows, setRows] = useState(null); const [res, setRes] = useState(null);
-  const preview = async (r) => { setRows(r); try { setRes(await api('/assets/import', { method: 'POST', body: { rows: r } })); } catch (e) { fail(e); } };
-  const commit = async () => { try { const x = await api('/assets/import', { method: 'POST', body: { rows, commit: true } }); toast(`استُورد ${x.committed} أصل`); onDone(); } catch (e) { fail(e); } };
-  const errCsv = () => { const blob = new Blob(['﻿' + 'الصف,الأخطاء\n' + res.errors.map((e) => `${e.row},"${e.errors.join('؛ ')}"`).join('\n')], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'import-errors.csv'; a.click(); };
-  return (
-    <Modal title="استيراد الأصول من Excel/CSV" onClose={onClose} wide footer={res && <><button className="btn primary" disabled={!res.valid} onClick={commit}>استيراد {res.valid} صف صالح</button>{res.errors.length > 0 && <button className="btn" onClick={errCsv}><Download size={15} /> تقرير الأخطاء</button>}</>}>
-      <div className="row mb">
-        <a className="btn sm" href={URL.createObjectURL(new Blob(['﻿' + TEMPLATE], { type: 'text/csv' }))} download="fuelapp-assets-template.csv"><Download size={14} /> النموذج الجاهز</a>
-        <label className="btn sm primary"><Upload size={14} /> اختر ملف CSV<input type="file" accept=".csv,text/csv" hidden onChange={async (e) => { const f = e.target.files[0]; if (f) preview(parseCsv(await f.text())); }} /></label>
-        <span className="small muted">احفظ ملف Excel بصيغة CSV UTF-8. صحح الأخطاء وأعد رفع الصفوف المرفوضة فقط.</span>
-      </div>
-      {res && <>
-        <div className="row mb"><Chip>الإجمالي {res.total}</Chip><Chip tone="good">صالح {res.valid}</Chip><Chip tone={res.errors.length ? 'bad' : ''}>أخطاء {res.errors.length}</Chip></div>
-        {res.errors.length > 0 && <table className="t"><thead><tr><th>الصف</th><th>الرقم</th><th>الأخطاء</th></tr></thead><tbody>{res.errors.map((e) => <tr key={e.row}><td>{e.row}</td><td>{e.data.code}</td><td style={{ color: 'var(--bad)' }}>{e.errors.join('، ')}</td></tr>)}</tbody></table>}
-      </>}
-    </Modal>
-  );
-}
-
 export function AssetList() {
   const me = useMe();
-  const [f, setF] = useState({ q: '', project_id: '', category: '' });
+  const [f, setF] = useState({ q: '', branch_id: '', project_id: '', category: '' });
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const r = useApi('/assets?' + qs, [qs]);
   const org = useApi('/org').data;
   const [modal, setModal] = useState(null);
+  const [sel, setSel] = useState({});
+  const rows = r.data || [];
+  const picked = rows.filter((a) => sel[a.id]);
+  const printQr = async () => { try { await api('/qr/issue', { method: 'POST', body: { items: picked.map((a) => ({ kind: 'asset', id: a.id })) } }); openLabels(picked.map((a) => ({ kind: 'asset', id: a.id }))); } catch (e) { fail(e); } };
   return (
     <>
       <Title sub="سجل المعدات والمركبات والمولدات وحالة الشرائح">المعدات والمركبات</Title>
       <div className="filters">
         <input className="input" placeholder="بحث بالرقم أو الاسم أو اللوحة" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-        {!me.scope_project_id && <select className="input" value={f.project_id} onChange={(e) => setF({ ...f, project_id: e.target.value })}><option value="">كل المشاريع</option>{org?.projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}</select>}
+        <BranchProjectFilter f={f} setF={setF} org={org} me={me} />
         <select className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option value="">كل التصنيفات</option>{Object.entries(CATEGORY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <div className="grow" />
-        {can(me, 'asset.manage') && <><button className="btn" onClick={() => setModal('import')}><Upload size={15} /> استيراد</button><button className="btn primary" onClick={() => setModal('add')}><Plus size={15} /> إضافة أصل</button></>}
       </div>
-      <Card flush>{r.loading ? <Spinner /> : !r.data.length ? <Empty /> : <div className="tscroll"><table className="t">
-        <thead><tr><th>الأصل</th><th>التصنيف</th><th>المشروع / الموقع</th><th>الشريحة</th><th>آخر تزويد</th><th>آخر قراءة</th><th>آخر 30 يومًا</th><th>الحالة</th></tr></thead>
-        <tbody>{r.data.map((a) => (
+      <div className="row toolbar no-print" style={{ flexWrap: 'wrap' }}>
+        {can(me, 'asset.manage') && <>
+          <a className="btn" href={`/api/assets/import/template.xlsx?token=${auth.token}`}><Download size={15} /> تحميل نموذج Excel</a>
+          <button className="btn" onClick={() => setModal('import')}><Upload size={15} /> استيراد المعدات من Excel</button>
+          <button className="btn" disabled={!picked.length} onClick={printQr}><QrCode size={15} /> طباعة QR للمحدد ({picked.length})</button></>}
+        <div className="grow" />
+        <ExcelLink path="/export/assets.xlsx" f={f} />
+        {can(me, 'asset.manage') && <button className="btn primary" onClick={() => setModal('add')}><Plus size={15} /> إضافة معدة</button>}
+      </div>
+      <Card flush>{r.loading ? <Spinner /> : !rows.length ? <Empty /> : <div className="tscroll"><table className="t">
+        <thead><tr>{can(me, 'asset.manage') && <th style={{ width: 34 }}><input type="checkbox" checked={picked.length === rows.length} onChange={(e) => setSel(e.target.checked ? Object.fromEntries(rows.map((a) => [a.id, true])) : {})} /></th>}<th>الأصل</th><th>التصنيف</th><th>المشروع / الموقع</th><th>الشريحة</th><th>آخر تزويد</th><th>آخر قراءة</th><th>آخر 30 يومًا</th><th>الرصيد</th><th>الحالة</th></tr></thead>
+        <tbody>{rows.map((a) => (
           <tr key={a.id} className="click" onClick={() => navigate('/assets/' + a.id)}>
+            {can(me, 'asset.manage') && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={!!sel[a.id]} onChange={(e) => setSel({ ...sel, [a.id]: e.target.checked })} /></td>}
             <td><b>{a.code}</b><div className="small muted">{a.name} · {a.plate_or_serial}</div></td>
             <td>{CATEGORY[a.category]}<div className="tiny muted">{PRODUCTS[a.fuel_type]}</div></td>
             <td className="small">{a.project_code}<div className="tiny muted">{a.site_name}</div></td>
-            <td>{a.tag_display_no ? <Chip tone="good"><Nfc size={12} /> {a.tag_display_no}</Chip> : a.tag_pending ? <Chip tone="info">بانتظار التفعيل</Chip> : <Chip tone="warn">بدون شريحة</Chip>}</td>
+            <td>{a.tag_display_no ? <Chip tone="good"><Nfc size={12} /> {a.tag_display_no}</Chip> : a.tag_pending ? <Chip tone="info">بانتظار التفعيل</Chip> : <Chip tone="warn">بدون شريحة</Chip>}{a.has_qr ? <div><Chip><QrCode size={12} /> QR</Chip></div> : null}</td>
             <td className="small">{dt(a.last_fueling_at)}</td>
             <td className="num small">{a.last_meter != null ? n(a.last_meter, 1) + (a.meter_type === 'km' ? ' كم' : ' س') : '—'}</td>
             <td><span className="num">{liters(a.month_ml)}</span> لتر</td>
+            <td className="num">{a.balance_ml == null ? '—' : liters(a.balance_ml, 1)}</td>
             <td><Chip tone={a.status === 'active' ? 'good' : 'warn'}>{{ active: 'نشط', maintenance: 'صيانة', inactive: 'غير نشط' }[a.status]}</Chip></td>
           </tr>))}</tbody></table></div>}</Card>
       {modal === 'add' && org && <AssetForm org={org} onClose={() => setModal(null)} onDone={() => { setModal(null); r.reload(); }} />}
-      {modal === 'import' && <ImportModal onClose={() => setModal(null)} onDone={() => { setModal(null); r.reload(); }} />}
+      {modal === 'import' && <EquipmentImport onClose={() => setModal(null)} onDone={() => r.reload()} />}
     </>
   );
 }
@@ -146,7 +128,7 @@ export function AssetReport({ id }) {
             <div className="row"><label className="field grow"><span>من</span><input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label><label className="field grow"><span>إلى</span><input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label></div>
             <div className="row no-print">
               <button className="btn sm" onClick={() => print()}><Printer size={14} /> طباعة / PDF</button>
-              <a className="btn sm" href={`/api/reports/fuelings.xlsx?asset_id=${a.id}&${qs}&token=${auth.token}`}><Download size={14} /> Excel</a>
+              <ExcelLink sm path="/export/fuelings.xlsx" f={{ asset_id: a.id, ...f }} />
               {can(me, 'asset.manage') && <button className="btn sm" onClick={() => setModal('move')}><ArrowLeftRight size={14} /> نقل لمشروع</button>}
               {can(me, 'asset.manage') && <button className="btn sm" onClick={() => setModal('edit')}>تعديل</button>}
             </div>
@@ -177,6 +159,10 @@ export function AssetReport({ id }) {
               <td><Chip tone={x.verification === 'nfc' ? 'good' : 'warn'}>{VERIFY[x.verification]}</Chip>{x.exception_flag && x.exception_flag !== 'correction' && <div className="tiny muted">{x.exception_flag}</div>}</td>
             </tr>))}</tbody></table></div>}
       </Card>
+      <div className="grid g2 mt">
+        <BalanceCard asset={a} onChange={r.reload} />
+        <QrPanel kind="asset" id={a.id} />
+      </div>
       <div className="grid g2 mt">
         <Card title="سجل النقل بين المشاريع">{assignments.map((x) => <div key={x.id} className="small" style={{ marginBottom: 6 }}><b>{x.project_name}</b> · من {dOnly(x.effective_from)}<span className="muted"> · {x.by_name}</span></div>)}</Card>
         <Card title="سجل الشريحة">{tag_history.length ? tag_history.map((x) => <div key={x.id} className="small" style={{ marginBottom: 6 }}><Chip tone={x.action === 'rejected' ? 'bad' : ''}>{x.action}</Chip> {x.display_no} {x.reason && `— ${x.reason}`}<span className="tiny muted"> · {dt(x.at)} {x.by_name}</span></div>) : <Empty />}</Card>

@@ -37,6 +37,8 @@ function migrate(d) {
   for (const c of ['dist_trip_id TEXT', 'receiver_name TEXT', 'receiver_staff_no TEXT']) if (!fc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE fuelings ADD COLUMN ${c}`);
   d.exec('CREATE INDEX IF NOT EXISTS ix_fuelings_dist ON fuelings(dist_trip_id)');
   if (!cols('assets').includes('ref_rate')) d.exec('ALTER TABLE assets ADD COLUMN ref_rate REAL');
+  if (!cols('fuelings').includes('qr_code_id')) d.exec('ALTER TABLE fuelings ADD COLUMN qr_code_id TEXT');
+  if (!cols('assets').includes('balance_ml')) d.exec('ALTER TABLE assets ADD COLUMN balance_ml INTEGER');
   const rc = cols('trip_ratings');
   for (const c of ['safety INTEGER', 'would_rehire INTEGER', 'reply TEXT', 'reply_by TEXT', 'reply_at TEXT']) if (!rc.includes(c.split(' ')[0])) d.exec(`ALTER TABLE trip_ratings ADD COLUMN ${c}`);
   if (!cols('orders').includes('po_id')) d.exec('ALTER TABLE orders ADD COLUMN po_id TEXT');

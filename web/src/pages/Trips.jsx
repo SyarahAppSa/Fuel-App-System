@@ -7,6 +7,7 @@ import { Stars } from './Booking.jsx';
 import { RateForm, CRITERIA } from './Ratings.jsx';
 import { SlotPicker } from './Operations.jsx';
 import { BookingPanel } from './Accounts.jsx';
+import { ReportBar } from './Operations.jsx';
 import { Repeat, Star as StarI, Navigation, Clock } from 'lucide-react';
 
 function CounterModal({ trip, onClose, onDone }) {
@@ -52,6 +53,7 @@ export function TripList() {
   return (
     <>
       <Title sub={isCarrier ? 'اقبل الطلبات وأسند المركبة والسائق' : 'كل رحلات النقل وحالتها'}>{isCarrier ? 'الطلبات والرحلات' : me.role === 'site_receiver' ? 'رحلات موقعي' : 'الرحلات'}</Title>
+      {!isCarrier && me.role !== 'site_receiver' && <ReportBar path="/export/trips.xlsx" label="تقرير الطلبات والرحلات Excel" extra={{ status }} />}
       <div className="tabs">{groups.map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>
       <Card flush>
         {r.loading ? <Spinner /> : !r.data?.length ? <Empty>لا توجد رحلات</Empty> : (

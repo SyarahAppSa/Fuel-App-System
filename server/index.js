@@ -45,6 +45,10 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM dist_trips LIMIT 1')) {
     try { const { seedDistribution } = await import('./seed.js'); seedDistribution(); } catch (e) { console.error('بيانات رحلات التوزيع التجريبية:', e.message); }
   }
+  // نسخة العرض فقط: أرصدة المعدات التجريبية
+  if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM asset_balance_moves LIMIT 1')) {
+    try { const { seedBalances } = await import('./seed.js'); seedBalances(); } catch (e) { console.error('أرصدة المعدات التجريبية:', e.message); }
+  }
   // نسخة العرض فقط: رقم ضريبي تجريبي للمنصة حتى تظهر الفاتورة الضريبية ورمزها كاملة
   q.run("UPDATE companies SET vat_number = '310000000000003' WHERE id = 'co_fuelapp' AND is_demo = 1 AND vat_number IS NULL");
 }

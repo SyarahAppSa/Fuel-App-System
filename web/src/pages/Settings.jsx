@@ -3,6 +3,7 @@ import { Plus, Check, Minus } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, dt, fail, toast, PRODUCTS } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Meter } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
+import { ReportBar } from './Operations.jsx';
 
 export function Projects() {
   const me = useMe();
@@ -18,6 +19,7 @@ export function Projects() {
   return (
     <>
       <Title sub="الرحلات القادمة والخزانات والمعدات والميزانية لكل مشروع">المشاريع والمواقع</Title>
+      <ReportBar path="/export/projects.xlsx" label="تقرير الفروع والمشاريع Excel" />
       {can(me, 'org.manage') && <div className="filters"><div className="grow" /><button className="btn" onClick={() => setModal('tank')}><Plus size={15} /> خزان</button><button className="btn" onClick={() => setModal('site')}><Plus size={15} /> موقع</button><button className="btn primary" onClick={() => setModal('project')}><Plus size={15} /> مشروع</button></div>}
       <div className="stack">{projects.map((p) => {
         const used = dash.data?.by_project.find((x) => x.id === p.id);

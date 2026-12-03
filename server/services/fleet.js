@@ -15,17 +15,17 @@ const newCode = (companyId) => { let c; do c = code6(); while (q.get('SELECT 1 F
 /* أدوات الملفات                                                        */
 /* ------------------------------------------------------------------ */
 /** يقرأ xlsx أو csv ويعيد صفوفًا بمفاتيح العناوين */
-export async function readSheet(buf, filename = '') {
+export async function readSheet(buf, filename = '', headerHint = null) {
   if (/\.xlsx$/i.test(filename) || (buf[0] === 0x50 && buf[1] === 0x4b)) {
     const { default: ExcelJS } = await import('exceljs');
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
     const ws = wb.worksheets[0]; if (!ws) return [];
     let head = null; const rows = [];
-    ws.eachRow({ includeEmpty: false }, (row) => {
+    ws.eachRow({ includeEmpty: false }, (row, rowNo) => {
       const vals = row.values.slice(1).map((v) => (v && typeof v === 'object' ? (v instanceof Date ? v.toISOString().slice(0, 10) : v.text ?? v.result ?? '') : v ?? ''));
-      if (!head) { if (vals.some((v) => String(v).trim())) head = vals.map((v) => String(v).trim()); return; }
+      if (!head) { if (headerHint ? vals.some((v) => String(v).replace(/\*/g, '').trim() === headerHint) : vals.some((v) => String(v).trim())) head = vals.map((v) => String(v).trim()); return; }
       if (vals.every((v) => String(v).trim() === '')) return;
-      rows.push(Object.fromEntries(head.map((h, i) => [h, vals[i] ?? ''])));
+      rows.push({ ...Object.fromEntries(head.map((h, i) => [h, vals[i] ?? ''])), ...(headerHint ? { __row: rowNo } : {}) });
     });
     return rows;
   }

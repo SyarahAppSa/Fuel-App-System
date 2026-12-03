@@ -6,6 +6,7 @@ import {
 import { api, useApi, navigate, liters, sar, n, dt, dOnly, today, fail, toast, auth, PRODUCTS, TRIP_TONE } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Alert, Meter, Kpi } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
+import { ExcelLink, BranchProjectFilter, QrPanel } from './AssetTools.jsx';
 
 const go = (to) => (e) => { e?.preventDefault?.(); navigate(to); };
 const dayName = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('ar-SA-u-nu-latn-ca-gregory', { weekday: 'short' });
@@ -50,6 +51,7 @@ export function Forecast() {
   return (
     <>
       <Title sub="متى ينفد كل خزان بمعدل صرف آخر 14 يومًا، والكمية المقترحة للطلب بعد احتساب الرحلات القادمة">توقع النفاد والطلب المقترح</Title>
+      <div className="row toolbar no-print"><div className="grow" /><ExcelLink path="/export/forecast.xlsx" /></div>
       <div className="grid g4 mb">
         <Kpi icon={AlertTriangle} tone="bad" label="يحتاج طلبًا اليوم" value={rows.filter((t) => ['critical', 'order_now'].includes(t.level)).length} />
         <Kpi icon={Clock} tone="warn" label="خلال أسبوع" value={rows.filter((t) => t.level === 'soon').length} />
@@ -133,6 +135,17 @@ export function Recurring() {
 /* ------------------------------------------------------------------ */
 /* المعدات: الاستهلاك والحدود والصيانة                                   */
 /* ------------------------------------------------------------------ */
+/** شريط تصدير: الفرع والمشروع والفترة، ثم Excel بكل السجلات المطابقة */
+export function ReportBar({ path, label, extra = {}, project = true }) {
+  const me = useMe(); const org = useApi('/org').data;
+  const [f, setF] = useState({ branch_id: '', project_id: '', from: '', to: '' });
+  return <div className="filters no-print">
+    <BranchProjectFilter f={f} setF={setF} org={org} me={me} project={project} />
+    <label className="field"><span>من</span><input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+    <label className="field"><span>إلى</span><input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+    <div className="grow" /><ExcelLink path={path} f={{ ...f, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) }} label={label} /></div>;
+}
+
 export function Equipment() {
   const me = useMe();
   const org = useApi('/org').data;
@@ -147,6 +160,7 @@ export function Equipment() {
   return (
     <>
       <Title sub="معدل استهلاك كل معدة من قراءات العداد، مقارنة بالمعدات المماثلة، وحدود التعبئة عبر NFC، والصيانة المستحقة">المعدات والاستهلاك</Title>
+      <ReportBar path="/export/consumption.xlsx" label="تقرير استهلاك الوقود Excel" extra={{ project_id: pid }} />
       <div className="grid g4 mb">
         <Kpi icon={Fuel} label="صرف آخر 30 يومًا" value={liters(s.used_30d_ml)} unit="لتر" foot={`${s.assets} معدة`} />
         <Kpi icon={Activity} tone={s.anomalies ? 'bad' : undefined} label="استهلاك غير طبيعي" value={s.anomalies} onClick={() => setOnly('anomaly')} foot="أعلى بـ35٪ من المماثلة" />
@@ -225,6 +239,7 @@ export function Budgets() {
   return (
     <>
       <Title sub="لكل مشروع: المطلوب من الناقلين، والمستلم في الموقع، والمصروف على المعدات، مقابل الميزانية">الميزانيات</Title>
+      <ReportBar path="/export/projects.xlsx" label="تقرير الفروع والمشاريع Excel" />
       <div className="stack">{r.data.map((p) => (
         <Card key={p.id} title={<a href={'/projects/' + p.id} onClick={go('/projects/' + p.id)}>{p.code} — {p.name}</a>} actions={p.alert ? <Chip tone="warn">تجاوز 85٪</Chip> : p.budget_pct != null ? <Chip tone="good">{p.budget_pct}٪ مستخدم</Chip> : <Chip>بلا ميزانية لترية</Chip>}>
           <div className="funnel">
