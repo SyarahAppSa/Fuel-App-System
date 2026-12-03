@@ -4,8 +4,8 @@ import { q, tx, uid, now, audit, notify, HttpError } from '../db.js';
 import { ROLE_LABELS, ROLE_CAPS, hashPassword, verifyPassword, createSession } from '../auth.js';
 
 export const TEAM_ROLES = {
-  client: ['client_admin', 'procurement', 'project_manager', 'fuel_supervisor', 'finance', 'site_receiver'],
-  carrier: ['carrier_admin', 'dispatcher'],
+  client: ['client_admin', 'procurement', 'project_manager', 'fuel_supervisor', 'finance', 'site_receiver', 'hr_officer'],
+  carrier: ['carrier_admin', 'dispatcher', 'hr_officer'],
 };
 const ADMIN_ROLE = { client: 'client_admin', carrier: 'carrier_admin' };
 const INVITE_DAYS = 7;

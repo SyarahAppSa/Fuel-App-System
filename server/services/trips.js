@@ -5,6 +5,7 @@ import { q, tx, uid, now, nextNumber, audit, notify, HttpError, L, ML } from '..
 import { createReceiptForStop, createDirectBatchForStop } from './inventory.js';
 import * as K from './contracts.js';
 import * as F from './finance.js';
+import * as Ops from './opstatus.js';
 
 export const VAT_RATE = 0.15;
 export const ACTIVE_TRIP = ['awaiting_assignment','assigned','to_loading','at_loading','loaded','to_delivery','at_site','on_hold'];
@@ -70,6 +71,7 @@ export function eligibleVehicles(carrierId, product, quantityMl, start, end, exc
     if (v.docs_valid_until && v.docs_valid_until < day) reasons.push('وثائق المركبة منتهية');
     const clash = overlapping('vehicle_id', v.id, start, end, excludeTripId);
     if (clash) reasons.push(`محجوزة لرحلة ${clash.number} في نفس الفترة`);
+    reasons.push(...Ops.assignBlockers('vehicle', v.id, start, end));
     return { ...v, eligible: reasons.length === 0, reasons };
   });
 }
@@ -82,6 +84,7 @@ export function eligibleDrivers(carrierId, start, end, excludeTripId) {
     if (d.license_expiry && d.license_expiry < day) reasons.push('رخصة السائق منتهية');
     const clash = overlapping('driver_id', d.id, start, end, excludeTripId);
     if (clash) reasons.push(`مسند لرحلة ${clash.number} في نفس الفترة`);
+    reasons.push(...Ops.assignBlockers('driver', d.id, start, end));
     return { ...d, eligible: reasons.length === 0, reasons };
   });
 }

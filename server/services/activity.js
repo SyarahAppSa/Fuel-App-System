@@ -54,6 +54,14 @@ const R = [
   ['PUT', /^\/carrier\/drivers\/([^/]+)$/, { cat: 'vehicles', verb: 'عدّل بيانات سائق', snap: (m) => driverSnap(m[1]), entity: 'driver' }],
   ['DELETE', /^\/carrier\/drivers\/([^/]+)$/, { cat: 'vehicles', verb: 'حذف سائقًا', snap: (m) => driverSnap(m[1]), entity: 'driver' }],
   ['POST', /^\/carrier\/drivers\/([^/]+)\/(status|code)$/, { cat: 'vehicles', verb: (b, a, m) => (m[2] === 'code' ? 'أعاد إصدار كود تفعيل سائق' : 'غيّر حالة سائق'), snap: (m) => driverSnap(m[1]), entity: 'driver' }],
+  ['POST', /^\/ops\/holds$/, { cat: 'ops', verb: 'أوقف أصلًا / سائقًا أو جدول إجازة', entity: 'ops', ref: (req, res) => res?.no }],
+  ['PUT', /^\/ops\/holds\/([^/]+)$/, { cat: 'ops', verb: 'عدّل بيانات إيقاف', entity: 'ops' }],
+  ['POST', /^\/ops\/holds\/([^/]+)\/cancel$/, { cat: 'ops', verb: 'ألغى سبب إيقاف', entity: 'ops' }],
+  ['POST', /^\/ops\/requests$/, { cat: 'ops', verb: 'رفع طلب إعادة تفعيل', entity: 'ops', ref: (req, res) => res?.no }],
+  ['POST', /^\/ops\/requests\/([^/]+)\/decide$/, { cat: 'ops', verb: 'بتّ في طلب إعادة تفعيل', entity: 'ops' }],
+  ['POST', /^\/ops\/handovers$/, { cat: 'ops', verb: 'سجّل محضر تسليم / استلام', entity: 'ops', ref: (req, res) => res?.no }],
+  ['PUT', /^\/ops\/grants\/([^/]+)$/, { cat: 'users', verb: 'عدّل صلاحيات العمليات التشغيلية لمستخدم', entity: 'membership' }],
+  ['POST', /^\/ops\/consents$/, { cat: 'users', verb: 'أصدر إقرار جوال لموظف', entity: 'consent', ref: (req, res) => res?.no }],
   ['POST', /^\/wallet\/allocate$/, { cat: 'transfer', verb: 'حوّل رصيدًا بين الفروع', entity: 'wallet' }],
   ['POST', /^\/wallet\/topups$/, { cat: 'balances', verb: 'طلب شحن المحفظة', entity: 'wallet' }],
   ['POST', /^\/wallet\/withdraw$/, { cat: 'balances', verb: 'سحب من المحفظة', entity: 'wallet' }],
@@ -83,8 +91,8 @@ const R = [
   ['POST', /^\/orders\/([^/]+)\/reoffer$/, { cat: 'orders', verb: 'غيّر الناقل/أعاد عرض الطلب', entity: 'order', ref: (req, res, m) => q.get('SELECT number FROM orders WHERE id = ?', m[1])?.number }],
 ];
 // طلبات لا تغيّر بيانات أو تُسجل في مكان آخر
-const SKIP = /^\/(tracking\/ingest|tracking\/alerts\/[^/]+\/ack|assist\/|admin\/tickets|auth\/|demo\/|support\/end|notifications\/read|fuelings\/authorize|assets\/import\/(check|rejected)|balances\/import\/(check|errors)|public\/)/;
-export const CAT_AR = { assets: 'المعدات', vehicles: 'المركبات والسائقون', balances: 'الأرصدة', transfer: 'تحويل بين الفروع', excel: 'رفع Excel', qr: 'QR وNFC', users: 'المستخدمون والصلاحيات', tanks: 'الخزانات والتزويد', orders: 'الطلبات والرحلات', other: 'أخرى' };
+const SKIP = /^\/(ops\/files|tracking\/ingest|tracking\/alerts\/[^/]+\/ack|assist\/|admin\/tickets|auth\/|demo\/|support\/end|notifications\/read|fuelings\/authorize|assets\/import\/(check|rejected)|balances\/import\/(check|errors)|public\/)/;
+export const CAT_AR = { assets: 'المعدات', vehicles: 'المركبات والسائقون', balances: 'الأرصدة', transfer: 'تحويل بين الفروع', excel: 'رفع Excel', qr: 'QR وNFC', users: 'المستخدمون والصلاحيات', ops: 'العمليات التشغيلية', tanks: 'الخزانات والتزويد', orders: 'الطلبات والرحلات', other: 'أخرى' };
 
 const clean = (o) => (o ? Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_'))) : null);
 function diff(b, a) {

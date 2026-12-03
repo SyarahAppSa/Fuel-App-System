@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { q, tx, uid, now, audit, HttpError, UPLOAD_DIR, ML, L } from '../db.js';
 import { documentQuantities } from './trips.js';
+import * as OpsFiles from './opstatus.js';
 
 let pdfjs;
 /** استخراج نص PDF بمكتبة pdf.js (تحافظ على ترتيب الأسطر) */
@@ -152,6 +153,7 @@ export function authorizeFile(ctx, fileId, action = 'view') {
     const t = q.get(`SELECT t.company_id, t.carrier_id, t.driver_id FROM trip_photos p JOIN trips t ON t.id = p.trip_id WHERE p.file_id = ?`, fileId);
     ok = !!t && (t.company_id === ctx.companyId || t.carrier_id === ctx.companyId);
   }
+  if (String(f.kind).startsWith('ops')) ok = ctx.can('platform.view') || OpsFiles.canSeeFile(ctx, fileId);
   if (!ok) throw new HttpError(404, 'الملف غير موجود');
   q.run('INSERT INTO file_access_log(file_id,user_id,company_id,action) VALUES (?,?,?,?)', f.id, ctx.userId, ctx.companyId, action);
   return { ...f, abs: path.join(UPLOAD_DIR, f.storage_path) };

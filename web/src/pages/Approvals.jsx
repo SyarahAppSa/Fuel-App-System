@@ -26,6 +26,7 @@ export default function Approvals() {
   return (
     <>
       <Title sub="فروقات الكمية والمخزون، الإثباتات الناقصة، التحقق البديل، وتعارضات المزامنة">الموافقات والاستثناءات</Title>
+      <Alert tone="info">طلبات إعادة تفعيل المعدات والمركبات في <a href="/ops/requests" onClick={(e) => { e.preventDefault(); navigate('/ops/requests'); }}>«العمليات التشغيلية ← الطلبات والموافقات»</a>.</Alert>
       <Card title={`معلّقة (${open.length})`} flush>{open.length ? <div className="tscroll"><table className="t"><tbody>{open.map(row)}</tbody></table></div> : <Empty>لا توجد استثناءات معلقة</Empty>}</Card>
       <Card className="mt" title="المعالجة" flush>{closed.length ? <div className="tscroll"><table className="t"><tbody>{closed.map(row)}</tbody></table></div> : <Empty />}</Card>
       {sel && (

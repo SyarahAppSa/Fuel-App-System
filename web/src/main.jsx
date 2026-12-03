@@ -42,6 +42,7 @@ import { SupportBar, SupportLog, SupportStaff, SupportHome } from './pages/Suppo
 import { UserActivity } from './pages/Activity.jsx';
 import { AssistantWidget, MySupport } from './pages/Assistant.jsx';
 import { SupportInbox } from './pages/SupportInbox.jsx';
+import { OpsBoard, OpsList, OpsProfile, OpsRequests, OpsHandovers, OpsReport, OpsSettings, OpsConsents, PublicConsent, OPS_NAV } from './pages/Ops.jsx';
 import { TopupPage } from './pages/Topup.jsx';
 import { Tracking } from './pages/Tracking.jsx';
 import { TrackingAdmin } from './pages/TrackingAdmin.jsx';
@@ -49,6 +50,7 @@ import { TrackingAdmin } from './pages/TrackingAdmin.jsx';
 
 // القائمة الجانبية: عناصر رئيسية قصيرة، وبعضها قائمة فرعية قابلة للطي (مثل لوحة سيارة آب)
 const HELP = { to: '/support', label: 'الدعم الفني', icon: Headset };
+const OPS_GROUP = { label: 'العمليات التشغيلية', icon: ClipboardCheck, children: OPS_NAV.map(([to, label, ops]) => ({ to, label, ops })) };
 const TRACK_NAV = (cap) => [['/tracking', 'خريطة الأسطول'], ['/tracking/history', 'سجل المسارات'], ['/tracking/geofences', 'مواقع العميل'], ['/tracking/alerts', 'تنبيهات التتبع'], ['/tracking/reports', 'تقارير التتبع'], ['/tracking/activation', 'تفعيل التتبع']].map(([to, label]) => ({ to, label, cap }));
 const HELP_MAIL = { href: 'mailto:support@fuelapp.demo', label: 'الدعم والمساعدة', icon: Headset };
 const CLIENT_NAV = [
@@ -73,6 +75,7 @@ const CLIENT_NAV = [
     { to: '/nfc', label: 'شرائح NFC', cap: 'nfc.manage' }] },
   { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
   { label: 'التتبع', icon: Satellite, children: TRACK_NAV(['asset.view', 'order.view', 'inventory.view']) },
+  OPS_GROUP,
   { label: 'المالية', icon: Wallet, children: [
     { to: '/wallet/topup', label: 'شحن المحفظة', cap: ['wallet.manage', 'finance.view'] },
     { to: '/wallet', label: 'المحفظة والدفع الآجل', cap: ['wallet.manage', 'finance.view'] },
@@ -96,6 +99,7 @@ const CARRIER_NAV = [
   { label: 'الأسطول', icon: Truck, children: [{ to: '/calendar', label: 'تقويم الأسطول' }, { to: '/drivers', label: 'السائقون' }, { to: '/vehicles', label: 'المركبات' }] },
   { label: 'الأعمال والأسعار', icon: FileSignature, children: [{ to: '/quotes', label: 'طلبات عروض الأسعار' }, { to: '/fleet', label: 'الأسعار والتغطية والشعار' }, { to: '/contracts', label: 'العقود والباقات والسعة' }] },
   { label: 'التتبع', icon: Satellite, children: TRACK_NAV() },
+  OPS_GROUP,
   { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
   { to: '/ratings', label: 'تقييمات العملاء', icon: Star },
   { label: 'المستخدمون', icon: Users, children: [{ to: '/team', label: 'الفريق والصلاحيات', cap: 'team.manage' }, { to: '/activity', label: 'سجل دخول المستخدمين', roles: ['client_admin', 'carrier_admin'] }] },
@@ -120,7 +124,8 @@ const SUPPORT_NAV = [{ to: '/', label: 'حسابات العملاء', icon: Buil
 /** القائمة الجانبية المختصرة: عنصر واحد أو مجموعة قابلة للطي، وتُطوى الشريحة كلها إلى أيقونات */
 function SideNav({ nav, me, path, collapsed, onExpand }) {
   const has = (cap) => !cap || (Array.isArray(cap) ? cap : [cap]).some((c) => me.caps.includes(c));
-  const ok = (it) => has(it.cap) && (!it.roles || (it.roles.includes(me.role) && !me.scope_branch_id && !me.scope_project_id));
+  const opsOk = (k) => !k || (k === 'admin' ? ['client_admin', 'carrier_admin'].includes(me.role) : (me.ops || []).includes(k));
+  const ok = (it) => has(it.cap) && opsOk(it.ops) && (!it.roles || (it.roles.includes(me.role) && !me.scope_branch_id && !me.scope_project_id));
   const items = nav.map((it) => (it.children ? { ...it, children: it.children.filter(ok) } : it)).filter((it) => (it.children ? it.children.length : ok(it)));
   const flat = items.flatMap((it) => it.children || [it]).filter((x) => x.to);
   const pp = path.split('?')[0];
@@ -157,13 +162,14 @@ function routes(me) {
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
     ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/tracking', TrackingAdmin], ['/admin/support-inbox', SupportInbox], ['/activity', UserActivity], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/tracking', Tracking], ['/tracking/:tab', Tracking], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
+  if (role === 'hr_officer') return [['/', OpsBoard], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents], ['/support', MySupport]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/tracking', Tracking], ['/tracking/:tab', Tracking], ['/ratings', CarrierRatings], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/support', MySupport], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
     ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/wallet/topup', TopupPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/tracking', Tracking], ['/tracking/:tab', Tracking], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
-    ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan],
+    ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }
@@ -178,7 +184,7 @@ function Shell({ me, reloadMe, openDemo }) {
   useEffect(() => { try { localStorage.setItem('hj_side', collapsed ? 'mini' : 'full'); } catch {} }, [collapsed]);
   const [bell, setBell] = useState(false);
   const notes = useApi(bell ? '/notifications' : null, [bell]);
-  const nav = me.role === 'platform_support' ? SUPPORT_NAV : me.company.type === 'platform' ? ADMIN_NAV : me.role === 'driver' ? DRIVER_NAV : me.company.type === 'carrier' ? CARRIER_NAV : me.role === 'site_receiver' ? RECEIVER_NAV : CLIENT_NAV;
+  const nav = me.role === 'hr_officer' ? [OPS_GROUP, HELP] : me.role === 'platform_support' ? SUPPORT_NAV : me.company.type === 'platform' ? ADMIN_NAV : me.role === 'driver' ? DRIVER_NAV : me.company.type === 'carrier' ? CARRIER_NAV : me.role === 'site_receiver' ? RECEIVER_NAV : CLIENT_NAV;
   let page = null, params = {};
   for (const [p, C] of routes(me)) { const m = match(p, path); if (m) { page = C; params = m; break; } }
   const Page = page || (() => <div className="empty">الصفحة غير موجودة</div>);
@@ -275,6 +281,8 @@ function App() {
   const r = match('/r/:token', path);
   if (r) return <Receipt token={r.token} />;
   if (path.split('?')[0] === '/register') return <Register />;
+  const cs = match('/consent/:token', path);
+  if (cs) return <PublicConsent token={cs.token} />;
   const iv = match('/invite/:token', path);
   if (iv) return <InviteAccept token={iv.token} />;
   if (me === undefined) return <Spinner />;

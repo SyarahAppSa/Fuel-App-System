@@ -53,6 +53,11 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
     setInterval(() => { try { T.checkStale(); } catch (e) { console.error('فحص انقطاع التتبع:', e.message); } }, 60_000);
     if (demo || process.env.FUELAPP_TRACKING_SIM === '1') setInterval(() => { try { sim.tick(); } catch (e) { console.error('محاكاة التتبع:', e.message); } }, 15_000);
   }
+  // العمليات التشغيلية: تفعيل الإيقافات المجدولة وتنبيهات قرب العودة كل دقيقة، وبيانات العرض
+  { const O = await import('./services/opstatus.js');
+    if (q.get("SELECT 1 FROM companies WHERE id = 'co_car1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); O.seedDemoOps(DEMO_PASSWORD); }
+    setInterval(() => { try { O.tick(); } catch (e) { console.error('تنبيهات العمليات التشغيلية:', e.message); } }, 60_000);
+  }
   // نسخة العرض فقط: موظف دعم تجريبي
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_fuelapp' AND is_demo = 1") && !q.get("SELECT 1 FROM users WHERE email = 'support1@fuelapp.demo'")) {
     const { DEMO_PASSWORD } = await import('./seed.js');

@@ -5,6 +5,7 @@ import { q, tx, uid, now, audit, HttpError, L, ML } from '../db.js';
 import { createSession, hashPassword, loginAttempt, loginIdOf } from '../auth.js';
 import { PRODUCTS } from './documents.js';
 import { ACTIVE_TRIP, TRIP_STATUS_AR } from './trips.js';
+import * as OpsF from './opstatus.js';
 
 const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const in30 = () => new Date(Date.now() + 33 * 864e5).toISOString().slice(0, 10);
@@ -79,7 +80,7 @@ export function driverList(ctx, f = {}) {
       (SELECT v.plate FROM trips t JOIN vehicles v ON v.id = t.vehicle_id WHERE t.driver_id = d.id ORDER BY t.planned_start DESC LIMIT 1) last_plate,
       (SELECT t.number FROM trips t WHERE t.driver_id = d.id AND t.status IN (${ACTIVE_TRIP.map(() => '?').join(',')}) ORDER BY t.planned_start LIMIT 1) current_trip
     FROM drivers d LEFT JOIN users u ON u.id = d.user_id WHERE d.company_id = ? ORDER BY d.created_at DESC, d.name`, ...ACTIVE_TRIP, ctx.companyId)
-    .map((d) => ({ ...d, license_state: !d.license_expiry ? 'missing' : d.license_expiry < today() ? 'expired' : d.license_expiry <= in30() ? 'expiring' : 'valid', on_trip: busy.has(d.id), activated: !!d.user_id }));
+    .map((d) => ({ ...d, ops_blockers: OpsF.assignBlockers('driver', d.id), license_state: !d.license_expiry ? 'missing' : d.license_expiry < today() ? 'expired' : d.license_expiry <= in30() ? 'expiring' : 'valid', on_trip: busy.has(d.id), activated: !!d.user_id }));
   const stats = { total: rows.length, active: rows.filter((d) => d.status === 'active').length, inactive: rows.filter((d) => d.status !== 'active').length, on_trip: rows.filter((d) => d.on_trip).length,
     not_activated: rows.filter((d) => !d.activated).length, license_issues: rows.filter((d) => ['expired', 'expiring', 'missing'].includes(d.license_state)).length };
   if (f.status) rows = rows.filter((d) => (f.status === 'on_trip' ? d.on_trip : f.status === 'not_activated' ? !d.activated : d.status === f.status));
@@ -202,7 +203,7 @@ export function vehicleList(ctx, f = {}) {
   const live = Object.fromEntries(q.all(`SELECT vehicle_id, number FROM trips WHERE carrier_id = ? AND status IN (${ACTIVE_TRIP.map(() => '?').join(',')}) AND vehicle_id IS NOT NULL`, ctx.companyId, ...ACTIVE_TRIP).map((x) => [x.vehicle_id, x.number]));
   let rows = q.all(`SELECT v.*, (SELECT COUNT(*) FROM trips t WHERE t.vehicle_id = v.id AND t.status IN ('delivered','under_review','closed')) trips_done,
       (SELECT COALESCE(SUM(st.delivered_ml),0) FROM trips t JOIN trip_stops st ON st.trip_id = t.id WHERE t.vehicle_id = v.id) delivered_ml FROM vehicles v WHERE v.company_id = ? ORDER BY v.created_at DESC, v.plate`, ctx.companyId)
-    .map((v) => ({ ...v, products_ar: v.products.split(',').map((p) => PRODUCTS[p] || p).join('، '), docs_state: !v.docs_valid_until ? 'missing' : v.docs_valid_until < today() ? 'expired' : v.docs_valid_until <= in30() ? 'expiring' : 'valid', current_trip: live[v.id] || null }));
+    .map((v) => ({ ...v, products_ar: v.products.split(',').map((p) => PRODUCTS[p] || p).join('، '), docs_state: !v.docs_valid_until ? 'missing' : v.docs_valid_until < today() ? 'expired' : v.docs_valid_until <= in30() ? 'expiring' : 'valid', current_trip: live[v.id] || null, ops_blockers: OpsF.assignBlockers('vehicle', v.id) }));
   const stats = { total: rows.length, active: rows.filter((v) => v.status === 'active').length, inactive: rows.filter((v) => v.status !== 'active').length, on_trip: rows.filter((v) => v.current_trip).length,
     docs_issues: rows.filter((v) => ['expired', 'expiring', 'missing'].includes(v.docs_state)).length, capacity_ml: rows.filter((v) => v.status === 'active').reduce((a, v) => a + v.capacity_ml, 0) };
   if (f.status) rows = rows.filter((v) => (f.status === 'on_trip' ? v.current_trip : v.status === f.status));

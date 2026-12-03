@@ -4,6 +4,7 @@ import { tankBalance, batchBalance } from './inventory.js';
 import { openException } from './trips.js';
 import * as QR from './qr.js';
 import * as Bal from './balances.js';
+import * as Ops from './opstatus.js';
 
 export const TAG_STATUS_AR = {
   in_custody: 'في العهدة', pending_activation: 'بانتظار التفعيل', active: 'نشطة', suspended: 'موقوفة',
@@ -169,6 +170,7 @@ export function authorize(ctx, { uid: tagUid, asset_id, qr_token, verification =
   if (source_type && source_id) source = resolveSource(ctx, source_type, source_id);
   if (asset) {
     if (asset.status !== 'active') reasons.push({ code: 'asset_inactive', msg: 'الأصل غير نشط' });
+    { const blk = Ops.fuelBlock(asset.id); if (blk) reasons.push({ code: 'asset_suspended', msg: blk }); }
     if (source) {
       if (source.product !== asset.fuel_type) reasons.push({ code: 'fuel_type', msg: `نوع الوقود مختلف: الأصل ${asset.fuel_type} والمصدر ${source.product}` });
       if (source.mobile) {

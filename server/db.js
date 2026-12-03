@@ -34,6 +34,17 @@ function migrate(d) {
       d.exec('COMMIT');
     } catch (e) { d.exec('ROLLBACK'); throw e; } finally { d.exec('PRAGMA foreign_keys = ON'); }
   }
+  // دور «الموارد البشرية»
+  const msql2 = d.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'memberships'").get()?.sql || '';
+  if (msql2 && !msql2.includes('hr_officer')) {
+    d.exec('PRAGMA foreign_keys = OFF');
+    try {
+      d.exec('BEGIN');
+      d.exec(msql2.replace(/CREATE TABLE (IF NOT EXISTS )?"?memberships"?/, 'CREATE TABLE memberships_new').replace("'supplier_admin'", "'supplier_admin','hr_officer'"));
+      d.exec('INSERT INTO memberships_new SELECT * FROM memberships; DROP TABLE memberships; ALTER TABLE memberships_new RENAME TO memberships;');
+      d.exec('COMMIT');
+    } catch (e) { d.exec('ROLLBACK'); throw e; } finally { d.exec('PRAGMA foreign_keys = ON'); }
+  }
   const oc = cols('orders');
   for (const c of ['contract_id', 'contract_rate_id', 'package_id', 'reservation_id', 'quote_request_id']) if (!oc.includes(c)) d.exec(`ALTER TABLE orders ADD COLUMN ${c} TEXT`);
   const sc = cols('sites');

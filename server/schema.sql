@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS memberships (
   user_id TEXT NOT NULL REFERENCES users(id),
   company_id TEXT NOT NULL REFERENCES companies(id),
   role TEXT NOT NULL CHECK (role IN ('client_admin','procurement','project_manager','fuel_supervisor','finance',
-                                     'carrier_admin','dispatcher','driver','site_receiver','platform_admin','platform_ops','platform_reviewer','platform_support','supplier_admin')),
+                                     'carrier_admin','dispatcher','driver','site_receiver','platform_admin','platform_ops','platform_reviewer','platform_support','supplier_admin','hr_officer')),
   scope_project_id TEXT,
   scope_site_id TEXT,
   approval_limit_halalas INTEGER,
@@ -1064,3 +1064,74 @@ CREATE TABLE IF NOT EXISTS tracking_alerts (
   at TEXT NOT NULL, message TEXT NOT NULL, lat REAL, lng REAL, geofence_id TEXT, ack_by TEXT, ack_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_talerts ON tracking_alerts(company_id, at);
+
+-- ===== العمليات التشغيلية: إيقاف الأصول والسائقين وإعادة تفعيلهم =====
+-- صلاحيات كل مستخدم: الإجراءات (عرض/إيقاف/طلب تفعيل/اعتماد/موارد بشرية) ونطاقها (فروع وأصول محددة؛ الفارغ = كل نطاقه)
+CREATE TABLE IF NOT EXISTS ops_grants (
+  membership_id TEXT PRIMARY KEY, company_id TEXT NOT NULL,
+  perms_json TEXT NOT NULL DEFAULT '[]', branch_ids_json TEXT NOT NULL DEFAULT '[]', targets_json TEXT NOT NULL DEFAULT '[]',
+  updated_by TEXT, updated_at TEXT
+);
+-- أسباب الإيقاف التي تحددها الشركة ومسار اعتماد كل سبب
+CREATE TABLE IF NOT EXISTS ops_reasons (
+  id TEXT PRIMARY KEY, company_id TEXT NOT NULL,
+  target TEXT NOT NULL CHECK (target IN ('equipment','driver')),
+  kind TEXT NOT NULL CHECK (kind IN ('workshop','warehouse','accident','other','leave','hr_other')),
+  name TEXT NOT NULL,
+  blocks_fueling INTEGER NOT NULL DEFAULT 0,
+  approver TEXT NOT NULL DEFAULT 'ops' CHECK (approver IN ('ops','hr','admin')),
+  required_docs_json TEXT NOT NULL DEFAULT '[]',
+  active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+-- سبب إيقاف مفتوح على أصل أو سائق (قد يكون على الأصل أكثر من سبب في نفس الوقت)
+CREATE TABLE IF NOT EXISTS ops_holds (
+  id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL,
+  target_type TEXT NOT NULL CHECK (target_type IN ('asset','vehicle','driver')), target_id TEXT NOT NULL,
+  reason_id TEXT NOT NULL, kind TEXT NOT NULL, reason_name TEXT NOT NULL,
+  blocks_assign INTEGER NOT NULL DEFAULT 1, blocks_fueling INTEGER NOT NULL DEFAULT 0,
+  starts_at TEXT NOT NULL, expected_end TEXT,
+  status TEXT NOT NULL CHECK (status IN ('scheduled','open','closed','cancelled')),
+  details_json TEXT NOT NULL DEFAULT '{}', private INTEGER NOT NULL DEFAULT 0,
+  affected_json TEXT,
+  created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  closed_at TEXT, closed_by TEXT, close_request_id TEXT, cancel_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_ops_holds_target ON ops_holds(target_type, target_id, status);
+-- طلبات إعادة التفعيل (مثل طلبات الموافقة الأخرى: رقم، صاحب الطلب، السبب، المرفقات، جهة الاعتماد، الحالة)
+CREATE TABLE IF NOT EXISTS ops_requests (
+  id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL,
+  target_type TEXT NOT NULL, target_id TEXT NOT NULL, hold_id TEXT NOT NULL,
+  approver TEXT NOT NULL, note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','cancelled')),
+  requested_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  decided_by TEXT, decided_at TEXT, decision_note TEXT
+);
+-- محاضر التسليم والاستلام (بالجوال) وتُربط تلقائيًا بسبب الإيقاف أو طلب التفعيل
+CREATE TABLE IF NOT EXISTS ops_handovers (
+  id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL,
+  target_type TEXT NOT NULL, target_id TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('in','out')),
+  place TEXT, from_party TEXT NOT NULL, to_party TEXT NOT NULL, condition TEXT, meter_value REAL,
+  at TEXT NOT NULL, lat REAL, lng REAL, note TEXT,
+  hold_id TEXT, request_id TEXT,
+  created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+-- مرفقات العمليات (صور، تقرير صيانة، محضر، مستندات جاهزية، مرفقات موارد بشرية)
+CREATE TABLE IF NOT EXISTS ops_files (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, company_id TEXT NOT NULL,
+  owner_type TEXT CHECK (owner_type IN ('hold','request','handover')), owner_id TEXT,
+  file_id TEXT NOT NULL, kind TEXT NOT NULL, private INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_ops_files_owner ON ops_files(owner_type, owner_id);
+CREATE TABLE IF NOT EXISTS ops_settings (company_id TEXT PRIMARY KEY, settings_json TEXT NOT NULL DEFAULT '{}', updated_by TEXT, updated_at TEXT);
+-- إقرار الجوال الإلكتروني لاستلام رمز شريحة الوقود (لا يُخزّن الرمز السري إطلاقًا)
+CREATE TABLE IF NOT EXISTS phone_consents (
+  id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL,
+  employee_type TEXT NOT NULL CHECK (employee_type IN ('member','driver')), employee_id TEXT NOT NULL, employee_name TEXT NOT NULL,
+  phone TEXT NOT NULL, token TEXT NOT NULL UNIQUE, text_version TEXT NOT NULL, text_hash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','revoked','expired')),
+  requested_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  accepted_at TEXT, ip TEXT, device TEXT, revoked_at TEXT, revoked_by TEXT, revoke_reason TEXT
+);
