@@ -16,6 +16,8 @@ import fleet from './routes/fleet.js';
 import purchase from './routes/purchase.js';
 import distribution from './routes/distribution.js';
 import assettools from './routes/assettools.js';
+import support from './routes/support.js';
+import { guard as supportGuard } from './services/support.js';
 
 export function createApp() {
   const app = express();
@@ -23,11 +25,12 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); next(); });
   app.use('/api', authMiddleware);
+  app.use('/api', supportGuard); // جلسة دعم الأدمن: مشاهدة فقط ومقيدة بالشركة، تُفرض على الخادم
   const api = express.Router();
   app.use('/api', api);
 
   // المسارات مقسمة حسب المجال: الحساب، الموقع والمعدات، النقل، التقارير، الناقل، الإدارة
-  for (const register of [core, assettools, site, transport, reports, carrier, fleet, purchase, distribution, operations, accounts, admin]) register(api);
+  for (const register of [core, support, assettools, site, transport, reports, carrier, fleet, purchase, distribution, operations, accounts, admin]) register(api);
 
   /* ---------------- معالجة الأخطاء ---------------- */
   api.use((_req, _res, next) => next(new HttpError(404, 'المسار غير موجود')));

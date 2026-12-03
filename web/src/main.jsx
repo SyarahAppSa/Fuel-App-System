@@ -38,6 +38,7 @@ import { Team, InviteAccept, WalletPage, UnifiedReport, AdminPayments } from './
 import { Forecast, Recurring, Equipment, Budgets, Finance, Chain, FleetCalendar, Statement } from './pages/Operations.jsx';
 import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking.jsx';
 import { Balances, QrCenter, QrScan } from './pages/AssetTools.jsx';
+import { SupportBar, SupportLog } from './pages/Support.jsx';
 
 
 const CLIENT_NAV = [
@@ -94,12 +95,13 @@ const DRIVER_NAV = [{ grp: 'السائق' }, { to: '/', label: 'رحلاتي', i
 const RECEIVER_NAV = [{ grp: 'مستلم الموقع' }, { to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }];
 const ADMIN_NAV = [{ grp: 'إدارة فيول آب' }, { to: '/', label: 'مركز التشغيل', icon: LayoutDashboard }, { to: '/admin/search', label: 'الطلبات والرحلات', icon: Route },
   { to: '/admin/companies', label: 'الشركات', icon: Building2 }, { to: '/admin/payments', label: 'المدفوعات وحجوزات أرامكو', icon: Wallet }, { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
-  { grp: 'الحوكمة' }, { to: '/admin/approvals', label: 'الاعتماد والوثائق', icon: ShieldCheck, cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق', icon: ClipboardCheck }];
+  { grp: 'الحوكمة' }, { to: '/admin/approvals', label: 'الاعتماد والوثائق', icon: ShieldCheck, cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق', icon: ClipboardCheck },
+  { to: '/admin/support', label: 'سجل الدخول إلى حسابات العملاء', icon: Headset }];
 
 function routes(me) {
   const t = me.company.type, role = me.role;
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
-    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
+    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
   if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
   if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
@@ -152,7 +154,7 @@ function Shell({ me, reloadMe, openDemo }) {
           <div className="me">
             <div style={{ color: 'var(--ink)', fontWeight: 600 }}>{me.user.name}</div>
             <div>{me.role_ar}</div>
-            {me.memberships.length > 1 && (
+            {me.memberships.length > 1 && !me.support && (
               <select value={me.current_membership} onChange={(e) => switchTo(e.target.value)} aria-label="تبديل الشركة">
                 {me.memberships.map((m) => <option key={m.id} value={m.id}>{m.company_name} — {m.role_ar}</option>)}
               </select>
@@ -160,12 +162,12 @@ function Shell({ me, reloadMe, openDemo }) {
           </div>
         </aside>
         <div className="main">
-          <div className="rolebar"><UserCog size={18} /><span className="grow">أنت تستخدم حساب {me.role_ar} في {me.company.name}{openDemo && <span className="rb-long"> — وضع العرض: الدخول بلا كلمة مرور</span>}</span><span className="demo-badge" style={{ background: 'rgba(255,255,255,.16)', color: '#fff', borderColor: 'rgba(255,255,255,.25)' }}>بيانات تجريبية</span><button onClick={logout}>خروج</button></div>
+          {me.support ? <SupportBar me={me} /> : <div className="rolebar"><UserCog size={18} /><span className="grow">أنت تستخدم حساب {me.role_ar} في {me.company.name}{openDemo && <span className="rb-long"> — وضع العرض: الدخول بلا كلمة مرور</span>}</span><span className="demo-badge" style={{ background: 'rgba(255,255,255,.16)', color: '#fff', borderColor: 'rgba(255,255,255,.25)' }}>بيانات تجريبية</span><button onClick={logout}>خروج</button></div>}
           <div className="top">
             <button className="circle-btn menu-btn" onClick={() => setOpen(!open)} aria-label="القائمة"><Menu size={20} /></button>
             <div id="page-title" className="grow" />
             <div style={{ position: 'relative' }}>
-              <button className="circle-btn" onClick={() => { setBell(!bell); if (!bell && me.unread) api('/notifications/read', { method: 'POST' }).then(reloadMe); }} aria-label="الإشعارات">
+              <button className="circle-btn" onClick={() => { setBell(!bell); if (!bell && me.unread && !me.support) api('/notifications/read', { method: 'POST' }).then(reloadMe); }} aria-label="الإشعارات">
                 <Bell size={19} />{me.unread > 0 && <span className="badge">{me.unread}</span>}
               </button>
               {bell && (
@@ -178,7 +180,7 @@ function Shell({ me, reloadMe, openDemo }) {
                 </div>
               )}
             </div>
-            {openDemo && accounts.data && (
+            {openDemo && !me.support && accounts.data && (
               <select className="input demo-switch" style={{ width: 'auto', maxWidth: 260, borderRadius: 22 }} value={me.user.email} onChange={(e) => enterAs(e.target.value)} aria-label="تبديل الحساب بلا كلمة مرور" title="وضع العرض: تبديل الحساب بلا كلمة مرور">
                 {[...new Map(accounts.data.map((a) => [a.email, a])).values()].map((a) => <option key={a.email} value={a.email}>{a.name} — {a.role_ar} · {a.company}</option>)}
               </select>

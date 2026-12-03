@@ -98,7 +98,7 @@ export default function register(api) {
     const unread = q.get('SELECT COUNT(*) n FROM notifications WHERE company_id = ? AND read = 0 AND (role IS NULL OR role = ? OR ? = \'client_admin\' OR ? = \'carrier_admin\')', c.companyId, c.role, c.role, c.role).n;
     const company = q.get('SELECT settings_json FROM companies WHERE id = ?', c.companyId);
     return { user: { id: c.userId, name: c.userName, email: c.email }, company: { id: c.companyId, name: c.companyName, type: c.companyType, status: c.companyStatus, settings: JSON.parse(company.settings_json) },
-      role: c.role, role_ar: ROLE_LABELS[c.role], caps: [...c.caps], scope_project_id: c.scopeProjectId, scope_branch_id: c.scopeBranchId, driver_id: c.driverId, memberships, current_membership: c.membershipId, unread };
+      role: c.role, role_ar: ROLE_LABELS[c.role], caps: [...c.caps], support: c.support || null, scope_project_id: c.scopeProjectId, scope_branch_id: c.scopeBranchId, driver_id: c.driverId, memberships, current_membership: c.membershipId, unread };
   }));
   api.get('/notifications', requireAuth, h((req) => q.all(`SELECT * FROM notifications WHERE company_id = ? AND (role IS NULL OR role = ? OR ? IN ('client_admin','carrier_admin')) ORDER BY id DESC LIMIT 40`, req.ctx.companyId, req.ctx.role, req.ctx.role)));
   api.post('/notifications/read', requireAuth, h((req) => { q.run('UPDATE notifications SET read = 1 WHERE company_id = ?', req.ctx.companyId); return { ok: true }; }));

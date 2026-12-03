@@ -930,3 +930,16 @@ CREATE TABLE IF NOT EXISTS balance_pools (
   updated_by TEXT, updated_at TEXT,
   PRIMARY KEY (company_id, branch_id)
 );
+
+-- جلسات دعم الأدمن داخل حسابات العملاء: مؤقتة، مقيدة بشركة واحدة، للمشاهدة افتراضيًا
+CREATE TABLE IF NOT EXISTS support_sessions (
+  id TEXT PRIMARY KEY, admin_user_id TEXT NOT NULL, admin_membership_id TEXT NOT NULL, company_id TEXT NOT NULL,
+  reason TEXT NOT NULL, grants_json TEXT NOT NULL DEFAULT '[]', can_export INTEGER NOT NULL DEFAULT 0,
+  started_at TEXT NOT NULL, expires_at TEXT NOT NULL, ended_at TEXT, end_reason TEXT, ip TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_support_company ON support_sessions(company_id, started_at);
+CREATE TABLE IF NOT EXISTS support_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, support_id TEXT NOT NULL, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  method TEXT, path TEXT, result TEXT NOT NULL CHECK (result IN ('allowed','denied','export')), label TEXT, detail TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_support_events ON support_events(support_id, at);

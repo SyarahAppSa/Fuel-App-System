@@ -5,6 +5,7 @@ import {
 import { api, useApi, navigate, query, auth, n, dt, dOnly, ago, fail, toast, PRODUCTS } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Alert } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
+import { SupportEnterButton } from './Support.jsx';
 
 /* ------------------------------------------------------------------ */
 /* أدوات مشتركة                                                         */
@@ -180,6 +181,7 @@ export function AdminCompany({ id }) {
       <div className="row mb">
         <Chip tone={c.status === 'approved' ? 'good' : 'warn'}>{{ approved: 'مفعّلة', pending: 'تنتظر الاعتماد', suspended: 'موقوفة' }[c.status]}</Chip>
         <span className="small muted">{c.city} · س.ت {c.cr_number}</span><div className="grow" />
+        <SupportEnterButton company={c} />
         {can(me, 'platform.export') && <><a className="btn sm primary" href={exp('xlsx')}><Download size={14} /> تقرير الشركة Excel</a><a className="btn sm" target="_blank" rel="noreferrer" href={exp('pdf')}><Printer size={14} /> PDF</a></>}
       </div>
       <FilterBar hideCompany />

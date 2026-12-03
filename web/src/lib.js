@@ -6,6 +6,15 @@ export const auth = {
   set token(v) { try { v ? localStorage.setItem('hj_token', v) : localStorage.removeItem('hj_token'); } catch {} },
 };
 
+/** جلسة الأدمن المحفوظة أثناء الدخول إلى حساب عميل */
+export function supportReturn(clear = true) {
+  try { const v = JSON.parse(localStorage.getItem('hj_admin_return') || 'null'); if (v && clear) localStorage.removeItem('hj_admin_return'); return v; } catch { return null; }
+}
+export function supportEnter(token, back) {
+  try { localStorage.setItem('hj_admin_return', JSON.stringify({ token: auth.token, to: back })); } catch {}
+  auth.token = token; location.href = '/';
+}
+
 export class ApiError extends Error { constructor(status, msg, details) { super(msg); this.status = status; this.details = details; } }
 
 export async function api(path, { method = 'GET', body, form } = {}) {
@@ -18,7 +27,12 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   catch { throw new ApiError(0, 'تعذر الاتصال بالخادم'); }
   const data = (r.headers.get('content-type') || '').includes('json') ? await r.json() : await r.text();
   if (!r.ok) {
-    if (r.status === 401 && path !== '/auth/login') { auth.token = null; location.href = '/'; }
+    if (r.status === 401 && path !== '/auth/login') {
+      // انتهت جلسة الدعم داخل حساب العميل: العودة إلى جلسة الأدمن الرئيسي
+      const back = supportReturn();
+      if (back) { auth.token = back.token; location.href = back.to + (back.to.includes('?') ? '&' : '?') + 'support_ended=1'; }
+      else { auth.token = null; location.href = '/'; }
+    }
     throw new ApiError(r.status, data?.error || 'حدث خطأ', data?.details);
   }
   return data;

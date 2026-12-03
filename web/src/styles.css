@@ -482,3 +482,7 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 .crit { display: flex; flex-wrap: wrap; gap: 4px 10px; max-width: 260px; }
 .reply { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--brand-soft); color: var(--brand-2); font-size: 12px; }
 .rate-row { flex-wrap: nowrap; }
+/* شريط جلسة الدعم داخل حساب العميل: ثابت ومميز اللون طوال الجلسة */
+.rolebar.support-bar { position: sticky; top: 8px; z-index: 40; background: linear-gradient(90deg, #b54708, #d97706); box-shadow: 0 6px 18px rgba(181,71,8,.25); }
+.rolebar.support-bar button { color: #b54708; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 860px) { .rolebar.support-bar { flex-wrap: wrap; } .rolebar.support-bar button { margin-inline-start: auto; } }
