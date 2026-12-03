@@ -82,6 +82,7 @@ export function NewOrder() {
   const [pendingDoc, setPendingDoc] = useState(null);
   const [busy, setBusy] = useState(false);
   const [pay, setPay] = useState('');
+  const [promo, setPromo] = useState({ code: '', ok: null, label: '' });
   const idem = useMemo(() => opId(), []);
 
   const recur = useApi(qp.recurring ? `/recurring/${qp.recurring}/prefill` : null);
@@ -130,7 +131,7 @@ export function NewOrder() {
     setBusy(true);
     try {
       if (reofferId) { const r = await api(`/orders/${reofferId}/reoffer`, { method: 'POST', body: priceBody(pick) }); toast(`أُرسل الطلب إلى ${pick.name}`); navigate('/trips/' + r.trip_id); return; }
-      const r = await api('/orders', { method: 'POST', body: { ...priceBody(pick), aramco_document_id: doc?.id, project_id: site0?.project_id, ...d, payment_method: pick.usePackage ? 'invoice' : pay || 'invoice', idempotency_key: idem } });
+      const r = await api('/orders', { method: 'POST', body: { ...priceBody(pick), aramco_document_id: doc?.id, project_id: site0?.project_id, ...d, payment_method: pick.usePackage ? 'invoice' : pay || 'invoice', idempotency_key: idem, promo_code: promo.ok ? promo.code : undefined } });
       toast(`أُرسل الطلب ${r.order_number} إلى ${pick.name} وحده`); navigate('/trips/' + r.trip_id);
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
@@ -232,6 +233,7 @@ export function NewOrder() {
               <dt>الإجمالي</dt><dd className="price-big"><span className="num">{sar(finalQuote.total_halalas)}</span> ر.س</dd><dt>المصدر</dt><dd className="small">{pick.usePackage ? `باقة ${pick.package.number}` : pick.price.label}</dd>
               {finalQuote.terms && <><dt>مهلة رد الناقل</dt><dd><Chip tone="info">{finalQuote.terms.accept_within_minutes} دقيقة من الإرسال</Chip></dd><dt>الانتظار والإلغاء</dt><dd className="small">{sar(finalQuote.terms.waiting_fee_halalas_per_hour)} ر.س/س بعد {finalQuote.terms.free_waiting_hours} س · إلغاء {finalQuote.terms.cancel_fee_halalas ? sar(finalQuote.terms.cancel_fee_halalas) + ' ر.س بعد القبول' : 'بدون رسوم'}</dd></>}</dl>}
             <Alert tone="info">يصل الطلب إلى <b>{pick.name}</b> وحده. إن اعتذر أو انتهت مهلة رده يظهر لك زر «اختر ناقلًا آخر» بنفس بيانات الطلب.</Alert>
+            {!reofferId && !pick.usePackage && <div className="row mt" data-promo><input className="input num" style={{ maxWidth: 200 }} placeholder="كود خصم (اختياري)" value={promo.code} onChange={(e) => setPromo({ code: e.target.value.toUpperCase(), ok: null, label: '' })} /><button type="button" className="btn sm outline" disabled={!promo.code} onClick={async () => { try { const r = await api('/promos/check?code=' + encodeURIComponent(promo.code)); setPromo({ ...promo, ok: true, label: r.label }); } catch (e) { setPromo({ ...promo, ok: false, label: e.message }); } }}>تطبيق</button>{promo.label && <span className="small" style={{ color: promo.ok ? 'var(--good)' : 'var(--bad)' }}>{promo.label}</span>}</div>}
             {!reofferId && !pick.usePackage && <><h4 className="mt" style={{ marginBottom: 8 }}>طريقة الدفع</h4><PaymentPicker projectId={site0?.project_id} total={finalQuote?.total_halalas} value={pay} onChange={setPay} hasDoc={!!doc} /></>}
             <button className="btn primary lg block mt" disabled={busy || (!reofferId && !doc && pay !== 'credit')} onClick={send}><Send size={18} /> إرسال الطلب إلى {pick.name}</button>
           </Card>

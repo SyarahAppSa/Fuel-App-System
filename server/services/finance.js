@@ -1,6 +1,7 @@
 // الفوترة ومستحقات الناقلين: فاتورة للعميل ومستحق للناقل لكل رحلة مسلّمة (مرة واحدة)
 import { q, tx, uid, now, nextNumber, audit, HttpError } from '../db.js';
 import * as Pay from './payments.js';
+import * as Growth from './growth.js';
 
 const addDays = (iso, d) => new Date(new Date(iso).getTime() + d * 864e5).toISOString();
 
@@ -12,11 +13,15 @@ export function onTripDelivered(trip, at = now()) {
   const req = q.get('SELECT COALESCE(SUM(requested_ml),0) s FROM trip_stops WHERE trip_id = ?', trip.id).s;
   const share = o.quantity_ml ? req / o.quantity_ml : 1;
   const transport = Math.round((snap.base_halalas || 0) * share);
-  const fee = Math.round((snap.platform_fee_halalas || 0) * share);
+  const grossFee = Math.round((snap.platform_fee_halalas || 0) * share);
+  const disc = Growth.discountFor(o, grossFee); // خصم الكوبون أو الدعوة على رسوم المنصة فقط
+  const fee = grossFee - disc.discount;
   const vat = Math.round((transport + fee) * 0.15);
   const invId = uid('inv_');
-  q.run(`INSERT INTO invoices(id,number,client_id,carrier_id,order_id,trip_id,transport_halalas,platform_fee_halalas,vat_halalas,total_halalas,issued_at,due_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    invId, nextNumber('invoice', 'FA-INV'), o.company_id, trip.carrier_id, o.id, trip.id, transport, fee, vat, transport + fee + vat, at, addDays(at, 30));
+  q.run(`INSERT INTO invoices(id,number,client_id,carrier_id,order_id,trip_id,transport_halalas,platform_fee_halalas,vat_halalas,total_halalas,issued_at,due_at,discount_halalas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    invId, nextNumber('invoice', 'FA-INV'), o.company_id, trip.carrier_id, o.id, trip.id, transport, fee, vat, transport + fee + vat, at, addDays(at, 30), disc.discount);
+  if (disc.redemption) Growth.markDiscount(disc.redemption, invId, disc.discount);
+  Growth.onInvoice({ id: invId, client_id: o.company_id });
   q.run('INSERT INTO carrier_settlements(id,number,carrier_id,trip_id,amount_halalas,due_at) VALUES (?,?,?,?,?,?)',
     uid('set_'), nextNumber('settlement', 'FA-SET'), trip.carrier_id, trip.id, transport, addDays(at, 15));
   Pay.onInvoiceIssued(invId); // سداد فوري من المحفظة أو استحقاق حسب أيام الآجل

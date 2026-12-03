@@ -4,6 +4,8 @@ import { openDb, q, getDb, uid } from './db.js';
 import { createApp } from './app.js';
 import { seedDemo } from './seed.js';
 import { hashPassword } from './auth.js';
+import * as Jobs from './services/opsboard.js';
+import * as Sec from './services/security.js';
 
 const dbFile = process.env.FUELAPP_DB || path.join(process.cwd(), 'data', 'fuelapp.db');
 openDb(dbFile);
@@ -50,18 +52,18 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
     const sim = await import('./services/tracksim.js');
     const demo = !!q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1");
     if (demo) sim.seedTracking();
-    setInterval(() => { try { T.checkStale(); } catch (e) { console.error('فحص انقطاع التتبع:', e.message); } }, 60_000);
-    if (demo || process.env.FUELAPP_TRACKING_SIM === '1') setInterval(() => { try { sim.tick(); } catch (e) { console.error('محاكاة التتبع:', e.message); } }, 15_000);
+    Jobs.runJob('tracking_stale', 'فحص انقطاع التتبع', 60_000, () => T.checkStale());
+    if (demo || process.env.FUELAPP_TRACKING_SIM === '1') Jobs.runJob('tracking_sim', 'محاكاة التتبع', 15_000, () => { if (!Sec.flag('tracking.sim_paused', false)) sim.tick(); });
   }
   // العمليات التشغيلية: تفعيل الإيقافات المجدولة وتنبيهات قرب العودة كل دقيقة، وبيانات العرض
   { const O = await import('./services/opstatus.js');
     if (q.get("SELECT 1 FROM companies WHERE id = 'co_car1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); O.seedDemoOps(DEMO_PASSWORD); }
-    setInterval(() => { try { O.tick(); } catch (e) { console.error('تنبيهات العمليات التشغيلية:', e.message); } }, 60_000);
+    Jobs.runJob('ops_tick', 'العمليات التشغيلية: الإيقافات المجدولة وتنبيهات العودة', 60_000, () => O.tick());
   }
   // العُهد والطلبات والموافقات: تنبيهات التأخر وانتهاء العقود، وبيانات العرض
   { const X = await import('./services/cx.js');
     if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); X.seedDemo(DEMO_PASSWORD, hashPassword); }
-    setInterval(() => { try { X.tick(); } catch (e) { console.error('تنبيهات العُهد والطلبات:', e.message); } }, 300_000);
+    Jobs.runJob('cx_tick', 'العُهد والطلبات: تأخر الموافقات وانتهاء العقود', 300_000, () => X.tick());
   }
   // نسخة العرض فقط: موظف دعم تجريبي
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_fuelapp' AND is_demo = 1") && !q.get("SELECT 1 FROM users WHERE email = 'support1@fuelapp.demo'")) {
@@ -91,10 +93,17 @@ function backup() {
     console.log('نسخة احتياطية:', name);
   } catch (e) { console.error('فشل النسخ الاحتياطي:', e.message); }
 }
-if (process.env.FUELAPP_BACKUPS !== 'off') { setTimeout(backup, 60_000); setInterval(backup, 6 * 3600_000); }
+if (process.env.FUELAPP_BACKUPS !== 'off') Jobs.runJob('backup', 'النسخ الاحتياطي', 6 * 3600_000, () => backup(), { delay: 60_000 });
 
 // تذكير الطلبات المتكررة المستحقة (كل ساعة، والتنبيه لا يتكرر لنفس الموعد)
-import('./services/operations.js').then((Ops) => { const run = () => { try { Ops.notifyDueRecurring(); } catch (e) { console.error('تذكير الطلبات المتكررة:', e.message); } }; setTimeout(run, 30_000); setInterval(run, 3600_000); });
+import('./services/operations.js').then((Ops) => Jobs.runJob('recurring', 'تذكير الطلبات المتكررة', 3600_000, () => Ops.notifyDueRecurring(), { delay: 30_000 }));
+// القنوات الخارجية والنمو
+{ const Msg = await import('./services/messaging.js'); const G = await import('./services/growth.js');
+  Jobs.runJob('messages', 'إرسال واتساب والإيميل', 15_000, () => Msg.tick());
+  Jobs.runJob('activation', 'تذكيرات تفعيل العملاء', 3600_000, () => G.remindTick(), { delay: 60_000 });
+  Jobs.runJob('referral_rewards', 'صرف مكافآت الدعوة', 3600_000, () => G.rewardTick(), { delay: 90_000 });
+  q.run("DELETE FROM login_challenges WHERE expires_at < ?", new Date().toISOString());
+}
 
 const port = Number(process.env.PORT || 3000);
 createApp().listen(port, () => console.log(`فيول آب يعمل على http://localhost:${port} — البيانات: ${dbFile}`));

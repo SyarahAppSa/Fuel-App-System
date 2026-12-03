@@ -45,14 +45,17 @@ export function Quotes() {
 
 /** تسجيل شركة نقل جديدة — تبقى بانتظار اعتماد إدارة فيول آب */
 export function Register() {
-  const [v, setV] = useState({ company_name: '', cr_number: '', city: 'الرياض', admin_name: '', phone: '', email: '', password: '' });
+  const sp = new URLSearchParams(location.search);
+  const [v, setV] = useState(() => { let ref = sp.get('ref') || ''; try { ref ||= localStorage.getItem('fa_ref') || ''; } catch {} return { type: sp.get('type') === 'client' ? 'client' : 'carrier', ref, company_name: '', cr_number: '', city: 'الرياض', admin_name: '', phone: '', email: '', password: '' }; });
   const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
-  const submit = async (e) => { e.preventDefault(); setBusy(true); try { await api('/public/register', { method: 'POST', body: v }); setDone(true); } catch (err) { fail(err); } finally { setBusy(false); } };
+  const submit = async (e) => { e.preventDefault(); setBusy(true); try { let source = null; try { source = JSON.parse(localStorage.getItem('fa_src') || 'null'); } catch {} await api('/public/register', { method: 'POST', body: { ...v, source } }); setDone(true); } catch (err) { fail(err); } finally { setBusy(false); } };
   return (
     <div style={{ maxWidth: 620, margin: '40px auto', padding: 16 }}>
       <div className="row mb"><img src="/brand/logo-mark.png" height="48" alt="" /><b style={{ fontSize: 22 }}>فيول آب</b><div className="grow" /><div style={{ minWidth: 240 }}><PalettePicker down /></div></div>
-      <Card title="تسجيل شركة نقل" icon={<Truck size={18} color="var(--brand)" />}>
+      <div className="seg mb"><button type="button" className={v.type === 'client' ? 'on' : ''} onClick={() => setV({ ...v, type: 'client' })}>شركة تحتاج نقل/إدارة وقود</button><button type="button" className={v.type === 'carrier' ? 'on' : ''} onClick={() => setV({ ...v, type: 'carrier' })}>شركة نقل وقود</button></div>
+      {v.ref && <Alert tone="good">مدعوّ من شركة في فيول آب — يُطبق خصم الدعوة على رسوم أول طلب بعد الاعتماد (رمز {v.ref})</Alert>}
+      <Card title={v.type === 'client' ? 'تسجيل شركة عميلة' : 'تسجيل شركة نقل'} icon={<Truck size={18} color="var(--brand)" />}>
         {done ? <div className="stack"><Alert tone="good">استلمنا طلب تسجيل <b>{v.company_name}</b>. تراجع إدارة فيول آب الوثائق وتعتمد الشركة، وبعدها تظهر للعملاء في «اختر شركة النقل» على المسارات التي تغطيها.</Alert>
           <div className="small muted">يمكنك الدخول الآن ببريدك لإضافة الصهاريج والسائقين ومناطق الخدمة والأسعار والشعار.</div><a className="btn primary" href="/">الذهاب لتسجيل الدخول</a></div> : (
           <form onSubmit={submit} className="stack">

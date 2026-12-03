@@ -5,6 +5,7 @@ import { api, useApi, navigate, auth, dt, fail, toast, supportEnter, query } fro
 import { Card, Chip, Spinner, Empty } from '../ui.jsx';
 import { Title, useMe, can } from '../ctx.jsx';
 import { StatBar } from './Lists.jsx';
+import { SupportAiPanel } from './Hub.jsx';
 
 const qsOf = (f) => new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
 const TONE = { new: 'info', in_progress: 'warn', waiting_customer: '', closed: 'good' };
@@ -64,6 +65,7 @@ function TicketView({ id, agents, onChange }) {
             {(m.cards || []).map((c, i) => <div key={i} className="as-card"><b>{c.title}</b><dl>{c.lines.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>{c.note && <div className="as-note">{c.note}</div>}</div>)}
             {m.attachment && <a className="as-att" href={`${m.attachment.url}?token=${auth.token}`} target="_blank" rel="noreferrer"><Paperclip size={13} /> {m.attachment.name}</a>}
           </div>))}</div>
+        <SupportAiPanel id={t.id} current={t.priority} onUse={setText} onPriority={(p) => upd({ priority: p })} />
         <form className="ib-reply" onSubmit={reply}>
           <textarea className="input" rows={3} placeholder="اكتب ردك للعميل — يظهر له في نفس المحادثة" value={text} onChange={(e) => setText(e.target.value)} data-reply />
           <div className="row" style={{ flexWrap: 'wrap' }}>

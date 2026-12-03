@@ -18,6 +18,8 @@ import { sampleAramcoPdf } from '../samples.js';
 import { h, upload, client, C, CK, K, D, V, XP, A } from './_http.js';
 import * as OpsMe from '../services/opstatus.js';
 import * as CxMe from '../services/cx.js';
+import * as Sec from '../services/security.js';
+import * as GrowthReg from '../services/growth.js';
 
 /** الحساب والجلسة والملفات والعرض التجريبي */
 /**
@@ -47,12 +49,16 @@ export default function register(api) {
     if (q.get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, 'البريد مسجل مسبقًا');
     return tx(() => {
       const cid = uid('co_'); const usr = uid('usr_');
-      q.run("INSERT INTO companies(id,type,name_ar,city,cr_number,status,is_demo) VALUES (?, 'carrier', ?, ?, ?, 'pending', ?)", cid, b.company_name.trim(), b.city || null, b.cr_number || null, openDemo() ? 1 : 0);
+      const type = b.type === 'client' ? 'client' : 'carrier'; const role = type === 'client' ? 'client_admin' : 'carrier_admin';
+      // مصدر العميل (أول زيارة): utm والمُحيل — بلا بيانات شخصية
+      const src = b.source && typeof b.source === 'object' ? Object.fromEntries(Object.entries(b.source).filter(([k]) => ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'referrer', 'landing', 'first_at'].includes(k)).map(([k, v]) => [k, String(v).slice(0, 200)])) : null;
+      q.run("INSERT INTO companies(id,type,name_ar,city,cr_number,status,is_demo,source_json) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)", cid, type, b.company_name.trim(), b.city || null, b.cr_number || null, openDemo() ? 1 : 0, src ? JSON.stringify(src) : null);
       q.run('INSERT INTO users(id,name,email,phone,password_hash) VALUES (?,?,?,?,?)', usr, b.admin_name.trim(), email, b.phone || null, hashPassword(String(b.password)));
-      q.run("INSERT INTO memberships(id,user_id,company_id,role) VALUES (?,?,?,'carrier_admin')", uid('mem_'), usr, cid);
+      q.run('INSERT INTO memberships(id,user_id,company_id,role) VALUES (?,?,?,?)', uid('mem_'), usr, cid, role);
       if (b.cr_number) q.run("INSERT INTO company_documents(id,company_id,doc_type,number,status) VALUES (?, ?, 'cr', ?, 'pending')", uid('cd_'), cid, b.cr_number);
-      audit({ userId: usr, companyId: cid, role: 'carrier_admin' }, 'company.register', 'company', cid);
-      notify('co_fuelapp', null, `تسجيل ناقل جديد: ${b.company_name}`, 'بانتظار الاعتماد', '/admin/approvals', `reg:${cid}`);
+      if (b.ref) GrowthReg.onRegistered(cid, b.ref);
+      audit({ userId: usr, companyId: cid, role }, 'company.register', 'company', cid, { type, source: src?.utm_source || null, ref: b.ref || null });
+      notify('co_fuelapp', null, `تسجيل ${type === 'client' ? 'شركة عميلة' : 'ناقل'} جديد: ${b.company_name}`, 'بانتظار الاعتماد', '/admin/approvals', `reg:${cid}`);
       return { ok: true, company_id: cid, status: 'pending' };
     });
   }));
@@ -75,10 +81,29 @@ export default function register(api) {
         WHERE m.user_id = ? AND m.active = 1 ORDER BY m.rowid`, u.id);
     if (!ms.length) { loginAttempt({ email: em, userId: u.id, result: 'failed', reason: 'لا توجد عضوية نشطة' }); throw new HttpError(403, 'لا توجد عضوية نشطة'); }
     const m = ms.find((x) => x.id === membership_id) || ms[0];
+    const msOut = ms.map((x) => ({ ...x, role_ar: ROLE_LABELS[x.role] }));
+    // التحقق بخطوتين: كلمة المرور وحدها لا تكفي لمن فعّله
+    if (Sec.twoFaEnabled(u.id)) {
+      loginAttempt({ email: em, userId: u.id, companyId: m.company_id, result: 'failed', reason: 'بانتظار رمز التحقق بخطوتين' });
+      return { need_2fa: true, challenge: Sec.challenge(u.id, m.id), memberships: msOut };
+    }
     const token = createSession(u.id, m.id, { kind: 'password' });
+    if (Sec.required(m.role)) q.run("UPDATE sessions SET restricted = '2fa_setup' WHERE token = ?", token);
     loginAttempt({ email: em, userId: u.id, companyId: m.company_id, result: 'success', loginId: loginIdOf(token) });
     audit({ userId: u.id, companyId: m.company_id, role: m.role }, 'auth.login', 'user', u.id);
-    return { token, memberships: ms.map((x) => ({ ...x, role_ar: ROLE_LABELS[x.role] })) };
+    return { token, memberships: msOut, setup_2fa: Sec.required(m.role) || undefined };
+  }));
+  api.post('/auth/2fa', h((req) => {
+    const { challenge, code } = req.body || {};
+    let c;
+    try { c = Sec.consumeChallenge(String(challenge || ''), code); }
+    catch (e) { const ch = q.get('SELECT user_id FROM login_challenges WHERE id = ?', String(challenge || '')); loginAttempt({ userId: ch?.user_id, method: '2fa', result: 'failed', reason: e.message }); throw e; }
+    const m = q.get('SELECT m.*, c.name_ar company_name FROM memberships m JOIN companies c ON c.id = m.company_id WHERE m.id = ? AND m.active = 1', c.membership_id);
+    if (!m) throw new HttpError(403, 'لا توجد عضوية نشطة');
+    const token = createSession(c.user_id, m.id, { kind: 'password' });
+    loginAttempt({ email: q.get('SELECT email FROM users WHERE id = ?', c.user_id)?.email, userId: c.user_id, companyId: m.company_id, method: c.method === 'recovery' ? '2fa_recovery' : '2fa', result: 'success', loginId: loginIdOf(token) });
+    audit({ userId: c.user_id, companyId: m.company_id, role: m.role }, 'auth.login', 'user', c.user_id, { second_factor: c.method });
+    return { token, recovery_remaining: c.remaining };
   }));
   // وضع العرض المفتوح: دخول بلا بريد ولا كلمة مرور — للنسخة التجريبية فقط ويُفعَّل بمتغير بيئة
   api.get('/demo/config', h(() => ({ open: openDemo() })));
@@ -97,7 +122,9 @@ export default function register(api) {
     const m = q.get('SELECT * FROM memberships WHERE id = ? AND user_id = ? AND active = 1', req.body.membership_id, req.ctx.userId);
     if (!m) throw new HttpError(403, 'عضوية غير صالحة');
     endSession(req.ctx.token, 'switched');
-    return { token: createSession(req.ctx.userId, m.id, { kind: 'switch' }) };
+    const tk = createSession(req.ctx.userId, m.id, { kind: 'switch' });
+    if (Sec.required(m.role) && !Sec.twoFaEnabled(req.ctx.userId)) q.run("UPDATE sessions SET restricted = '2fa_setup' WHERE token = ?", tk);
+    return { token: tk };
   }));
   api.post('/auth/logout', requireAuth, h((req) => { endSession(req.ctx.token, 'logout'); return { ok: true }; }));
   api.get('/me', requireAuth, h((req) => {
@@ -107,7 +134,7 @@ export default function register(api) {
     const unread = q.get('SELECT COUNT(*) n FROM notifications WHERE company_id = ? AND read = 0 AND (user_id IS NULL OR user_id = ?) AND (user_id = ? OR role IS NULL OR role = ? OR ? = \'client_admin\' OR ? = \'carrier_admin\')', c.companyId, c.userId, c.userId, c.role, c.role, c.role).n;
     const company = q.get('SELECT settings_json FROM companies WHERE id = ?', c.companyId);
     return { user: { id: c.userId, name: c.userName, email: c.email }, company: { id: c.companyId, name: c.companyName, type: c.companyType, status: c.companyStatus, settings: JSON.parse(company.settings_json) },
-      role: c.role, role_ar: ROLE_LABELS[c.role], caps: [...c.caps], support: c.support || null, scope_project_id: c.scopeProjectId, scope_branch_id: c.scopeBranchId, driver_id: c.driverId, ops: OpsMe.myPerms(c), cx: CxMe.myPerms(c), memberships, current_membership: c.membershipId, unread };
+      role: c.role, role_ar: ROLE_LABELS[c.role], caps: [...c.caps], support: c.support || null, scope_project_id: c.scopeProjectId, scope_branch_id: c.scopeBranchId, driver_id: c.driverId, ops: OpsMe.myPerms(c), cx: CxMe.myPerms(c), security: { twofa: Sec.twoFaEnabled(c.userId), restricted: c.restricted, required: Sec.required(c.role) }, banner: Sec.flag('maintenance.banner', null), memberships, current_membership: c.membershipId, unread };
   }));
   api.get('/notifications', requireAuth, h((req) => q.all(`SELECT * FROM notifications WHERE company_id = ? AND (user_id IS NULL OR user_id = ?) AND (user_id = ? OR role IS NULL OR role = ? OR ? IN ('client_admin','carrier_admin')) ORDER BY id DESC LIMIT 40`, req.ctx.companyId, req.ctx.userId, req.ctx.userId, req.ctx.role, req.ctx.role)));
   api.post('/notifications/read', requireAuth, h((req) => { q.run('UPDATE notifications SET read = 1 WHERE company_id = ?', req.ctx.companyId); return { ok: true }; }));

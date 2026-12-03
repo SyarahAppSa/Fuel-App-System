@@ -1187,3 +1187,36 @@ CREATE TABLE IF NOT EXISTS cx_contracts (id TEXT PRIMARY KEY, no TEXT NOT NULL U
 CREATE TABLE IF NOT EXISTS cx_contract_versions (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, request_id TEXT, contract_id TEXT, version INTEGER NOT NULL, file_id TEXT NOT NULL, sha256 TEXT NOT NULL, note TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
 CREATE TABLE IF NOT EXISTS cx_contract_sends (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, contract_id TEXT NOT NULL, version_id TEXT NOT NULL, channel TEXT NOT NULL, recipient TEXT NOT NULL, token TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent','opened','signed','revoked')), sent_by TEXT, sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), opened_at TEXT, signed_at TEXT, signer_name TEXT, signer_title TEXT, ip TEXT, device TEXT);
+
+-- ===== الأمان: التحقق بخطوتين =====
+CREATE TABLE IF NOT EXISTS user_2fa (user_id TEXT PRIMARY KEY, secret_enc TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, enabled_at TEXT, recovery_json TEXT NOT NULL DEFAULT '[]', last_step INTEGER, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS login_challenges (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, membership_id TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+-- ===== لوحة الطوارئ =====
+CREATE TABLE IF NOT EXISTS platform_flags (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_by TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS job_runs (name TEXT PRIMARY KEY, label TEXT, interval_s INTEGER, last_start TEXT, last_end TEXT, last_ok TEXT, last_error TEXT, last_error_at TEXT, runs INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0, last_ms INTEGER);
+CREATE TABLE IF NOT EXISTS server_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), method TEXT, path TEXT, status INTEGER, message TEXT, stack TEXT, user_id TEXT, company_id TEXT);
+CREATE INDEX IF NOT EXISTS ix_server_errors_at ON server_errors(at);
+-- ===== القنوات: واتساب والإيميل =====
+CREATE TABLE IF NOT EXISTS integrations (key TEXT PRIMARY KEY, config_enc TEXT, enabled INTEGER NOT NULL DEFAULT 0, updated_by TEXT, updated_at TEXT, last_test_at TEXT, last_test_ok INTEGER, last_test_msg TEXT);
+CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, company_id TEXT, user_id TEXT, channel TEXT NOT NULL CHECK (channel IN ('whatsapp','email')), to_addr TEXT NOT NULL, subject TEXT, body TEXT NOT NULL, link TEXT, category TEXT, action_link_id TEXT,
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sent','delivered','read','failed','simulated')), provider_id TEXT, error TEXT, attempts INTEGER NOT NULL DEFAULT 0, cost_usd REAL NOT NULL DEFAULT 0,
+  not_before TEXT, source_key TEXT UNIQUE, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), sent_at TEXT, updated_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_messages_status ON messages(status, not_before);
+CREATE TABLE IF NOT EXISTS notify_prefs (user_id TEXT PRIMARY KEY, email INTEGER NOT NULL DEFAULT 1, whatsapp INTEGER NOT NULL DEFAULT 0, whatsapp_phone TEXT, categories_json TEXT NOT NULL DEFAULT '{}', quiet INTEGER NOT NULL DEFAULT 1, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS action_links (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL, membership_id TEXT NOT NULL, company_id TEXT NOT NULL, kind TEXT NOT NULL, ref_id TEXT NOT NULL, revision INTEGER, step INTEGER,
+  expires_at TEXT NOT NULL, used_at TEXT, used_result TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+-- ===== الذكاء الاصطناعي =====
+CREATE TABLE IF NOT EXISTS ai_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), feature TEXT NOT NULL, company_id TEXT, engine TEXT NOT NULL, ok INTEGER NOT NULL, input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL NOT NULL DEFAULT 0, ms INTEGER, error TEXT);
+CREATE INDEX IF NOT EXISTS ix_ai_usage_at ON ai_usage(at);
+CREATE TABLE IF NOT EXISTS ticket_ai (ticket_id TEXT PRIMARY KEY, summary TEXT, suggested_reply TEXT, priority TEXT, reasons TEXT, engine TEXT, updated_at TEXT);
+-- ===== طوابير العمل اليدوي =====
+CREATE TABLE IF NOT EXISTS queue_claims (kind TEXT NOT NULL, ref_id TEXT NOT NULL, user_id TEXT NOT NULL, claimed_at TEXT NOT NULL, PRIMARY KEY (kind, ref_id));
+-- ===== النمو: الكوبونات والإحالة والتفعيل =====
+CREATE TABLE IF NOT EXISTS promo_codes (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, kind TEXT NOT NULL CHECK (kind IN ('percent','fixed')), value INTEGER NOT NULL, max_uses INTEGER, first_order_only INTEGER NOT NULL DEFAULT 0,
+  expires_on TEXT, note TEXT, marketer TEXT, active INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS promo_redemptions (id TEXT PRIMARY KEY, promo_id TEXT, referral_id TEXT, company_id TEXT NOT NULL, order_id TEXT NOT NULL, invoice_id TEXT, discount_halalas INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','applied','cancelled')), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS referrals (id TEXT PRIMARY KEY, referrer_company_id TEXT NOT NULL, invitee_company_id TEXT NOT NULL UNIQUE, code TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'registered' CHECK (status IN ('registered','qualified','rewarded','cancelled')), reward_halalas INTEGER, qualified_at TEXT, reward_due_at TEXT, rewarded_at TEXT, cancel_reason TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS activation_reminders (company_id TEXT NOT NULL, stage TEXT NOT NULL, step TEXT NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY (company_id, stage, step));

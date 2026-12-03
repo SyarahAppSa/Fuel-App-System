@@ -47,6 +47,10 @@ function migrate(d) {
     } catch (e) { d.exec('ROLLBACK'); throw e; } finally { d.exec('PRAGMA foreign_keys = ON'); }
   }
   if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'cx_assets'").get() && !cols('cx_assets').includes('import_batch')) d.exec('ALTER TABLE cx_assets ADD COLUMN import_batch TEXT');
+  if (!cols('sessions').includes('restricted')) d.exec('ALTER TABLE sessions ADD COLUMN restricted TEXT');
+  for (const c of ['source_json TEXT', 'referral_code TEXT', 'referred_by TEXT']) if (!cols('companies').includes(c.split(' ')[0])) d.exec(`ALTER TABLE companies ADD COLUMN ${c}`);
+  if (!cols('orders').includes('promo_code')) d.exec('ALTER TABLE orders ADD COLUMN promo_code TEXT');
+  if (!cols('invoices').includes('discount_halalas')) d.exec('ALTER TABLE invoices ADD COLUMN discount_halalas INTEGER NOT NULL DEFAULT 0');
   const oc = cols('orders');
   for (const c of ['contract_id', 'contract_rate_id', 'package_id', 'reservation_id', 'quote_request_id']) if (!oc.includes(c)) d.exec(`ALTER TABLE orders ADD COLUMN ${c} TEXT`);
   const sc = cols('sites');
@@ -135,12 +139,17 @@ export function audit(ctx, action, entity, entityId, data) {
 
 /** الإشعار مرتبط بمفتاح المصدر: إعادة المحاولة لا تنتج إشعارًا مكررًا */
 /** إشعار لمستخدم محدد (رد الدعم، تغيير حالة التذكرة) */
+let notifyHook = null;
+/** خطاف القنوات الخارجية (واتساب/إيميل) — يسجله مُرسل الرسائل */
+export const setNotifyHook = (fn) => { notifyHook = fn; };
 export function notifyUser(companyId, userId, title, body, link, sourceKey) {
-  q.run('INSERT INTO notifications(company_id,role,user_id,title,body,link,source_key) VALUES (?,?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING', companyId, null, userId, title, body, link, sourceKey ?? null);
+  const r = q.run('INSERT INTO notifications(company_id,role,user_id,title,body,link,source_key) VALUES (?,?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING', companyId, null, userId, title, body, link, sourceKey ?? null);
+  if (r.changes && notifyHook) { try { notifyHook({ companyId, userId, title, body, link, sourceKey }); } catch (e) { console.error('قنوات الإشعار:', e.message); } }
 }
 export function notify(companyId, role, title, body, link, sourceKey) {
-  q.run('INSERT INTO notifications(company_id,role,title,body,link,source_key) VALUES (?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING',
+  const r = q.run('INSERT INTO notifications(company_id,role,title,body,link,source_key) VALUES (?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING',
     companyId, role, title, body, link, sourceKey ?? null);
+  if (r.changes && notifyHook) { try { notifyHook({ companyId, role, title, body, link, sourceKey }); } catch (e) { console.error('قنوات الإشعار:', e.message); } }
 }
 
 export class HttpError extends Error {

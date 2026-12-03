@@ -98,7 +98,7 @@ export const loginIdOf = (token) => q.get('SELECT login_id FROM sessions WHERE t
 
 export function loadContext(token) {
   if (!token) return null;
-  const s = q.get(`SELECT s.token, s.user_id, s.expires_at, s.support_id, s.login_id, m.id membership_id, m.company_id, m.role, m.scope_project_id, m.scope_site_id, m.scope_branch_id,
+  const s = q.get(`SELECT s.token, s.user_id, s.expires_at, s.support_id, s.login_id, s.restricted, m.id membership_id, m.company_id, m.role, m.scope_project_id, m.scope_site_id, m.scope_branch_id,
       m.approval_limit_halalas, u.name user_name, u.email, c.type company_type, c.name_ar company_name, c.status company_status
     FROM sessions s JOIN memberships m ON m.id = s.membership_id AND m.active = 1
     JOIN users u ON u.id = s.user_id JOIN companies c ON c.id = m.company_id
@@ -110,7 +110,7 @@ export function loadContext(token) {
   const scopeProjects = s.scope_project_id ? [s.scope_project_id] : s.scope_branch_id ? q.all('SELECT id FROM projects WHERE branch_id = ?', s.scope_branch_id).map((x) => x.id) : null;
   const driver = s.role === 'driver' ? q.get('SELECT id FROM drivers WHERE user_id = ? AND company_id = ?', s.user_id, s.company_id) : null;
   return {
-    token, loginId: s.login_id, userId: s.user_id, userName: s.user_name, email: s.email,
+    token, loginId: s.login_id, restricted: s.restricted || null, userId: s.user_id, userName: s.user_name, email: s.email,
     membershipId: s.membership_id, companyId: s.company_id, companyType: s.company_type, companyName: s.company_name,
     companyStatus: s.company_status, role: s.role, scopeProjectId: s.scope_project_id, scopeSiteId: s.scope_site_id, scopeBranchId: s.scope_branch_id,
     scopeProjects, scoped: !!scopeProjects, inScope: (pid) => !scopeProjects || scopeProjects.includes(pid),

@@ -464,6 +464,7 @@ export function cancelTrip(ctx, tripId, reason) {
     setStatus(t, 'cancelled', ctx, { note: reason }, { cancel_reason: reason || null });
     K.onTripReleased(t, { afterAcceptance: t.status !== 'awaiting_acceptance' });
     q.run("UPDATE orders SET status='cancelled' WHERE id = ?", t.order_id);
+    q.run("UPDATE promo_redemptions SET status = 'cancelled' WHERE order_id = ? AND status = 'reserved'", t.order_id);
     q.run("INSERT INTO assignment_history(trip_id,carrier_id,action,reason,by_user) VALUES (?,?,'released',?,?)", t.id, t.carrier_id, reason || null, ctx.userId);
     notify(t.carrier_id, 'dispatcher', `ألغى العميل الرحلة ${t.number}`, reason || '', `/carrier/trips/${t.id}`, `cancel:${t.id}`);
     return { ok: true, cancel_fee_halalas: fee };

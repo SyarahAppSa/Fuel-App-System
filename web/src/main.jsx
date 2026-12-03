@@ -43,6 +43,7 @@ import { UserActivity } from './pages/Activity.jsx';
 import { AssistantWidget, MySupport } from './pages/Assistant.jsx';
 import { SupportInbox } from './pages/SupportInbox.jsx';
 import { CxHome, CxMy, CxClearance, CxAssets, CxAsset, CxStock, CxItem, CxNewRequest, CxRequests, CxRequest, CxApprovals, CxContracts, CxContract, PublicContract, CxReports, CxSettings, CxScanRoute, CX_NAV } from './pages/Cx.jsx';
+import { SecurityPage, NotifyPrefs, ActionLinkPage, OpsBoardAdmin, MessagingAdmin, AiCosts, FunnelAdmin, RevenueAdmin, GrowthAdmin, ReferralsPage, QueuesAdmin, SecurityAdmin } from './pages/Hub.jsx';
 import { OpsBoard, OpsList, OpsProfile, OpsRequests, OpsHandovers, OpsReport, OpsSettings, OpsConsents, PublicConsent, OPS_NAV } from './pages/Ops.jsx';
 import { TopupPage } from './pages/Topup.jsx';
 import { Tracking } from './pages/Tracking.jsx';
@@ -51,10 +52,12 @@ import { TrackingAdmin } from './pages/TrackingAdmin.jsx';
 
 // القائمة الجانبية: عناصر رئيسية قصيرة، وبعضها قائمة فرعية قابلة للطي (مثل لوحة سيارة آب)
 const HELP = { to: '/support', label: 'الدعم الفني', icon: Headset };
+const ACCOUNT = (extra = []) => ({ label: 'حسابي', icon: ShieldCheck, children: [{ to: '/account/security', label: 'أمان حسابي (التحقق بخطوتين)' }, { to: '/account/notifications', label: 'تفضيلات الإشعارات' }, ...extra] });
+const REFER = { to: '/referrals', label: 'ادعُ شركة واكسب', roles: ['client_admin', 'carrier_admin'] };
 const CX_GROUP = { label: 'العُهد والطلبات', icon: Package, children: CX_NAV.map(({ to, label, cx }) => ({ to, label, cx })) };
 const CX_GROUP_CLIENT = { ...CX_GROUP, children: CX_GROUP.children.filter((c) => c.to !== '/cx/assets') };
 const ASSETS_ITEM = { to: '/cx/assets', label: 'الأصول', icon: Boxes, cx: ['assets', 'store', 'reports'] };
-const CX_ROLE_NAV = [{ to: '/', label: 'الرئيسية', icon: LayoutDashboard }, ...CX_NAV];
+const CX_ROLE_NAV = [{ to: '/', label: 'الرئيسية', icon: LayoutDashboard }, ...CX_NAV, ACCOUNT()];
 const OPS_GROUP = { label: 'العمليات التشغيلية', icon: ClipboardCheck, children: OPS_NAV.map(([to, label, ops]) => ({ to, label, ops })) };
 const TRACK_NAV = (cap) => [['/tracking', 'خريطة الأسطول'], ['/tracking/history', 'سجل المسارات'], ['/tracking/geofences', 'مواقع العميل'], ['/tracking/alerts', 'تنبيهات التتبع'], ['/tracking/reports', 'تقارير التتبع'], ['/tracking/activation', 'تفعيل التتبع']].map(([to, label]) => ({ to, label, cap }));
 const HELP_MAIL = { href: 'mailto:support@fuelapp.demo', label: 'الدعم والمساعدة', icon: Headset };
@@ -83,6 +86,7 @@ const CLIENT_NAV = [
   { label: 'التتبع', icon: Satellite, children: TRACK_NAV(['asset.view', 'order.view', 'inventory.view']) },
   OPS_GROUP,
   CX_GROUP_CLIENT,
+  ACCOUNT([REFER]),
   { label: 'المالية', icon: Wallet, children: [
     { to: '/wallet/topup', label: 'شحن المحفظة', cap: ['wallet.manage', 'finance.view'] },
     { to: '/wallet', label: 'المحفظة والدفع الآجل', cap: ['wallet.manage', 'finance.view'] },
@@ -108,6 +112,7 @@ const CARRIER_NAV = [
   { label: 'التتبع', icon: Satellite, children: TRACK_NAV() },
   OPS_GROUP,
   CX_GROUP,
+  ACCOUNT([REFER]),
   { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
   { to: '/ratings', label: 'تقييمات العملاء', icon: Star },
   { label: 'المستخدمون', icon: Users, children: [{ to: '/team', label: 'الفريق والصلاحيات', cap: 'team.manage' }, { to: '/activity', label: 'سجل دخول المستخدمين', roles: ['client_admin', 'carrier_admin'] }] },
@@ -125,9 +130,13 @@ const ADMIN_NAV = [
   { to: '/admin/support-inbox', label: 'محادثات وتذاكر الدعم', icon: Inbox },
   { label: 'الدعم الفني', icon: KeyRound, children: [{ to: '/admin/support-staff', label: 'موظفو الدعم وصلاحيات الوصول', cap: 'platform.staff' }, { to: '/admin/support', label: 'سجل الدخول بحساب العملاء' }] },
   { to: '/admin/tracking', label: 'أجهزة التتبع', icon: Satellite },
+  { label: 'التشغيل', icon: Activity, children: [{ to: '/admin/ops-board', label: 'لوحة الطوارئ' }, { to: '/admin/queues', label: 'طوابير العمل' }] },
+  { label: 'النمو والإيرادات', icon: BarChart3, children: [{ to: '/admin/revenue', label: 'الإيرادات', cap: 'platform.finance' }, { to: '/admin/funnel', label: 'قمع العملاء والتفعيل' }, { to: '/admin/growth', label: 'الكوبونات والدعوات' }] },
+  { label: 'القنوات والذكاء', icon: Inbox, children: [{ to: '/admin/messaging', label: 'واتساب والإيميل' }, { to: '/admin/ai', label: 'تكلفة الذكاء الاصطناعي' }] },
+  { label: 'الأمان', icon: KeyRound, children: [{ to: '/admin/security', label: 'أمان الإدارة' }, { to: '/account/security', label: 'أمان حسابي' }, { to: '/account/notifications', label: 'تفضيلات الإشعارات' }] },
   { to: '/activity', label: 'سجل دخول المستخدمين', icon: History },
 ];
-const SUPPORT_NAV = [{ to: '/', label: 'حسابات العملاء', icon: Building2 }, { to: '/admin/support-inbox', label: 'محادثات وتذاكر الدعم', icon: Inbox }];
+const SUPPORT_NAV = [{ to: '/', label: 'حسابات العملاء', icon: Building2 }, { to: '/admin/support-inbox', label: 'محادثات وتذاكر الدعم', icon: Inbox }, { to: '/admin/queues', label: 'طوابير العمل', icon: Activity }, ACCOUNT()];
 
 /** القائمة الجانبية المختصرة: عنصر واحد أو مجموعة قابلة للطي، وتُطوى الشريحة كلها إلى أيقونات */
 function SideNav({ nav, me, path, collapsed, onExpand }) {
@@ -167,19 +176,19 @@ function SideNav({ nav, me, path, collapsed, onExpand }) {
 
 function routes(me) {
   const t = me.company.type, role = me.role;
-  if (t === 'platform' && role === 'platform_support') return [['/', SupportHome], ['/admin/support-inbox', SupportInbox]];
-  if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
+  if (t === 'platform' && role === 'platform_support') return [['/', SupportHome], ['/admin/support-inbox', SupportInbox], ['/admin/queues', QueuesAdmin], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs]];
+  if (t === 'platform') return [['/admin/ops-board', OpsBoardAdmin], ['/admin/messaging', MessagingAdmin], ['/admin/ai', AiCosts], ['/admin/funnel', FunnelAdmin], ['/admin/revenue', RevenueAdmin], ['/admin/growth', GrowthAdmin], ['/admin/queues', QueuesAdmin], ['/admin/security', SecurityAdmin], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
     ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/tracking', TrackingAdmin], ['/admin/support-inbox', SupportInbox], ['/activity', UserActivity], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
-  if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (['employee', 'storekeeper', 'line_manager'].includes(role)) return [['/', CxHome], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/support', MySupport]];
-  if (role === 'hr_officer') return [['/', OpsBoard], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents], ['/support', MySupport]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/tracking', Tracking], ['/tracking/:tab', Tracking], ['/ratings', CarrierRatings], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
-  if (role === 'site_receiver') return [['/', TripList], ['/support', MySupport], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
+  if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs]];
+  if (['employee', 'storekeeper', 'line_manager'].includes(role)) return [['/', CxHome], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/support', MySupport]];
+  if (role === 'hr_officer') return [['/', OpsBoard], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents], ['/support', MySupport]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/tracking', Tracking], ['/tracking/:tab', Tracking], ['/ratings', CarrierRatings], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/referrals', ReferralsPage], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
+  if (role === 'site_receiver') return [['/', TripList], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/support', MySupport], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
     ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/wallet/topup', TopupPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/tracking', Tracking], ['/tracking/:tab', Tracking], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
-    ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents],
+    ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/referrals', ReferralsPage], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
 }
@@ -198,6 +207,7 @@ function Shell({ me, reloadMe, openDemo }) {
   let page = null, params = {};
   for (const [p, C] of routes(me)) { const m = match(p, path); if (m) { page = C; params = m; break; } }
   const Page = page || (() => <div className="empty">الصفحة غير موجودة</div>);
+  if (me.security?.restricted === '2fa_setup') return <Me.Provider value={me}><SecurityPage forced /></Me.Provider>;
   const switchTo = async (id) => { const r = await api('/auth/switch', { method: 'POST', body: { membership_id: id } }); auth.token = r.token; navigate('/'); reloadMe(); };
   const logout = async () => { try { await api('/auth/logout', { method: 'POST' }); } catch {} auth.token = null; try { sessionStorage.setItem('hj_manual', '1'); } catch {} location.href = '/'; };
   useEffect(() => setOpen(false), [path]);
@@ -247,7 +257,7 @@ function Shell({ me, reloadMe, openDemo }) {
             )}
             <div className="who"><span className="nm">{me.user.name}</span><span className="av">{me.user.name.replace(/^م\.\s*/, '')[0]}</span></div>
           </div>
-          <div className="content"><Page {...params} key={path.split('?')[0]} /></div>
+          <div className="content">{me.banner && <div className="alert warn mb" data-banner>📢 {me.banner}</div>}<Page {...params} key={path.split('?')[0]} /></div>
         </div>
       </div>
       {open && <div className="modal-bg" style={{ zIndex: 55, background: 'rgba(0,0,0,.3)' }} onClick={() => setOpen(false)} />}
@@ -265,6 +275,8 @@ const PORTALS = {
   '/portal/site': { email: 'receiver1@fuelapp.demo', home: '/' },
 };
 
+// مصدر الزيارة الأولى (utm والمُحيل) لقمع التسويق — بلا بيانات شخصية
+try { if (!localStorage.getItem('fa_src')) { const u = new URLSearchParams(location.search); const src = { first_at: new Date().toISOString(), landing: location.pathname, referrer: document.referrer && !document.referrer.startsWith(location.origin) ? document.referrer : '' }; for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) if (u.get(k)) src[k] = u.get(k); if (u.get('ref')) localStorage.setItem('fa_ref', u.get('ref')); localStorage.setItem('fa_src', JSON.stringify(src)); } else if (new URLSearchParams(location.search).get('ref')) localStorage.setItem('fa_ref', new URLSearchParams(location.search).get('ref')); } catch {}
 function App() {
   const path = usePath();
   const [me, setMe] = useState(undefined);
@@ -291,6 +303,8 @@ function App() {
   const r = match('/r/:token', path);
   if (r) return <Receipt token={r.token} />;
   if (path.split('?')[0] === '/register') return <Register />;
+  const al = match('/a/:token', path);
+  if (al) return <ActionLinkPage token={al.token} />;
   const pc = match('/cs/:token', path);
   if (pc) return <PublicContract token={pc.token} />;
   const cs = match('/consent/:token', path);

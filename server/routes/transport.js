@@ -17,6 +17,8 @@ import { hashPassword } from '../auth.js';
 import { sampleAramcoPdf } from '../samples.js';
 import * as Ops from '../services/operations.js';
 import { h, upload, client, C, CK, K, D, V, XP, A } from './_http.js';
+import * as Growth from '../services/growth.js';
+import * as Sec from '../services/security.js';
 
 /** المستندات والطلبات والرحلات واختيار الناقل */
 export default function register(api) {
@@ -27,8 +29,14 @@ export default function register(api) {
   api.post('/documents/:id/approve', ...C, requireCap('order.create'), h((req) => docs.approveDocument(req.ctx, req.params.id, req.body)));
   api.get('/market/search', ...C, requireCap('order.create'), h((req) => trips.searchCarriers(req.query, req.ctx)));
   api.post('/orders', ...C, requireCap('order.create'), h((req) => {
+    if (Sec.flag('orders.paused', false)) throw new HttpError(503, Sec.flag('maintenance.message', null) || 'استقبال الطلبات الجديدة موقوف مؤقتًا من إدارة فيول آب — الرحلات الجارية مستمرة');
+    if (req.body.promo_code) Growth.checkPromo(req.ctx.companyId, req.body.promo_code); // يُرفض الكود قبل إنشاء الطلب
     const r = trips.createOrder(req.ctx, req.body);
     if (req.body.recurring_id && r.order_id && !r.duplicate) Ops.onRecurringOrdered(req.ctx, req.body.recurring_id, r.order_id);
+    if (r.order_id && !r.duplicate) {
+      if (req.body.promo_code) r.promo = Growth.attachPromo(req.ctx, r.order_id, req.body.promo_code);
+      else Growth.onOrderCreated(q.get('SELECT * FROM orders WHERE id = ?', r.order_id));
+    }
     return r;
   }));
   // الدفعة الأولى: دليل الناقلين، ملف الناقل، المفضلون لكل مشروع، التقييم، العرض البديل، صفحات المشروع والموقع
