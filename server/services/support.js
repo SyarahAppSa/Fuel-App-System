@@ -175,6 +175,7 @@ const WRITES = [
   ['POST', /^\/tanks$/, ['tanks.create'], 'إضافة خزان'], ['POST', /^\/tanks\/(transfer|[^/]+\/(opening|count))$/, ['tanks.move'], 'تسجيل حركة مخزون'],
   ['POST', /^\/(fuelings|fuelings\/authorize|fuelings\/[^/]+\/correct)$/, ['tanks.move'], 'تسجيل صرف وقود'], ['POST', /^\/distribution(\/.*)?$/, ['tanks.move'], 'رحلة توزيع'],
   ['POST', /^\/exceptions\/[^/]+\/decide$/, ['tanks.approve_adjust'], 'اعتماد تسوية/استثناء'],
+  ['POST', /^\/tracking\/(requests|geofences|rules)/, ['assets.edit'], 'إعدادات التتبع'], ['PUT', /^\/tracking\/(geofences|rules)/, ['assets.edit'], 'إعدادات التتبع'], ['POST', /^\/tracking\/alerts\/[^/]+\/ack$/, ['assets.view'], 'اطلاع على تنبيه'],
   ['POST', /^\/orders$/, ['orders.create'], 'إنشاء طلب'], ['POST', /^\/(documents|aramco\/authorizations)$/, ['orders.create'], 'مستند أرامكو'],
   ['POST', /^\/(orders\/[^/]+\/aramco-booking|recurring(\/.*)?|purchase-orders(\/.*)?|trips\/[^/]+\/stops\/[^/]+\/slot)$/, ['orders.edit'], 'تعديل طلب'],
   ['PUT', /^\/(recurring\/[^/]+|projects\/[^/]+\/preferred-carriers)$/, ['orders.edit'], 'تعديل طلب'],
@@ -204,7 +205,7 @@ const VIEWS = [
   [/^\/(tanks|forecast|distribution)/, ['tanks.view']], [/^\/(balances|wallet|credit)/, ['balances.view']],
   [/^\/(orders|trips|purchase-orders|recurring|carriers|ratings|quote-requests|documents|counters|market)/, ['orders.view']],
   [/^\/qr\/resolve/, ['assets.view', 'tanks.view', 'qrnfc.view']], [/^\/(qr|nfc-tags)/, ['qrnfc.view']], [/^\/(reports|export)/, ['reports.view']],
-  [/^\/(finance|invoices|contracts|packages)/, ['finance.view']], [/^\/team/, ['users.view']], [/^\/exceptions/, ['tanks.view', 'assets.view']],
+  [/^\/tracking/, ['assets.view', 'tanks.view', 'orders.view']], [/^\/(finance|invoices|contracts|packages)/, ['finance.view']], [/^\/team/, ['users.view']], [/^\/exceptions/, ['tanks.view', 'assets.view']],
 ];
 // لقطات قبل/بعد للتعديلات المهمة (خصوصًا الأرصدة والصلاحيات)
 const lit = (v) => (v == null ? null : L(v));

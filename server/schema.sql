@@ -1011,3 +1011,56 @@ CREATE TABLE IF NOT EXISTS platform_bank_accounts (
   id TEXT PRIMARY KEY, bank_name TEXT NOT NULL, beneficiary TEXT NOT NULL, iban TEXT NOT NULL, account_no TEXT, swift TEXT, note TEXT,
   active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT
 );
+
+-- ===== التتبع (خدمة اختيارية لأصول محددة) =====
+-- مزوّدو أجهزة التتبع: محوّل لكل مزوّد + سر للتحقق من مصدر البيانات
+CREATE TABLE IF NOT EXISTS tracking_providers (
+  key TEXT PRIMARY KEY, name TEXT NOT NULL, adapter TEXT NOT NULL, secret TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,
+  last_seen_at TEXT, received INTEGER NOT NULL DEFAULT 0, rejected INTEGER NOT NULL DEFAULT 0, note TEXT
+);
+CREATE TABLE IF NOT EXISTS tracking_devices (
+  id TEXT PRIMARY KEY, provider TEXT NOT NULL, model TEXT, serial TEXT NOT NULL, label TEXT, company_id TEXT,
+  installed_at TEXT, stale_after_min INTEGER NOT NULL DEFAULT 15, status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','retired')),
+  last_contact_at TEXT, last_fix_at TEXT, last_lat REAL, last_lng REAL, last_speed REAL, last_heading REAL, last_accuracy REAL, last_extra_json TEXT,
+  sim_json TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (provider, serial)
+);
+-- تاريخ الربط: تبقى تحركات الجهاز منسوبة للأصل الصحيح بعد نقله أو استبداله
+CREATE TABLE IF NOT EXISTS tracking_links (
+  id TEXT PRIMARY KEY, device_id TEXT NOT NULL, target_type TEXT NOT NULL CHECK (target_type IN ('asset','tank','vehicle')), target_id TEXT NOT NULL, company_id TEXT NOT NULL,
+  linked_from TEXT NOT NULL, linked_to TEXT, linked_by TEXT, unlinked_by TEXT, unlink_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_tlinks_device ON tracking_links(device_id, linked_from);
+CREATE INDEX IF NOT EXISTS ix_tlinks_target ON tracking_links(target_type, target_id);
+CREATE TABLE IF NOT EXISTS tracking_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL, target_type TEXT, target_id TEXT, company_id TEXT,
+  measured_at TEXT NOT NULL, received_at TEXT NOT NULL, lat REAL, lng REAL, valid INTEGER NOT NULL DEFAULT 1,
+  speed_kmh REAL, heading REAL, accuracy_m REAL, ignition INTEGER, battery_pct REAL, engine_hours REAL, extra_json TEXT, msg_id TEXT,
+  UNIQUE (device_id, measured_at)
+);
+CREATE INDEX IF NOT EXISTS ix_tpoints_target ON tracking_points(target_type, target_id, measured_at);
+CREATE TABLE IF NOT EXISTS tracking_requests (
+  id TEXT PRIMARY KEY, no TEXT NOT NULL, company_id TEXT NOT NULL, branch_id TEXT, requested_by TEXT, targets_json TEXT NOT NULL, note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','in_progress','active','rejected','cancelled')),
+  created_at TEXT NOT NULL, decided_by TEXT, decided_at TEXT, decision_note TEXT
+);
+-- نطاقات جغرافية (دائرة): مشروع، مستودع، موقع تسليم، نقطة تحميل
+CREATE TABLE IF NOT EXISTS geofences (
+  id TEXT PRIMARY KEY, company_id TEXT, branch_id TEXT, name TEXT NOT NULL, kind TEXT NOT NULL, ref_type TEXT, ref_id TEXT,
+  lat REAL NOT NULL, lng REAL NOT NULL, radius_m INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS geofence_visits (
+  id TEXT PRIMARY KEY, geofence_id TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT NOT NULL, company_id TEXT, device_id TEXT,
+  entered_at TEXT NOT NULL, exited_at TEXT, trip_id TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_gvisits ON geofence_visits(target_type, target_id, entered_at);
+CREATE TABLE IF NOT EXISTS tracking_alert_rules (
+  id TEXT PRIMARY KEY, company_id TEXT NOT NULL, scope_type TEXT NOT NULL DEFAULT 'company' CHECK (scope_type IN ('company','branch','asset')), scope_id TEXT,
+  type TEXT NOT NULL CHECK (type IN ('geofence_enter','geofence_exit','stale','after_hours','speeding')), params_json TEXT NOT NULL DEFAULT '{}',
+  cooldown_min INTEGER NOT NULL DEFAULT 30, notify_roles TEXT NOT NULL DEFAULT 'client_admin', active INTEGER NOT NULL DEFAULT 1, created_by TEXT
+);
+CREATE TABLE IF NOT EXISTS tracking_alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, company_id TEXT NOT NULL, rule_id TEXT, type TEXT NOT NULL, target_type TEXT, target_id TEXT, device_id TEXT,
+  at TEXT NOT NULL, message TEXT NOT NULL, lat REAL, lng REAL, geofence_id TEXT, ack_by TEXT, ack_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_talerts ON tracking_alerts(company_id, at);

@@ -45,6 +45,14 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1") && !q.get('SELECT 1 FROM dist_trips LIMIT 1')) {
     try { const { seedDistribution } = await import('./seed.js'); seedDistribution(); } catch (e) { console.error('بيانات رحلات التوزيع التجريبية:', e.message); }
   }
+  // التتبع: نطاقات نقاط التحميل دائمًا، وأجهزة المحاكاة في النسخة التجريبية فقط
+  { const T = await import('./services/tracking.js'); T.ensureLoadingFences();
+    const sim = await import('./services/tracksim.js');
+    const demo = !!q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1");
+    if (demo) sim.seedTracking();
+    setInterval(() => { try { T.checkStale(); } catch (e) { console.error('فحص انقطاع التتبع:', e.message); } }, 60_000);
+    if (demo || process.env.FUELAPP_TRACKING_SIM === '1') setInterval(() => { try { sim.tick(); } catch (e) { console.error('محاكاة التتبع:', e.message); } }, 15_000);
+  }
   // نسخة العرض فقط: موظف دعم تجريبي
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_fuelapp' AND is_demo = 1") && !q.get("SELECT 1 FROM users WHERE email = 'support1@fuelapp.demo'")) {
     const { DEMO_PASSWORD } = await import('./seed.js');

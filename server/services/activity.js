@@ -83,7 +83,7 @@ const R = [
   ['POST', /^\/orders\/([^/]+)\/reoffer$/, { cat: 'orders', verb: 'غيّر الناقل/أعاد عرض الطلب', entity: 'order', ref: (req, res, m) => q.get('SELECT number FROM orders WHERE id = ?', m[1])?.number }],
 ];
 // طلبات لا تغيّر بيانات أو تُسجل في مكان آخر
-const SKIP = /^\/(assist\/|admin\/tickets|auth\/|demo\/|support\/end|notifications\/read|fuelings\/authorize|assets\/import\/(check|rejected)|balances\/import\/(check|errors)|public\/)/;
+const SKIP = /^\/(tracking\/ingest|tracking\/alerts\/[^/]+\/ack|assist\/|admin\/tickets|auth\/|demo\/|support\/end|notifications\/read|fuelings\/authorize|assets\/import\/(check|rejected)|balances\/import\/(check|errors)|public\/)/;
 export const CAT_AR = { assets: 'المعدات', vehicles: 'المركبات والسائقون', balances: 'الأرصدة', transfer: 'تحويل بين الفروع', excel: 'رفع Excel', qr: 'QR وNFC', users: 'المستخدمون والصلاحيات', tanks: 'الخزانات والتزويد', orders: 'الطلبات والرحلات', other: 'أخرى' };
 
 const clean = (o) => (o ? Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_'))) : null);

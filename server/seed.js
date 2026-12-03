@@ -301,6 +301,7 @@ async function seedHistory({ ctx, admin, supervisor }) {
   seedPurchaseOrders();
   seedDistribution();
   seedBalances();
+  try { (await import('./services/tracksim.js')).seedTracking(); } catch (e) { console.error('بيانات التتبع التجريبية:', e.message); }
 }
 
 /** بيانات تجربة الحجز: بطاقة دخول الموقع، مفضلو المشاريع، وتقييمات رحلات موثقة */

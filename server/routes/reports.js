@@ -1,3 +1,4 @@
+import * as Trk from '../services/tracking.js';
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -45,7 +46,13 @@ export default function register(api) {
 
   /* ---------------- التقارير ---------------- */
   api.get('/dashboard', ...C, h((req) => rep.dashboard(req.ctx, req.query)));
-  api.get('/reports/asset/:id', ...C, requireCap('asset.view'), h((req) => rep.assetReport(req.ctx, req.params.id, req.query)));
+  api.get('/reports/asset/:id', ...C, requireCap('asset.view'), h((req) => {
+    const r = rep.assetReport(req.ctx, req.params.id, req.query);
+    // التتبع (إن كان مفعّلًا): الحالة، وموقع المعدة وقت كل عملية تزويد
+    const st = Trk.targetState('asset', req.params.id);
+    const tracked = !!q.get("SELECT 1 FROM tracking_links WHERE target_type = 'asset' AND target_id = ? LIMIT 1", req.params.id);
+    return { ...r, tracking: st, rows: tracked ? r.rows.map((x) => ({ ...x, loc: x.status === 'approved' ? Trk.fuelingLocation(x) : null })) : r.rows };
+  }));
   api.get('/reports/cycle', ...C, requireCap('report.view', 'inventory.view'), h((req) => rep.cycleReport(req.ctx)));
   api.get('/reports/fuelings.csv', ...C, requireCap('fueling.view'), h((req, res) => {
     const rows = rep.fuelingRows(req.ctx, { ...req.query, limit: 5000 });

@@ -4,6 +4,7 @@ import { api, useApi, navigate, liters, sar, dt, fail, toast, PRODUCTS } from '.
 import { Card, Chip, Spinner, Empty, Modal, Field, TankGauge, Alert } from '../ui.jsx';
 import { Title, useMe, can, allow } from '../ctx.jsx';
 import { useAssistContext } from './Assistant.jsx';
+import { AssetTrack } from './Tracking.jsx';
 import { ExcelLink, BranchProjectFilter, QrPanel } from './AssetTools.jsx';
 
 const KIND = { opening: 'رصيد افتتاحي', receipt: 'استلام رحلة', issue: 'صرف لمعدة', transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', return: 'مرتجع', adjustment: 'تسوية', reversal: 'تصحيح', direct_allocation: 'تخصيص مباشر' };
@@ -79,6 +80,7 @@ export function TankDetail({ id }) {
         </div>
       </div>
       <div className="mt"><QrPanel kind="tank" id={tank.id} /></div>
+      {tank.mobile ? <div className="mt"><AssetTrack type="tank" id={tank.id} /></div> : null}
       <Card className="mt" title="دفتر الحركات" flush><div className="tscroll"><table className="t">
         <thead><tr><th>الوقت</th><th>الحركة</th><th>المرجع</th><th>الكمية</th><th>الرصيد</th><th>التكلفة</th><th>بواسطة</th><th>الحالة</th></tr></thead>
         <tbody>{movements.map((m) => (

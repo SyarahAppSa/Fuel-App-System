@@ -4,6 +4,7 @@ import { api, useApi, navigate, liters, sar, n, dt, dOnly, fail, toast, auth, PR
 import { Card, Chip, Spinner, Empty, Modal, Field, Kpi, Alert } from '../ui.jsx';
 import { Title, useMe, can, allow } from '../ctx.jsx';
 import { useAssistContext } from './Assistant.jsx';
+import { AssetTrack } from './Tracking.jsx';
 import { EquipmentImport, ExcelLink, BranchProjectFilter, QrPanel, BalanceCard, openLabels } from './AssetTools.jsx';
 
 function AssetForm({ org, asset, onClose, onDone }) {
@@ -148,7 +149,7 @@ export function AssetReport({ id }) {
 
       <Card className="mt" title="سجل التزويد: من زوّدها، متى، كم، ومن أين" flush>
         {!rows.length ? <Empty>لا توجد عمليات في الفترة</Empty> : <div className="tscroll"><table className="t">
-          <thead><tr><th>العملية</th><th>الوقت</th><th>اللترات</th><th>المصدر ← الرحلة ← الطلب ← المستند</th><th>المشروع وقت التنفيذ</th>{showCost && <th>التكلفة</th>}<th>العداد</th><th>المشغّل</th><th>التحقق</th></tr></thead>
+          <thead><tr><th>العملية</th><th>الوقت</th><th>اللترات</th><th>المصدر ← الرحلة ← الطلب ← المستند</th><th>المشروع وقت التنفيذ</th>{showCost && <th>التكلفة</th>}<th>العداد</th><th>المشغّل</th><th>التحقق</th>{r.data.tracking?.link_id || rows.some((x) => x.loc) ? <th>الموقع وقت العملية</th> : null}</tr></thead>
           <tbody>{rows.map((x) => (
             <tr key={x.id} className="click" onClick={() => navigate('/fuelings/' + x.id)} style={x.status !== 'approved' ? { opacity: 0.55 } : null}>
               <td><b className="num">{x.number}</b>{x.corrects_number && <div className="tiny" style={{ color: 'var(--warn)' }}>تصحيح لـ {x.corrects_number}</div>}{x.status === 'rejected' && <div className="tiny" style={{ color: 'var(--bad)' }}>مرفوضة</div>}</td>
@@ -160,12 +161,15 @@ export function AssetReport({ id }) {
               <td className="num small">{x.meter_value != null ? n(x.meter_value, 1) : '—'}</td>
               <td className="small">{x.operator_name}</td>
               <td><Chip tone={x.verification === 'nfc' ? 'good' : 'warn'}>{VERIFY[x.verification]}</Chip>{x.exception_flag && x.exception_flag !== 'correction' && <div className="tiny muted">{x.exception_flag}</div>}</td>
+              {r.data.tracking?.link_id || rows.some((y) => y.loc) ? <td className="small" onClick={(e) => e.stopPropagation()}>{x.loc ? <><Chip tone={{ match: 'good', review: 'bad', none: 'warn', untracked: '' }[x.loc.status]}>{x.loc.status === 'match' ? 'داخل الموقع' : x.loc.status === 'review' ? 'للمراجعة' : x.loc.status === 'none' ? 'لا توجد نقطة' : 'غير متتبعة'}</Chip>
+                {x.loc.status === 'review' && <div className="tiny" style={{ color: 'var(--bad)' }}>{x.loc.status_ar}</div>}{x.loc.point_at && <div className="tiny muted">أقرب نقطة بفارق {x.loc.diff_min} د</div>}</> : '—'}</td> : null}
             </tr>))}</tbody></table></div>}
       </Card>
       <div className="grid g2 mt">
         <BalanceCard asset={a} onChange={r.reload} />
         <QrPanel kind="asset" id={a.id} />
       </div>
+      <div className="mt"><AssetTrack id={a.id} /></div>
       <div className="grid g2 mt">
         <Card title="سجل النقل بين المشاريع">{assignments.map((x) => <div key={x.id} className="small" style={{ marginBottom: 6 }}><b>{x.project_name}</b> · من {dOnly(x.effective_from)}<span className="muted"> · {x.by_name}</span></div>)}</Card>
         <Card title="سجل الشريحة">{tag_history.length ? tag_history.map((x) => <div key={x.id} className="small" style={{ marginBottom: 6 }}><Chip tone={x.action === 'rejected' ? 'bad' : ''}>{x.action}</Chip> {x.display_no} {x.reason && `— ${x.reason}`}<span className="tiny muted"> · {dt(x.at)} {x.by_name}</span></div>) : <Empty />}</Card>
