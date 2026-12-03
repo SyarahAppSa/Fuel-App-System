@@ -652,3 +652,24 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 .dash-filters .pick { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 7px 12px; color: var(--muted); }
 .dash-filters .pick input, .dash-filters .pick select { border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); min-width: 0; }
 .dash-filters .pick select { max-width: 200px; }
+/* المحفظة الرئيسية ومحافظ الفروع */
+.wl { padding: 0; overflow: hidden; }
+.wl-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.wl-head > b { font-size: 16px; color: var(--ink); }
+.wl-grid { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 16px; padding: 16px 20px 20px; }
+.wl-main { border-radius: 16px; padding: 18px; background: linear-gradient(135deg, var(--bal-a), var(--bal-c)); color: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.wl-branches { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.wl-br { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 5px; background: var(--surface); transition: border-color .15s, box-shadow .15s; }
+.wl-br:hover { border-color: var(--brand); box-shadow: 0 8px 22px rgba(var(--tint), .08); }
+.wl-t { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.wl-br .wl-t { color: var(--ink); } .wl-br .wl-t svg { color: var(--brand); }
+.wl-v { font-size: 28px; font-weight: 800; display: flex; align-items: baseline; gap: 6px; line-height: 1.15; }
+.wl-v.sm { font-size: 21px; color: var(--ink); }
+.wl-v small { font-size: 12px; font-weight: 600; opacity: .8; }
+.wl-br .wl-v small { color: var(--muted); opacity: 1; }
+.wl-s { font-size: 12px; opacity: .85; } .wl-br .wl-s { color: var(--muted); opacity: 1; }
+.wl-bar { height: 5px; border-radius: 5px; background: rgba(255,255,255,.22); overflow: hidden; margin-top: 4px; }
+.wl-br .wl-bar { background: var(--surface-2, #eef0f6); }
+.wl-bar i { display: block; height: 100%; background: #f5b947; }
+@media (max-width: 860px) { .wl-grid { grid-template-columns: 1fr; padding: 14px; } .wl-branches { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 420px) { .wl-branches { grid-template-columns: 1fr; } }

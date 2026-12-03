@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Wallets } from './Dashboard.jsx';
 import {
   UserPlus, Copy, PauseCircle, PlayCircle, Pencil, X, Wallet as WalletIcon, ArrowDownToLine, ArrowLeftRight, Landmark, CreditCard, ShieldCheck, Clock, Download,
   Building2, FileSpreadsheet, CheckCircle2, AlertTriangle, Fuel, Receipt, Truck, Users, Link2, FileCheck2,
@@ -130,7 +131,6 @@ export function WalletPage() {
   const manage = can(me, 'wallet.manage') && !me.scope_branch_id;
   const post = (path, msg) => async (e) => { e.preventDefault(); try { await api(path, { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast(msg); setModal(null); r.reload(); } catch (err) { fail(err); } };
   const saveCaps = async () => { try { await api('/credit/caps', { method: 'PUT', body: { caps: Object.entries(caps).map(([branch_id, cap_sar]) => ({ branch_id, cap_sar })) } }); toast('حُفظت سقوف الفروع'); setCaps(null); r.reload(); } catch (e) { fail(e); } };
-  const wallets = [w.main, ...w.branches].filter(Boolean);
   const auth = auths.find((a) => a.status === 'approved' && !a.expired);
   return (
     <>
@@ -145,13 +145,7 @@ export function WalletPage() {
         <button className="btn primary" onClick={() => setModal('topup')}><ArrowDownToLine size={15} /> شحن المحفظة</button>
         <button className="btn" onClick={() => setModal('allocate')}><ArrowLeftRight size={15} /> توزيع / استرجاع</button>
         <button className="btn" onClick={() => setModal('withdraw')}><Landmark size={15} /> سحب غير المحجوز</button></div>}
-      <div className="grid g3">{wallets.map((x) => (
-        <div key={x.branch_id || 'main'} className="card" style={{ padding: 16 }}>
-          <div className="row"><WalletIcon size={17} color="var(--brand)" /><b className="grow">{x.name}</b>{!x.branch_id && <Chip tone="brand">الرئيسية</Chip>}</div>
-          <div style={{ fontSize: 24, fontWeight: 800, marginTop: 8 }}><span className="num">{S(x.available_halalas)}</span> <small className="muted" style={{ fontSize: 12 }}>ر.س متاح</small></div>
-          <div className="small muted">الرصيد {S(x.balance_halalas)} · محجوز {S(x.reserved_halalas)}</div>
-          <Meter value={x.reserved_halalas} max={Math.max(1, x.balance_halalas)} tone="warn" />
-        </div>))}</div>
+      <Wallets data={r.data} />
 
       <Card className="mt" title="الدفع الآجل" icon={<CreditCard size={17} color="var(--brand)" />} actions={c.status === 'active' && manage && !caps && <button className="btn sm" onClick={() => setCaps(Object.fromEntries(c.branches.map((b) => [b.branch_id, b.cap_halalas == null ? '' : b.cap_halalas / 100])))}><Pencil size={14} /> سقوف الفروع</button>}>
         {c.status === 'none' ? <Alert tone="info">لا يوجد حد آجل لشركتك. تحدده مالية فيول آب بعد دراسة الطلب.</Alert> : <>

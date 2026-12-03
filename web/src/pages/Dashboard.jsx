@@ -54,6 +54,42 @@ function Plan() {
   );
 }
 
+/** المحفظة الرئيسية ومحافظ الفروع */
+export function Wallets({ compact, data }) {
+  const me = useMe();
+  const ok = can(me, 'wallet.manage', 'finance.view', 'order.create');
+  const r = useApi(ok && !data ? '/wallet' : null);
+  const dd = data || r.data;
+  if (!ok || !dd) return null;
+  const { wallet: w, credit: c } = dd;
+  const S = (h) => sar(h);
+  const pct = (x) => (x.balance_halalas > 0 ? Math.round((x.reserved_halalas / x.balance_halalas) * 100) : 0);
+  return (
+    <div className="card wl">
+      <div className="wl-head"><b>المحفظة الرئيسية ومحافظ الفروع</b>
+        <span className="muted small">الإجمالي المتاح <b className="num" style={{ color: 'var(--ink)' }}>{S(w.totals.available_halalas)}</b> ر.س{c?.status === 'active' ? <> · الآجل المتاح <b className="num" style={{ color: 'var(--ink)' }}>{S(c.available_halalas)}</b> ر.س</> : null}</span>
+        {compact && <a className="small" href="/wallet" onClick={(e) => { e.preventDefault(); navigate('/wallet'); }} style={{ color: 'var(--brand)', marginInlineStart: 'auto' }}>إدارة المحافظ</a>}</div>
+      <div className="wl-grid">
+        {w.main && <div className="wl-main" onClick={() => navigate('/wallet')}>
+          <div className="wl-t"><Wallet size={18} /> المحفظة الرئيسية</div>
+          <div className="wl-v"><span className="num">{S(w.main.available_halalas)}</span><small>ر.س متاح</small></div>
+          <div className="wl-s">الرصيد {S(w.main.balance_halalas)} · محجوز {S(w.main.reserved_halalas)}</div>
+          <div className="wl-bar"><i style={{ width: pct(w.main) + '%' }} /></div>
+        </div>}
+        <div className="wl-branches">{w.branches.map((b) => (
+          <div key={b.branch_id} className="wl-br" onClick={() => navigate('/wallet')}>
+            <div className="wl-t"><Building2 size={16} /> {b.name}</div>
+            <div className="wl-v sm"><span className="num">{S(b.available_halalas)}</span><small>ر.س متاح</small></div>
+            <div className="wl-s">الرصيد {S(b.balance_halalas)} · محجوز {S(b.reserved_halalas)}</div>
+            <div className="wl-bar"><i style={{ width: pct(b) + '%' }} /></div>
+          </div>))}
+          {!w.branches.length && <div className="muted small" style={{ padding: 12 }}>لا توجد فروع — كل الرصيد في المحفظة الرئيسية.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const me = useMe();
   const [f, setF] = useState({ from: '', to: '', project_id: '' });
@@ -117,6 +153,9 @@ export default function Dashboard() {
           <Stat icon={Tractor} label="المعدات والمركبات النشطة" value={d.counts.assets} foot={`${d.counts.active_tags} بشريحة NFC · ${d.counts.projects} مشاريع`} onClick={() => navigate('/assets')} />
           <Stat icon={AlertTriangle} label="عمليات معلّقة" value={pending} tone={pending ? 'warn' : ''} foot={pending ? 'استثناءات وتأكيدات بانتظار إجراء' : 'لا شيء معلّق'} onClick={() => navigate('/approvals')} />
         </div>
+
+        {/* المحافظ */}
+        <Wallets compact />
 
         {/* الانتباه + الإجراءات والاشتراك */}
         <div className="dash-main">
