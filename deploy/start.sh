@@ -10,7 +10,7 @@ export ASPNETCORE_URLS="http://0.0.0.0:${PORT:-8080}" Legacy__BaseUrl="${Legacy_
 export Hojoom__SecretKeyFile="${Hojoom__SecretKeyFile:-$(dirname "$FUELAPP_DB")/.fuelapp-secret.key}"
 # أثناء النقل: نفس ملف القاعدة المشترك (SQLite) — بعد اكتمال النقل يُغيَّر إلى Postgres
 export Database__Provider="${Database__Provider:-Sqlite}" ConnectionStrings__Hojoom="${ConnectionStrings__Hojoom:-Data Source=$FUELAPP_DB;Default Timeout=30}"
-dotnet net/api/Hojoom.Api.dll &
+ASPNETCORE_CONTENTROOT=/app/net/api dotnet net/api/Hojoom.Api.dll &
 net_pid=$!
 wait -n "$node_pid" "$net_pid"; code=$?
 kill "$node_pid" "$net_pid" 2>/dev/null || true

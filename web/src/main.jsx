@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Me } from './ctx.jsx';
+import React, { useContext, useEffect, useState } from 'react';
+import { Me, Title } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
@@ -118,6 +118,7 @@ const CARRIER_NAV = [
   { label: 'المستخدمون', icon: Users, children: [{ to: '/team', label: 'الفريق والصلاحيات', cap: 'team.manage' }, { to: '/activity', label: 'سجل دخول المستخدمين', roles: ['client_admin', 'carrier_admin'] }] },
   HELP,
 ];
+const SUPPLIER_NAV = [{ to: '/', label: 'بوابة المورد', icon: Building2 }, { to: '/account/notifications', label: 'الإشعارات', icon: Bell }, HELP_MAIL];
 const DRIVER_NAV = [{ to: '/', label: 'رحلاتي', icon: Truck }, HELP_MAIL];
 const RECEIVER_NAV = [{ to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }, HELP];
 const ADMIN_NAV = [
@@ -179,6 +180,7 @@ function routes(me) {
   if (t === 'platform' && role === 'platform_support') return [['/', SupportHome], ['/admin/support-inbox', SupportInbox], ['/admin/queues', QueuesAdmin], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs]];
   if (t === 'platform') return [['/admin/ops-board', OpsBoardAdmin], ['/admin/messaging', MessagingAdmin], ['/admin/ai', AiCosts], ['/admin/funnel', FunnelAdmin], ['/admin/revenue', RevenueAdmin], ['/admin/growth', GrowthAdmin], ['/admin/queues', QueuesAdmin], ['/admin/security', SecurityAdmin], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
     ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/tracking', TrackingAdmin], ['/admin/support-inbox', SupportInbox], ['/activity', UserActivity], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
+  if (t === 'supplier') return [['/', SupplierHome], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs]];
   if (['employee', 'storekeeper', 'line_manager'].includes(role)) return [['/', CxHome], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/support', MySupport]];
   if (role === 'hr_officer') return [['/', OpsBoard], ['/account/security', SecurityPage], ['/account/notifications', NotifyPrefs], ['/cx', CxReports], ['/cx/my', CxMy], ['/cx/clearance/:mid', CxClearance], ['/cx/assets', CxAssets], ['/cx/assets/:id', CxAsset], ['/cx/stock', CxStock], ['/cx/stock/items/:id', CxItem], ['/cx/requests', CxRequests], ['/cx/requests/new', CxNewRequest], ['/cx/requests/:id', CxRequest], ['/cx/approvals', CxApprovals], ['/cx/contracts', CxContracts], ['/cx/contracts/:id', CxContract], ['/cx/reports', CxReports], ['/cx/settings', CxSettings], ['/x/:token', CxScanRoute], ['/ops', OpsBoard], ['/ops/list', OpsList], ['/ops/profile/:type/:id', OpsProfile], ['/ops/requests', OpsRequests], ['/ops/handovers', OpsHandovers], ['/ops/report', OpsReport], ['/ops/settings', OpsSettings], ['/ops/consents', OpsConsents], ['/support', MySupport]];
@@ -193,6 +195,26 @@ function routes(me) {
   ];
 }
 
+/** بوابة المورد: الوحدة مؤجلة في هذا الإصدار — صفحة توضيحية بدل شاشات العميل */
+function SupplierHome() {
+  const me = useContext(Me);
+  return (
+    <>
+      <Title sub={me.company.name}>بوابة المورد</Title>
+      <div className="card"><div className="card-b stack">
+        <div className="alert info">حسابك كمورد وقود معتمد على هجوم. بوابة الموردين (عروض الأسعار وكميات التوريد) قيد الإطلاق، وسنبلغك فور تفعيلها.</div>
+        <div><b>ماذا تقدر تسوي الآن؟</b></div>
+        <ul style={{ margin: 0, paddingInlineStart: 20, lineHeight: 2 }}>
+          <li>ضبط الأمان والتحقق بخطوتين من «حسابي».</li>
+          <li>اختيار قنوات الإشعارات (واتساب أو البريد).</li>
+          <li>التواصل مع فريق هجوم من «الدعم والمساعدة» في القائمة.</li>
+        </ul>
+        <div className="row"><button className="btn outline" onClick={() => navigate('/account/security')}>الأمان والتحقق بخطوتين</button><button className="btn outline" onClick={() => navigate('/account/notifications')}>الإشعارات</button></div>
+      </div></div>
+    </>
+  );
+}
+
 let activeNav = null;
 function Shell({ me, reloadMe, openDemo }) {
   const accounts = useApi(openDemo ? '/demo-accounts' : null, [openDemo]);
@@ -203,7 +225,7 @@ function Shell({ me, reloadMe, openDemo }) {
   useEffect(() => { try { localStorage.setItem('hj_side', collapsed ? 'mini' : 'full'); } catch {} }, [collapsed]);
   const [bell, setBell] = useState(false);
   const notes = useApi(bell ? '/notifications' : null, [bell]);
-  const nav = ['employee', 'storekeeper', 'line_manager'].includes(me.role) ? [...CX_ROLE_NAV, HELP] : me.role === 'hr_officer' ? [OPS_GROUP, CX_GROUP, HELP] : me.role === 'platform_support' ? SUPPORT_NAV : me.company.type === 'platform' ? ADMIN_NAV : me.role === 'driver' ? DRIVER_NAV : me.company.type === 'carrier' ? CARRIER_NAV : me.role === 'site_receiver' ? RECEIVER_NAV : CLIENT_NAV;
+  const nav = ['employee', 'storekeeper', 'line_manager'].includes(me.role) ? [...CX_ROLE_NAV, HELP] : me.role === 'hr_officer' ? [OPS_GROUP, CX_GROUP, HELP] : me.role === 'platform_support' ? SUPPORT_NAV : me.company.type === 'platform' ? ADMIN_NAV : me.company.type === 'supplier' ? SUPPLIER_NAV : me.role === 'driver' ? DRIVER_NAV : me.company.type === 'carrier' ? CARRIER_NAV : me.role === 'site_receiver' ? RECEIVER_NAV : CLIENT_NAV;
   let page = null, params = {};
   for (const [p, C] of routes(me)) { const m = match(p, path); if (m) { page = C; params = m; break; } }
   const Page = page || (() => <div className="empty">الصفحة غير موجودة</div>);

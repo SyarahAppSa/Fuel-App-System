@@ -110,4 +110,16 @@ import('./services/operations.js').then((Ops) => Jobs.runJob('recurring', 'تذ�
 }
 
 const port = Number(process.env.PORT || 3000);
-createApp().listen(port, () => console.log(`هجوم يعمل على http://localhost:${port} — البيانات: ${dbFile}`));
+createApp().listen(port, () => {
+  console.log(`هجوم يعمل على http://localhost:${port} — البيانات: ${dbFile}`);
+  // نسخة العرض فقط: تعبئة كل الشاشات ببيانات تجريبية (مرة لكل إصدار من التعبئة)
+  if (!PROD && process.env.FUELAPP_DEMO_FILL !== 'off' && q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1")) setTimeout(async () => {
+    try {
+      const F = await import('./demo-fill.js');
+      if (Number(Sec.flag('demo.fill_version', 0)) >= F.FILL_VERSION) return;
+      const log = await F.fillDemo(`http://127.0.0.1:${port}`);
+      Sec.setFlag(null, 'demo.fill_version', F.FILL_VERSION);
+      console.log('تعبئة بيانات العرض:\n' + log.join('\n'));
+    } catch (e) { console.error('تعبئة بيانات العرض:', e.message); }
+  }, 3000);
+});
