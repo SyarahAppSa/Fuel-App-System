@@ -4,8 +4,8 @@
 
 | البيئة | الخدمة | الحالة | الملاحظات |
 |---|---|---|---|
-| **العرض الحالية** | Render `fuel-app` (srv-dc7vmeec6qcc73dpn0vg)، وhttps://hojoom.ai | تعمل | Node فقط. قرص `/data` بحجم 1GB. وضع العرض مفعّل (`FUELAPP_OPEN_DEMO=1`)، بلا `FUELAPP_ENV=production` عمدًا. |
-| **الاختبار (.NET)** | `deploy/render.staging.yaml`: خدمة Docker، وقرص، وPostgreSQL | **جاهزة للإنشاء، تنتظر موافقتك (مدفوعة)** | الصورة مجرّبة محليًا وتعمل. |
+| **العرض الحالية** | Render `fuel-app` (srv-dc7vmeec6qcc73dpn0vg)، وhttps://hojoom.ai | تعمل (خطة Standard ‏2GB) | Node فقط. قرص `/data` بحجم 1GB. وضع العرض مفعّل (`FUELAPP_OPEN_DEMO=1`)، بلا `FUELAPP_ENV=production` عمدًا. |
+| **الاختبار (.NET)** | Render `hojoom-staging` (srv-dc8vc77lk1mc73adonfg)، وhttps://hojoom-staging.onrender.com، وقاعدة `hojoom-staging-pg` | تعمل | .NET أمام الخادم الحالي. النشر يدوي. اتصال PostgreSQL في `HOJOOM_PG_URL`. |
 | **الإنتاج للعملاء** | خدمة منفصلة عن العرض، بنفس الصورة | لم تُنشأ | `FUELAPP_ENV=production`، وقاعدة وأسرار مستقلة، ووصول إداري محصور. |
 
 **الفصل بين الاختبار والإنتاج:** خدمات وأقراص وقواعد مستقلة، وأسرار مختلفة لكل بيئة، ولا يُنسخ إلى الاختبار من الإنتاج إلا نسخة احتياطية تُستعاد لغرض المطابقة.
@@ -96,3 +96,9 @@ dotnet net/migrator/Hojoom.Migrator.dll reconcile --sqlite <المصدر> --pg p
 ## التحقق من أن الفريق يستطيع التشغيل
 
 اختبار التسليم: نسخ المستودع في مجلد فارغ، ثم تنفيذ أوامر [README.md](README.md#تشغيل-نسخة-جديدة-من-المستودع) حرفيًا (`npm ci`، والبناء، والتشغيل، و`npm test`، واختبارات .NET، والصورة). نُفِّذ هذا الاختبار قبل التسليم، والنتيجة في رسالة التسليم. ونوصي أن يعيده شخص من فريقك على جهازه.
+
+## بيانات العرض
+
+- نسخة العرض (بلا `FUELAPP_ENV=production`) تُعبأ تلقائيًا عند التشغيل عبر `server/demo-fill.js` و`server/seed-more.js`.
+- التعبئة تتم بإجراءات حقيقية عبر واجهة المنصة بحسابات العرض، مرة لكل رقم إصدار (`FILL_VERSION`). كل خطوة تتخطى نفسها إن وُجدت بياناتها، والنتيجة تظهر في سجل الخادم.
+- لإيقافها: `FUELAPP_DEMO_FILL=off`. ولا تعمل أبدًا في الإنتاج.
