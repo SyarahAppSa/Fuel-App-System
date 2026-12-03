@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, History, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, History, ChevronLeft, PanelRightClose, PanelRightOpen, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import '@fontsource-variable/readex-pro';
 import './styles.css';
@@ -42,67 +42,103 @@ import { SupportBar, SupportLog, SupportStaff, SupportHome } from './pages/Suppo
 import { UserActivity } from './pages/Activity.jsx';
 
 
+// القائمة الجانبية: عناصر رئيسية قصيرة، وبعضها قائمة فرعية قابلة للطي (مثل لوحة سيارة آب)
+const HELP = { href: 'mailto:support@fuelapp.demo', label: 'الدعم والمساعدة', icon: Headset };
 const CLIENT_NAV = [
-  { grp: 'مركز القيادة' },
-  { to: '/', label: 'نظرة عامة', icon: LayoutDashboard },
-  { grp: 'النقل' },
-  { to: '/orders/new', label: 'طلب نقل جديد', icon: FileText, cap: 'order.create' },
-  { to: '/trips', label: 'الرحلات', icon: Truck, cap: 'order.view' },
-  { to: '/purchase-orders', label: 'أوامر الشراء المفتوحة', icon: FileStack, cap: 'order.view' },
-  { to: '/recurring', label: 'الطلبات المتكررة', icon: Repeat, cap: 'order.view' },
-  { to: '/carriers', label: 'دليل الناقلين', icon: Building2, cap: ['order.create', 'order.view'] },
-  { to: '/ratings', label: 'تقييم الناقلين', icon: Star, cap: ['order.create', 'receipt.confirm', 'org.manage'] },
-  { to: '/contracts', label: 'العقود والباقات', icon: FileSignature, cap: ['order.create', 'report.view', 'finance.view'] },
-  { grp: 'الموقع والمعدات' },
-  { to: '/projects', label: 'المشاريع والمواقع', icon: MapPin, cap: 'asset.view' },
-  { to: '/tanks', label: 'الخزانات والمخزون', icon: Container, cap: 'inventory.view' },
-  { to: '/forecast', label: 'توقع النفاد', icon: Gauge, cap: 'inventory.view' },
+  { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
+  { label: 'النقل والطلبات', icon: Truck, children: [
+    { to: '/orders/new', label: 'طلب نقل جديد', cap: 'order.create' },
+    { to: '/trips', label: 'الرحلات', cap: 'order.view' },
+    { to: '/purchase-orders', label: 'أوامر الشراء المفتوحة', cap: 'order.view' },
+    { to: '/recurring', label: 'الطلبات المتكررة', cap: 'order.view' },
+    { to: '/carriers', label: 'دليل الناقلين', cap: ['order.create', 'order.view'] },
+    { to: '/ratings', label: 'تقييم الناقلين', cap: ['order.create', 'receipt.confirm', 'org.manage'] }] },
+  { label: 'المواقع والمخزون', icon: Container, children: [
+    { to: '/projects', label: 'المشاريع والمواقع', cap: 'asset.view' },
+    { to: '/tanks', label: 'الخزانات والمخزون', cap: 'inventory.view' },
+    { to: '/forecast', label: 'توقع النفاد', cap: 'inventory.view' },
+    { to: '/distribution', label: 'رحلات توزيع الوقود', cap: ['inventory.view', 'fueling.view'] }] },
+  { label: 'المعدات والمركبات', icon: Tractor, children: [
+    { to: '/assets', label: 'سجل المعدات والمركبات', cap: 'asset.view' },
+    { to: '/equipment', label: 'الاستهلاك والصيانة', cap: 'asset.view' },
+    { to: '/balances', label: 'أرصدة المعدات', cap: 'asset.view' },
+    { to: '/qr', label: 'رموز QR', cap: ['asset.view', 'inventory.view'] },
+    { to: '/nfc', label: 'شرائح NFC', cap: 'nfc.manage' }] },
   { to: '/fuel', label: 'التزويد', icon: Fuel, cap: ['fueling.create', 'fueling.view'] },
-  { to: '/distribution', label: 'رحلات توزيع الوقود', icon: Truck, cap: ['inventory.view', 'fueling.view'] },
-  { to: '/equipment', label: 'المعدات والاستهلاك', icon: Activity, cap: 'asset.view' },
-  { to: '/assets', label: 'المعدات والمركبات', icon: Tractor, cap: 'asset.view' },
-  { to: '/balances', label: 'أرصدة المعدات', icon: Wallet, cap: 'asset.view' },
-  { to: '/qr', label: 'رموز QR', icon: QrCode, cap: ['asset.view', 'inventory.view'] },
-  { to: '/nfc', label: 'شرائح NFC', icon: Nfc, cap: 'nfc.manage' },
-  { grp: 'المالية والرقابة' },
-  { to: '/wallet', label: 'المحفظة والدفع الآجل', icon: Wallet, cap: ['wallet.manage', 'finance.view'] },
-  { to: '/invoices', label: 'الفواتير الضريبية', icon: ReceiptIcon, cap: 'finance.view' },
-  { to: '/finance', label: 'المطابقة الثلاثية', icon: FileText, cap: 'finance.view' },
-  { to: '/budgets', label: 'الميزانيات', icon: PiggyBank, cap: 'report.view' },
+  { label: 'المالية', icon: Wallet, children: [
+    { to: '/wallet', label: 'المحفظة والدفع الآجل', cap: ['wallet.manage', 'finance.view'] },
+    { to: '/invoices', label: 'الفواتير الضريبية', cap: 'finance.view' },
+    { to: '/finance', label: 'المطابقة الثلاثية', cap: 'finance.view' },
+    { to: '/budgets', label: 'الميزانيات', cap: 'report.view' },
+    { to: '/contracts', label: 'العقود والباقات', cap: ['order.create', 'report.view', 'finance.view'] }] },
   { to: '/approvals', label: 'الموافقات والاستثناءات', icon: CheckSquare, cap: ['exception.decide', 'fueling.view'] },
-  { to: '/reports/unified', label: 'التقرير الموحد', icon: FileSpreadsheet, cap: ['report.view', 'finance.view'] },
-  { to: '/reports', label: 'التقارير', icon: BarChart3, cap: ['report.view', 'inventory.view'] },
-  { grp: 'الإدارة' },
-  { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
-  { to: '/activity', label: 'سجل دخول المستخدمين', icon: History, roles: ['client_admin', 'carrier_admin'] },
-  { to: '/settings', label: 'الإعدادات', icon: Cog, cap: 'org.manage' },
+  { label: 'التقارير', icon: BarChart3, children: [
+    { to: '/reports', label: 'التقارير', cap: ['report.view', 'inventory.view'] },
+    { to: '/reports/unified', label: 'التقرير الموحد', cap: ['report.view', 'finance.view'] }] },
+  { label: 'المستخدمون', icon: Users, children: [
+    { to: '/team', label: 'الفريق والصلاحيات', cap: 'team.manage' },
+    { to: '/activity', label: 'سجل دخول المستخدمين', roles: ['client_admin', 'carrier_admin'] }] },
+  { to: '/settings', label: 'إعدادات النظام', icon: Cog, cap: 'org.manage' },
+  HELP,
 ];
 const CARRIER_NAV = [
-  { grp: 'مركز القيادة' },
-  { to: '/', label: 'نظرة عامة', icon: LayoutDashboard },
-  { grp: 'التشغيل' },
+  { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
   { to: '/trips', label: 'الطلبات والرحلات', icon: Route },
-  { to: '/calendar', label: 'تقويم الأسطول', icon: CalendarDays },
-  { to: '/drivers', label: 'السائقون', icon: Users },
-  { to: '/vehicles', label: 'المركبات', icon: Truck },
-  { to: '/quotes', label: 'طلبات عروض الأسعار', icon: FileText },
-  { grp: 'الأعمال' },
-  { to: '/fleet', label: 'الأسعار والتغطية والشعار', icon: Route },
-  { to: '/contracts', label: 'العقود والباقات والسعة', icon: FileSignature },
+  { label: 'الأسطول', icon: Truck, children: [{ to: '/calendar', label: 'تقويم الأسطول' }, { to: '/drivers', label: 'السائقون' }, { to: '/vehicles', label: 'المركبات' }] },
+  { label: 'الأعمال والأسعار', icon: FileSignature, children: [{ to: '/quotes', label: 'طلبات عروض الأسعار' }, { to: '/fleet', label: 'الأسعار والتغطية والشعار' }, { to: '/contracts', label: 'العقود والباقات والسعة' }] },
   { to: '/statement', label: 'كشف المستحقات', icon: Wallet },
   { to: '/ratings', label: 'تقييمات العملاء', icon: Star },
-  { to: '/team', label: 'الفريق والصلاحيات', icon: Users, cap: 'team.manage' },
-  { to: '/activity', label: 'سجل دخول المستخدمين', icon: History, roles: ['client_admin', 'carrier_admin'] },
+  { label: 'المستخدمون', icon: Users, children: [{ to: '/team', label: 'الفريق والصلاحيات', cap: 'team.manage' }, { to: '/activity', label: 'سجل دخول المستخدمين', roles: ['client_admin', 'carrier_admin'] }] },
+  HELP,
 ];
-const DRIVER_NAV = [{ grp: 'السائق' }, { to: '/', label: 'رحلاتي', icon: Truck }];
-const RECEIVER_NAV = [{ grp: 'مستلم الموقع' }, { to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }];
-const ADMIN_NAV = [{ grp: 'إدارة فيول آب' }, { to: '/', label: 'مركز التشغيل', icon: LayoutDashboard }, { to: '/admin/search', label: 'الطلبات والرحلات', icon: Route },
-  { to: '/admin/companies', label: 'الشركات', icon: Building2 }, { to: '/admin/payments', label: 'المدفوعات وحجوزات أرامكو', icon: Wallet }, { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
-  { grp: 'الحوكمة' }, { to: '/admin/approvals', label: 'الاعتماد والوثائق', icon: ShieldCheck, cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق', icon: ClipboardCheck },
-  { to: '/admin/support-staff', label: 'موظفو الدعم وصلاحيات الوصول', icon: KeyRound, cap: 'platform.staff' },
-  { to: '/admin/support', label: 'سجل الدخول إلى حسابات العملاء', icon: Headset },
-  { to: '/activity', label: 'سجل دخول المستخدمين', icon: History }];
-const SUPPORT_NAV = [{ grp: 'الدعم الفني' }, { to: '/', label: 'حسابات العملاء', icon: Building2 }];
+const DRIVER_NAV = [{ to: '/', label: 'رحلاتي', icon: Truck }, HELP];
+const RECEIVER_NAV = [{ to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }, HELP];
+const ADMIN_NAV = [
+  { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
+  { to: '/admin/companies', label: 'الشركات', icon: Building2 },
+  { to: '/admin/search', label: 'الطلبات والرحلات', icon: Route },
+  { to: '/admin/payments', label: 'المدفوعات وحجوزات أرامكو', icon: Wallet },
+  { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
+  { label: 'الحوكمة', icon: ShieldCheck, children: [{ to: '/admin/approvals', label: 'الاعتماد والوثائق', cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق' }] },
+  { label: 'الدعم الفني', icon: KeyRound, children: [{ to: '/admin/support-staff', label: 'موظفو الدعم وصلاحيات الوصول', cap: 'platform.staff' }, { to: '/admin/support', label: 'سجل الدخول بحساب العملاء' }] },
+  { to: '/activity', label: 'سجل دخول المستخدمين', icon: History },
+  HELP,
+];
+const SUPPORT_NAV = [{ to: '/', label: 'حسابات العملاء', icon: Building2 }, HELP];
+
+/** القائمة الجانبية المختصرة: عنصر واحد أو مجموعة قابلة للطي، وتُطوى الشريحة كلها إلى أيقونات */
+function SideNav({ nav, me, path, collapsed, onExpand }) {
+  const has = (cap) => !cap || (Array.isArray(cap) ? cap : [cap]).some((c) => me.caps.includes(c));
+  const ok = (it) => has(it.cap) && (!it.roles || (it.roles.includes(me.role) && !me.scope_branch_id && !me.scope_project_id));
+  const items = nav.map((it) => (it.children ? { ...it, children: it.children.filter(ok) } : it)).filter((it) => (it.children ? it.children.length : ok(it)));
+  const flat = items.flatMap((it) => it.children || [it]).filter((x) => x.to);
+  const pp = path.split('?')[0];
+  const hit = flat.filter((x) => (x.to === '/' ? pp === '/' : pp === x.to.replace('/new', '') || pp.startsWith(x.to.replace('/new', '') + '/') || pp === x.to)).sort((x, y) => y.to.length - x.to.length)[0];
+  activeNav = hit?.to;
+  const activeGroup = items.find((it) => it.children?.some((c) => c.to === activeNav))?.label;
+  const [open, setOpen] = useState(() => (activeGroup ? { [activeGroup]: true } : {}));
+  useEffect(() => { if (activeGroup) setOpen((o) => ({ ...o, [activeGroup]: true })); }, [activeGroup]);
+  const go = (to) => (e) => { e.preventDefault(); navigate(to); };
+  return (
+    <nav>
+      {items.map((it) => {
+        if (!it.children) return it.href
+          ? <a key={it.label} href={it.href} className="item" title={it.label}><it.icon size={20} /><span className="lbl">{it.label}</span></a>
+          : <a key={it.to} href={it.to} title={it.label} className={'item' + (activeNav === it.to ? ' on' : '')} onClick={go(it.to)}><it.icon size={20} /><span className="lbl">{it.label}</span></a>;
+        const isOpen = !!open[it.label] && !collapsed; const inside = activeGroup === it.label;
+        return (
+          <div key={it.label} className={'grp-item' + (isOpen ? ' open' : '')}>
+            <button type="button" title={it.label} className={'item' + (inside && (!isOpen || collapsed) ? ' on' : inside ? ' inside' : '')}
+              onClick={() => { if (collapsed) { onExpand(); setOpen({ ...open, [it.label]: true }); } else setOpen({ ...open, [it.label]: !open[it.label] }); }} aria-expanded={isOpen}>
+              <it.icon size={20} /><span className="lbl">{it.label}</span><ChevronLeft size={17} className="chev" />
+            </button>
+            {isOpen && <div className="sub">{it.children.map((c) => <a key={c.to} href={c.to} className={'sub-item' + (activeNav === c.to ? ' on' : '')} onClick={go(c.to)}>{c.label}</a>)}</div>}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
 function routes(me) {
   const t = me.company.type, role = me.role;
@@ -127,10 +163,11 @@ function Shell({ me, reloadMe, openDemo }) {
   const enterAs = async (email) => { try { await demoEnter(email); navigate('/'); reloadMe(); } catch (e) { fail(e); } };
   const path = usePath();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('hj_side') === 'mini'; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem('hj_side', collapsed ? 'mini' : 'full'); } catch {} }, [collapsed]);
   const [bell, setBell] = useState(false);
   const notes = useApi(bell ? '/notifications' : null, [bell]);
   const nav = me.role === 'platform_support' ? SUPPORT_NAV : me.company.type === 'platform' ? ADMIN_NAV : me.role === 'driver' ? DRIVER_NAV : me.company.type === 'carrier' ? CARRIER_NAV : me.role === 'site_receiver' ? RECEIVER_NAV : CLIENT_NAV;
-  const has = (cap) => !cap || (Array.isArray(cap) ? cap : [cap]).some((c) => me.caps.includes(c));
   let page = null, params = {};
   for (const [p, C] of routes(me)) { const m = match(p, path); if (m) { page = C; params = m; break; } }
   const Page = page || (() => <div className="empty">الصفحة غير موجودة</div>);
@@ -140,32 +177,21 @@ function Shell({ me, reloadMe, openDemo }) {
   const initials = (me.company.name.replace(/[()]/g, '').split(/\s+/).find((w) => !['شركة', 'مصنع', 'مؤسسة'].includes(w)) || 'ه').replace(/^ال/, '')[0];
   return (
     <Me.Provider value={me}>
-      <div className="shell">
-        <aside className={'side' + (open ? ' open' : '')}>
-          <div className="logo"><div><b>فيول آب</b><small>نقل وإدارة الوقود للشركات</small></div><img src="/brand/logo-mark.png" className="brand-logo" alt="فيول آب" /></div>
-          <div className="org"><div className="av">{initials}</div><div><b>{me.company.name}</b><small>{{ client: 'شركة عميلة', carrier: 'شركة نقل', platform: 'إدارة المنصة' }[me.company.type]}</small></div></div>
-          <nav>
-            {(() => { const pp = path.split('?')[0]; const hit = nav.filter((x) => x.to && (x.to === '/' ? pp === '/' : pp === x.to.replace('/new', '') || pp.startsWith(x.to.replace('/new', '') + '/') || pp === x.to)).sort((x, y) => y.to.length - x.to.length)[0]; activeNav = hit?.to; return null; })()}
-            {nav.map((it, i) => it.grp ? <div className="grp" key={i}>{it.grp}</div> : has(it.cap) && (!it.roles || (it.roles.includes(me.role) && !me.scope_branch_id && !me.scope_project_id)) && (
-              <a key={it.to} href={it.to} className={'item' + (activeNav === it.to ? ' on' : '') + (it.soon ? ' soon' : '')}
-                onClick={(e) => { e.preventDefault(); navigate(it.to); }}>
-                <it.icon size={19} />{it.label}{it.soon && <span className="tag">نسخة الشركات</span>}
-              </a>
-            ))}
-          </nav>
-          <div className="foot">
-            <PalettePicker />
-            {me.company.type === 'client' && <button className="pill" onClick={() => navigate('/contracts')}><Crown size={17} /> العقود والباقات</button>}
-            <a className="pill" href="mailto:support@fuelapp.demo"><Headset size={17} /> الدعم والمساعدة</a>
+      <div className={'shell' + (collapsed ? ' mini' : '')}>
+        <aside className={'side' + (open ? ' open' : '') + (collapsed ? ' collapsed' : '')}>
+          <div className="logo">
+            <div className="brand"><img src="/brand/logo-mark.png" className="brand-logo" alt="فيول آب" /><div className="lbl"><b>فيول آب</b><small>FUEL APP</small></div></div>
+            <button className="collapse-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'توسيع القائمة' : 'طي القائمة'} title={collapsed ? 'توسيع القائمة' : 'طي القائمة'}>{collapsed ? <PanelRightOpen size={20} /> : <PanelRightClose size={20} />}</button>
           </div>
+          <SideNav nav={nav} me={me} path={path} collapsed={collapsed} onExpand={() => setCollapsed(false)} />
           <div className="me">
-            <div style={{ color: 'var(--ink)', fontWeight: 600 }}>{me.user.name}</div>
-            <div>{me.role_ar}</div>
-            {me.memberships.length > 1 && !me.support && (
+            <div className="me-row"><div className="av">{initials}</div><div className="lbl"><div style={{ color: 'var(--ink)', fontWeight: 600 }}>{me.user.name}</div><div>{me.role_ar}</div></div></div>
+            {me.memberships.length > 1 && !me.support && !collapsed && (
               <select value={me.current_membership} onChange={(e) => switchTo(e.target.value)} aria-label="تبديل الشركة">
                 {me.memberships.map((m) => <option key={m.id} value={m.id}>{m.company_name} — {m.role_ar}</option>)}
               </select>
             )}
+            {!collapsed && <div style={{ marginTop: 8 }}><PalettePicker /></div>}
           </div>
         </aside>
         <div className="main">
