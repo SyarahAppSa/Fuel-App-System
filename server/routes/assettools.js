@@ -10,6 +10,7 @@ import { readSheet } from '../services/fleet.js';
 import { TRIP_STATUS_AR } from '../services/trips.js';
 import { PRODUCTS } from '../services/documents.js';
 import { h, upload, C, sendXlsx, reportSheet } from './_http.js';
+import { recordImport, commitImport } from '../services/assistant.js';
 
 const xlsx = (res, name, buf) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -60,9 +61,12 @@ export default function register(api) {
   api.post('/assets/import/check', ...C, requireCap('asset.manage'), upload.single('file'), h(async (req) => {
     const rows = await sheetRows(req); if (!rows.length) throw new HttpError(400, 'الملف فارغ');
     if (rows.length > 2000) throw new HttpError(400, 'الحد الأقصى 2000 معدة في الملف');
-    return { ...IO.check(req.ctx, rows), raw: rows };
+    const chk = IO.check(req.ctx, rows);
+    if (req.file) recordImport(req.ctx, 'assets', Buffer.from(req.file.originalname, 'latin1').toString('utf8'), { total: chk.summary.total, ok: chk.summary.new, duplicate: chk.summary.duplicate },
+      chk.rows.filter((r) => r.status !== 'new').map((r) => ({ row: r.row, ref: r.data.code, reason: r.status === 'duplicate' ? 'رقم المعدة موجود مسبقًا في الشركة' : r.errors.join('؛ ') })));
+    return { ...chk, raw: rows };
   }));
-  api.post('/assets/import/commit', ...C, requireCap('asset.manage'), h((req) => IO.commitNew(req.ctx, req.body.rows || [])));
+  api.post('/assets/import/commit', ...C, requireCap('asset.manage'), h((req) => { const r = IO.commitNew(req.ctx, req.body.rows || []); commitImport(req.ctx, 'assets', r.created.length); return r; }));
   api.post('/assets/import/update', ...C, requireCap('asset.manage'), h((req) => {
     if (req.body.confirm !== true) throw new HttpError(400, 'تحديث المعدات الموجودة يحتاج اعتمادًا صريحًا');
     return IO.updateDuplicates(req.ctx, req.body.rows || [], req.body.codes);
@@ -104,10 +108,14 @@ export default function register(api) {
     return req.body.items;
   };
   api.post('/balances/import/check', ...C, requireCap('asset.manage'), upload.single('file'), h(async (req) => {
-    if (req.file) { const r = await Bal.previewFile(req.ctx, req.file.buffer, req.file.originalname); return { ...r, items: r.rows.map(({ row, code, value }) => ({ row, code, value })) }; }
+    if (req.file) {
+      const r = await Bal.previewFile(req.ctx, req.file.buffer, req.file.originalname);
+      recordImport(req.ctx, 'balances', Buffer.from(req.file.originalname, 'latin1').toString('utf8'), { total: r.summary.total, ok: r.summary.change + r.summary.unchanged }, r.rows.filter((x) => x.status === 'error').map((x) => ({ row: x.row, ref: x.code, reason: x.reason })));
+      return { ...r, items: r.rows.map(({ row, code, value }) => ({ row, code, value })) };
+    }
     return Bal.preview(req.ctx, await balItems(req));
   }));
-  api.post('/balances/import/commit', ...C, requireCap('asset.manage'), h((req) => Bal.commit(req.ctx, req.body.items || [], req.body.reason)));
+  api.post('/balances/import/commit', ...C, requireCap('asset.manage'), h((req) => { const r = Bal.commit(req.ctx, req.body.items || [], req.body.reason); commitImport(req.ctx, 'balances', r.applied.length); return r; }));
   api.post('/balances/import/errors.xlsx', ...C, requireCap('asset.manage'), h(async (req, res) => xlsx(res, 'أخطاء-ملف-الأرصدة', await Bal.errorsFile(req.ctx, req.body.items || []))));
   api.get('/balances/moves', ...C, requireCap('asset.view'), h(async (req, res) => {
     const f = branchGuard(req.ctx, req.query); const rows = Bal.moves(req.ctx, f);

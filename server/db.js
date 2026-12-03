@@ -49,6 +49,7 @@ function migrate(d) {
   d.exec('CREATE INDEX IF NOT EXISTS ix_fuelings_dist ON fuelings(dist_trip_id)');
   if (!cols('assets').includes('ref_rate')) d.exec('ALTER TABLE assets ADD COLUMN ref_rate REAL');
   if (!cols('support_sessions').includes('access_id')) { d.exec('ALTER TABLE support_sessions ADD COLUMN access_id TEXT'); d.exec("ALTER TABLE support_sessions ADD COLUMN perms_json TEXT"); }
+  if (!cols('notifications').includes('user_id')) d.exec('ALTER TABLE notifications ADD COLUMN user_id TEXT');
   if (!cols('sessions').includes('login_id')) d.exec('ALTER TABLE sessions ADD COLUMN login_id TEXT');
   if (!cols('audit_log').includes('login_id')) d.exec('ALTER TABLE audit_log ADD COLUMN login_id TEXT');
   if (!cols('sessions').includes('support_id')) d.exec('ALTER TABLE sessions ADD COLUMN support_id TEXT');
@@ -119,6 +120,10 @@ export function audit(ctx, action, entity, entityId, data) {
 }
 
 /** الإشعار مرتبط بمفتاح المصدر: إعادة المحاولة لا تنتج إشعارًا مكررًا */
+/** إشعار لمستخدم محدد (رد الدعم، تغيير حالة التذكرة) */
+export function notifyUser(companyId, userId, title, body, link, sourceKey) {
+  q.run('INSERT INTO notifications(company_id,role,user_id,title,body,link,source_key) VALUES (?,?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING', companyId, null, userId, title, body, link, sourceKey ?? null);
+}
 export function notify(companyId, role, title, body, link, sourceKey) {
   q.run('INSERT INTO notifications(company_id,role,title,body,link,source_key) VALUES (?,?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING',
     companyId, role, title, body, link, sourceKey ?? null);

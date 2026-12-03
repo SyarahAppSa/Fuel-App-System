@@ -8,6 +8,7 @@ import { RateForm, CRITERIA } from './Ratings.jsx';
 import { SlotPicker } from './Operations.jsx';
 import { BookingPanel } from './Accounts.jsx';
 import { ReportBar } from './Operations.jsx';
+import { useAssistContext } from './Assistant.jsx';
 import { Repeat, Star as StarI, Navigation, Clock } from 'lucide-react';
 
 function CounterModal({ trip, onClose, onDone }) {
@@ -118,6 +119,7 @@ export function TripDetail({ id }) {
   React.useEffect(() => { if (r.data && location.hash === '#order') setTimeout(() => { const el = document.getElementById('order'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.firstChild.style.boxShadow = '0 0 0 3px var(--brand)'; } }, 150); }, [r.data]);
   const [modal, setModal] = useState(null);
   const t = r.data;
+  useAssistContext(t ? { type: 'trip', id: t.id, label: t.number } : null);
   if (r.error) return <Empty>{r.error.message}</Empty>;
   if (!t) return <Spinner />;
   const isCarrier = me.company.type === 'carrier';

@@ -973,3 +973,35 @@ CREATE TABLE IF NOT EXISTS activity_log (
 );
 CREATE INDEX IF NOT EXISTS ix_activity_login ON activity_log(login_id, at);
 CREATE INDEX IF NOT EXISTS ix_activity_company ON activity_log(company_id, at);
+
+-- «مساعد فيول آب»: محادثات العملاء والناقلين، الرسائل، والتذاكر
+CREATE TABLE IF NOT EXISTS chat_threads (
+  id TEXT PRIMARY KEY, company_id TEXT NOT NULL, user_id TEXT NOT NULL, membership_id TEXT, branch_id TEXT,
+  context_type TEXT, context_id TEXT, context_label TEXT, ticket_id TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, user_read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_chat_threads_user ON chat_threads(user_id, updated_at);
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT NOT NULL, sender TEXT NOT NULL CHECK (sender IN ('user','bot','agent','system')),
+  author_id TEXT, body TEXT, payload_json TEXT, intent TEXT, attachment_name TEXT, attachment_path TEXT, attachment_type TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_chat_messages_thread ON chat_messages(thread_id, id);
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, thread_id TEXT NOT NULL, company_id TEXT NOT NULL, branch_id TEXT, user_id TEXT NOT NULL,
+  category TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high','urgent')),
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','waiting_customer','closed')),
+  subject TEXT NOT NULL, summary TEXT, ref_type TEXT, ref_id TEXT, ref_label TEXT, live INTEGER NOT NULL DEFAULT 0,
+  assigned_to TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, first_response_at TEXT, resolved_at TEXT, due_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_tickets_status ON support_tickets(status, created_at);
+-- مقالات المساعدة المعتمدة التي يستند إليها المساعد
+CREATE TABLE IF NOT EXISTS help_articles (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, keywords TEXT NOT NULL, audience TEXT NOT NULL DEFAULT 'all', link TEXT, link_label TEXT, approved INTEGER NOT NULL DEFAULT 1
+);
+-- عمليات استيراد Excel (للمساعد: سبب الرفض والصفوف المتأثرة وملف الأخطاء)
+CREATE TABLE IF NOT EXISTS import_jobs (
+  id TEXT PRIMARY KEY, no TEXT, company_id TEXT NOT NULL, user_id TEXT, kind TEXT NOT NULL, filename TEXT, total INTEGER, ok INTEGER, duplicate INTEGER, errors INTEGER,
+  errors_json TEXT, status TEXT NOT NULL DEFAULT 'checked', created_at TEXT NOT NULL, committed_at TEXT, committed_count INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_import_jobs ON import_jobs(company_id, created_at);

@@ -3,6 +3,7 @@ import { ArrowLeftRight, ClipboardList, PlusCircle } from 'lucide-react';
 import { api, useApi, navigate, liters, sar, dt, fail, toast, PRODUCTS } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, TankGauge, Alert } from '../ui.jsx';
 import { Title, useMe, can, allow } from '../ctx.jsx';
+import { useAssistContext } from './Assistant.jsx';
 import { ExcelLink, BranchProjectFilter, QrPanel } from './AssetTools.jsx';
 
 const KIND = { opening: 'رصيد افتتاحي', receipt: 'استلام رحلة', issue: 'صرف لمعدة', transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', return: 'مرتجع', adjustment: 'تسوية', reversal: 'تصحيح', direct_allocation: 'تخصيص مباشر' };
@@ -53,6 +54,7 @@ export function TankDetail({ id }) {
   const me = useMe();
   const r = useApi('/tanks/' + id);
   const [modal, setModal] = useState(null);
+  useAssistContext(r.data ? { type: 'tank', id: r.data.tank.id, label: r.data.tank.code } : null);
   if (r.error) return <Empty>{r.error.message}</Empty>;
   if (!r.data) return <Spinner />;
   const { tank, balance, movements, counts } = r.data;

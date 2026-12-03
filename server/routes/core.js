@@ -102,12 +102,12 @@ export default function register(api) {
     const c = req.ctx;
     const memberships = q.all(`SELECT m.id, m.role, c.name_ar company_name, c.type company_type FROM memberships m JOIN companies c ON c.id = m.company_id WHERE m.user_id = ? AND m.active = 1`, c.userId)
       .map((x) => ({ ...x, role_ar: ROLE_LABELS[x.role] }));
-    const unread = q.get('SELECT COUNT(*) n FROM notifications WHERE company_id = ? AND read = 0 AND (role IS NULL OR role = ? OR ? = \'client_admin\' OR ? = \'carrier_admin\')', c.companyId, c.role, c.role, c.role).n;
+    const unread = q.get('SELECT COUNT(*) n FROM notifications WHERE company_id = ? AND read = 0 AND (user_id IS NULL OR user_id = ?) AND (user_id = ? OR role IS NULL OR role = ? OR ? = \'client_admin\' OR ? = \'carrier_admin\')', c.companyId, c.userId, c.userId, c.role, c.role, c.role).n;
     const company = q.get('SELECT settings_json FROM companies WHERE id = ?', c.companyId);
     return { user: { id: c.userId, name: c.userName, email: c.email }, company: { id: c.companyId, name: c.companyName, type: c.companyType, status: c.companyStatus, settings: JSON.parse(company.settings_json) },
       role: c.role, role_ar: ROLE_LABELS[c.role], caps: [...c.caps], support: c.support || null, scope_project_id: c.scopeProjectId, scope_branch_id: c.scopeBranchId, driver_id: c.driverId, memberships, current_membership: c.membershipId, unread };
   }));
-  api.get('/notifications', requireAuth, h((req) => q.all(`SELECT * FROM notifications WHERE company_id = ? AND (role IS NULL OR role = ? OR ? IN ('client_admin','carrier_admin')) ORDER BY id DESC LIMIT 40`, req.ctx.companyId, req.ctx.role, req.ctx.role)));
+  api.get('/notifications', requireAuth, h((req) => q.all(`SELECT * FROM notifications WHERE company_id = ? AND (user_id IS NULL OR user_id = ?) AND (user_id = ? OR role IS NULL OR role = ? OR ? IN ('client_admin','carrier_admin')) ORDER BY id DESC LIMIT 40`, req.ctx.companyId, req.ctx.userId, req.ctx.userId, req.ctx.role, req.ctx.role)));
   api.post('/notifications/read', requireAuth, h((req) => { q.run('UPDATE notifications SET read = 1 WHERE company_id = ?', req.ctx.companyId); return { ok: true }; }));
   api.get('/lookups', requireAuth, h(() => ({ loading_points: q.all('SELECT * FROM loading_points ORDER BY name'), products: docs.PRODUCTS,
     cities: q.all("SELECT DISTINCT ref city FROM carrier_coverage WHERE kind='delivery' UNION SELECT DISTINCT city FROM sites ORDER BY 1").map((r) => r.city),

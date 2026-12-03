@@ -1,3 +1,4 @@
+import { recordImport, commitImport } from '../services/assistant.js';
 import { requireAuth, requireCap } from '../auth.js';
 import { HttpError } from '../db.js';
 import * as Fleet from '../services/fleet.js';
@@ -22,7 +23,11 @@ export default function register(api) {
   api.post('/carrier/drivers/:id/code', ...F, h((req) => Fleet.regenerateCode(req.ctx, req.params.id)));
   api.delete('/carrier/drivers/:id', ...F, h((req) => Fleet.deleteDriver(req.ctx, req.params.id)));
   api.get('/carrier/drivers-template', ...K, h(async (_req, res) => sendTemplate(res, await Fleet.driversTemplate(), 'نموذج-رفع-السائقين')));
-  api.post('/carrier/drivers-import', ...F, upload.single('file'), h(async (req) => { const rows = await fileRows(req); return req.query.commit === '1' ? Fleet.importDrivers(req.ctx, rows) : Fleet.checkDrivers(req.ctx, rows); }));
+  const rec = (req, kind, chk, ref) => { if (req.file) recordImport(req.ctx, kind, Buffer.from(req.file.originalname, 'latin1').toString('utf8'), { total: chk.summary.total, ok: chk.summary.new, duplicate: chk.summary.duplicate },
+    chk.rows.filter((r) => r.status !== 'new').map((r) => ({ row: r.row, ref: ref(r), reason: r.status === 'duplicate' ? `مسجل مسبقًا${r.existing ? ': ' + r.existing : ''}` : r.errors.join('؛ ') }))); return chk; };
+  api.post('/carrier/drivers-import', ...F, upload.single('file'), h(async (req) => { const rows = await fileRows(req);
+    if (req.query.commit === '1') { const r = Fleet.importDrivers(req.ctx, rows); commitImport(req.ctx, 'drivers', r.created.length); return r; }
+    return rec(req, 'drivers', Fleet.checkDrivers(req.ctx, rows), (r) => r.data.name || r.data.phone); }));
   api.post('/auth/driver', h((req) => Fleet.driverLogin(req.body || {})));
 
   // المركبات
@@ -36,7 +41,9 @@ export default function register(api) {
   api.delete('/carrier/vehicles/:id', ...F, h((req) => Fleet.deleteVehicle(req.ctx, req.params.id)));
   api.post('/carrier/vehicles-bulk-status', ...F, h((req) => Fleet.bulkVehicleStatus(req.ctx, req.body.ids, req.body.status)));
   api.get('/carrier/vehicles-template', ...K, h(async (_req, res) => sendTemplate(res, await Fleet.vehiclesTemplate(), 'نموذج-رفع-المركبات')));
-  api.post('/carrier/vehicles-import', ...F, upload.single('file'), h(async (req) => { const rows = await fileRows(req); return req.query.commit === '1' ? Fleet.importVehicles(req.ctx, rows) : Fleet.checkVehicles(req.ctx, rows); }));
+  api.post('/carrier/vehicles-import', ...F, upload.single('file'), h(async (req) => { const rows = await fileRows(req);
+    if (req.query.commit === '1') { const r = Fleet.importVehicles(req.ctx, rows); commitImport(req.ctx, 'vehicles', r.created); return r; }
+    return rec(req, 'vehicles', Fleet.checkVehicles(req.ctx, rows), (r) => r.data.plate); }));
 
   // فواتير العميل بنمط فواتير الزكاة
   api.get('/invoices', ...C, requireCap('finance.view', 'order.view'), h(async (req, res) => {

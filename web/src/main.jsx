@@ -3,7 +3,7 @@ import { Me } from './ctx.jsx';
 import { createRoot } from 'react-dom/client';
 import {
   LayoutDashboard, FileText, Truck, MapPin, Tractor, Nfc, Fuel, Container, FileSignature, CheckSquare, BarChart3, Wallet, Settings as Cog,
-  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, History, ChevronLeft, PanelRightClose, PanelRightOpen, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
+  Building2, Menu, Bell, FileSpreadsheet, FileStack, Star, Receipt as ReceiptIcon, QrCode, KeyRound, History, Inbox, ChevronLeft, PanelRightClose, PanelRightOpen, Repeat, Gauge, Activity, PiggyBank, CalendarDays, LogOut, Users, Route, ShieldCheck, ClipboardCheck, Crown, Headset, UserCog,
 } from 'lucide-react';
 import '@fontsource-variable/readex-pro';
 import './styles.css';
@@ -40,10 +40,13 @@ import { Carriers, CarrierProfile, ProjectPage, SitePage } from './pages/Booking
 import { Balances, QrCenter, QrScan } from './pages/AssetTools.jsx';
 import { SupportBar, SupportLog, SupportStaff, SupportHome } from './pages/Support.jsx';
 import { UserActivity } from './pages/Activity.jsx';
+import { AssistantWidget, MySupport } from './pages/Assistant.jsx';
+import { SupportInbox } from './pages/SupportInbox.jsx';
 
 
 // القائمة الجانبية: عناصر رئيسية قصيرة، وبعضها قائمة فرعية قابلة للطي (مثل لوحة سيارة آب)
-const HELP = { href: 'mailto:support@fuelapp.demo', label: 'الدعم والمساعدة', icon: Headset };
+const HELP = { to: '/support', label: 'الدعم الفني', icon: Headset };
+const HELP_MAIL = { href: 'mailto:support@fuelapp.demo', label: 'الدعم والمساعدة', icon: Headset };
 const CLIENT_NAV = [
   { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
   { label: 'النقل والطلبات', icon: Truck, children: [
@@ -91,7 +94,7 @@ const CARRIER_NAV = [
   { label: 'المستخدمون', icon: Users, children: [{ to: '/team', label: 'الفريق والصلاحيات', cap: 'team.manage' }, { to: '/activity', label: 'سجل دخول المستخدمين', roles: ['client_admin', 'carrier_admin'] }] },
   HELP,
 ];
-const DRIVER_NAV = [{ to: '/', label: 'رحلاتي', icon: Truck }, HELP];
+const DRIVER_NAV = [{ to: '/', label: 'رحلاتي', icon: Truck }, HELP_MAIL];
 const RECEIVER_NAV = [{ to: '/', label: 'رحلات موقعي', icon: ClipboardCheck }, HELP];
 const ADMIN_NAV = [
   { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
@@ -100,11 +103,11 @@ const ADMIN_NAV = [
   { to: '/admin/payments', label: 'المدفوعات وحجوزات أرامكو', icon: Wallet },
   { to: '/admin/reports', label: 'التقارير', icon: BarChart3 },
   { label: 'الحوكمة', icon: ShieldCheck, children: [{ to: '/admin/approvals', label: 'الاعتماد والوثائق', cap: 'platform.admin' }, { to: '/admin/audit', label: 'سجل التدقيق' }] },
+  { to: '/admin/support-inbox', label: 'محادثات وتذاكر الدعم', icon: Inbox },
   { label: 'الدعم الفني', icon: KeyRound, children: [{ to: '/admin/support-staff', label: 'موظفو الدعم وصلاحيات الوصول', cap: 'platform.staff' }, { to: '/admin/support', label: 'سجل الدخول بحساب العملاء' }] },
   { to: '/activity', label: 'سجل دخول المستخدمين', icon: History },
-  HELP,
 ];
-const SUPPORT_NAV = [{ to: '/', label: 'حسابات العملاء', icon: Building2 }, HELP];
+const SUPPORT_NAV = [{ to: '/', label: 'حسابات العملاء', icon: Building2 }, { to: '/admin/support-inbox', label: 'محادثات وتذاكر الدعم', icon: Inbox }];
 
 /** القائمة الجانبية المختصرة: عنصر واحد أو مجموعة قابلة للطي، وتُطوى الشريحة كلها إلى أيقونات */
 function SideNav({ nav, me, path, collapsed, onExpand }) {
@@ -142,16 +145,16 @@ function SideNav({ nav, me, path, collapsed, onExpand }) {
 
 function routes(me) {
   const t = me.company.type, role = me.role;
-  if (t === 'platform' && role === 'platform_support') return [['/', SupportHome]];
+  if (t === 'platform' && role === 'platform_support') return [['/', SupportHome], ['/admin/support-inbox', SupportInbox]];
   if (t === 'platform') return [['/', AdminHome], ['/admin/records', AdminRecords], ['/admin/companies', AdminCompanies], ['/admin/companies/:id', AdminCompany], ['/admin/search', AdminSearch],
-    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/activity', UserActivity], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
+    ['/admin/orders/:id', AdminOrder], ['/admin/reports', AdminReports], ['/admin/audit', AdminAudit], ['/admin/support', SupportLog], ['/admin/support-inbox', SupportInbox], ['/activity', UserActivity], ['/admin/support-staff', SupportStaff], ['/admin/approvals', Admin], ['/admin/payments', AdminPayments], ['/trips', TripList], ['/trips/:id', TripDetail], ['/trips/:id/chain', Chain]];
   if (role === 'driver') return [['/', DriverHome], ['/trips/:id', DriverTrip]];
-  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/activity', UserActivity], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
-  if (role === 'site_receiver') return [['/', TripList], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
+  if (t === 'carrier') return [['/', CarrierOverview], ['/trips', TripList], ['/trips/:id', TripDetail], ['/fleet', Fleet], ['/contracts', Contracts], ['/quotes', Quotes], ['/calendar', FleetCalendar], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/ratings', CarrierRatings], ['/drivers', DriversList], ['/vehicles', VehiclesList], ['/statement', Statement], ['/trips/:id/chain', Chain]];
+  if (role === 'site_receiver') return [['/', TripList], ['/support', MySupport], ['/trips', TripList], ['/trips/:id', TripDetail], ['/sites/:id', SitePage]];
   return [
     ['/', role === 'fuel_supervisor' ? FuelSession : Dashboard], ['/dashboard', Dashboard], ['/orders/new', NewOrder], ['/documents', Documents], ['/trips', TripList], ['/trips/:id', TripDetail],
     ['/projects', Projects], ['/assets', AssetList], ['/assets/:id', AssetReport], ['/nfc', NfcTags], ['/fuel', FuelSession], ['/fuel/log', FuelLog], ['/fuelings/:id', FuelingDetail],
-    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/activity', UserActivity], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
+    ['/tanks', Tanks], ['/tanks/:id', TankDetail], ['/approvals', Approvals], ['/reports', Reports], ['/settings', Settings], ['/contracts', Contracts], ['/finance', Finance], ['/invoices', InvoicesList], ['/purchase-orders', PurchaseOrders], ['/ratings', ClientRatings], ['/distribution', DistributionBoard], ['/distribution/quotas', MonthlyQuotas], ['/distribution/:id', DistributionTrip], ['/purchase-orders/:id', PurchaseOrderPage], ['/wallet', WalletPage], ['/reports/unified', UnifiedReport], ['/team', Team], ['/activity', UserActivity], ['/support', MySupport], ['/forecast', Forecast], ['/recurring', Recurring], ['/equipment', Equipment], ['/budgets', Budgets], ['/trips/:id/chain', Chain],
     ['/balances', Balances], ['/qr', QrCenter], ['/q/:token', QrScan],
     ['/carriers', Carriers], ['/carriers/:id', CarrierProfile], ['/projects/:id', ProjectPage], ['/sites/:id', SitePage],
   ];
@@ -224,6 +227,7 @@ function Shell({ me, reloadMe, openDemo }) {
         </div>
       </div>
       {open && <div className="modal-bg" style={{ zIndex: 55, background: 'rgba(0,0,0,.3)' }} onClick={() => setOpen(false)} />}
+      <AssistantWidget />
     </Me.Provider>
   );
 }

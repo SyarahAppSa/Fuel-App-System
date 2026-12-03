@@ -3,6 +3,7 @@ import { Plus, Upload, Printer, Download, ArrowLeftRight, Nfc, Gauge, Fuel, Wall
 import { api, useApi, navigate, liters, sar, n, dt, dOnly, fail, toast, auth, PRODUCTS, CATEGORY, VERIFY, TAG_TONE } from '../lib.js';
 import { Card, Chip, Spinner, Empty, Modal, Field, Kpi, Alert } from '../ui.jsx';
 import { Title, useMe, can, allow } from '../ctx.jsx';
+import { useAssistContext } from './Assistant.jsx';
 import { EquipmentImport, ExcelLink, BranchProjectFilter, QrPanel, BalanceCard, openLabels } from './AssetTools.jsx';
 
 function AssetForm({ org, asset, onClose, onDone }) {
@@ -107,6 +108,7 @@ export function AssetReport({ id }) {
   const r = useApi(`/reports/asset/${id}?${qs}`, [qs]);
   const org = useApi('/org').data;
   const [modal, setModal] = useState(null);
+  useAssistContext(r.data ? { type: 'asset', id: r.data.asset.id, label: r.data.asset.code } : null);
   if (r.error) return <Empty>{r.error.message}</Empty>;
   if (!r.data) return <Spinner />;
   const { asset: a, rows, totals, assignments, tag_history } = r.data;

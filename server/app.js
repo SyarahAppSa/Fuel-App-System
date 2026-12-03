@@ -18,6 +18,7 @@ import distribution from './routes/distribution.js';
 import assettools from './routes/assettools.js';
 import support from './routes/support.js';
 import activity from './routes/activity.js';
+import assist from './routes/assist.js';
 import { track } from './services/activity.js';
 import { guard as supportGuard } from './services/support.js';
 
@@ -34,7 +35,7 @@ export function createApp() {
   app.use('/api', api);
 
   // المسارات مقسمة حسب المجال: الحساب، الموقع والمعدات، النقل، التقارير، الناقل، الإدارة
-  for (const register of [core, support, activity, assettools, site, transport, reports, carrier, fleet, purchase, distribution, operations, accounts, admin]) register(api);
+  for (const register of [core, support, activity, assist, assettools, site, transport, reports, carrier, fleet, purchase, distribution, operations, accounts, admin]) register(api);
 
   /* ---------------- معالجة الأخطاء ---------------- */
   api.use((_req, _res, next) => next(new HttpError(404, 'المسار غير موجود')));

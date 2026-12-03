@@ -10,9 +10,9 @@ export const auth = {
 export function supportReturn(clear = true) {
   try { const v = JSON.parse(localStorage.getItem('hj_admin_return') || 'null'); if (v && clear) localStorage.removeItem('hj_admin_return'); return v; } catch { return null; }
 }
-export function supportEnter(token, back) {
+export function supportEnter(token, back, target = '/') {
   try { localStorage.setItem('hj_admin_return', JSON.stringify({ token: auth.token, to: back })); } catch {}
-  auth.token = token; location.href = '/';
+  auth.token = token; location.href = target;
 }
 
 export class ApiError extends Error { constructor(status, msg, details) { super(msg); this.status = status; this.details = details; } }
