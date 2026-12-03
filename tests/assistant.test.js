@@ -1,4 +1,4 @@
-// «مساعد فيول آب»: فهم الأسئلة باللهجة السعودية، البيانات حسب الصلاحية، التحويل لموظف، وصندوق الدعم في الأدمن
+// «مساعد هجوم»: فهم الأسئلة باللهجة السعودية، البيانات حسب الصلاحية، التحويل لموظف، وصندوق الدعم في الأدمن
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -73,7 +73,7 @@ test('اختبار التسليم: رحلة متأخرة ← «وين الصهر
   assert.equal(ok(await call('GET', '/assist/unread', undefined, 'client')).n, 2, 'رد + تغيير حالة');
   const th3 = ok(await call('GET', `/assist/threads/${th0.id}`, undefined, 'client'));
   const ag = th3.messages.find((m) => m.sender === 'agent');
-  assert.equal(ag.body, 'تواصلنا مع الناقل، الصهريج بيوصل خلال ساعة.'); assert.equal(ag.author_name, 'إدارة فيول آب');
+  assert.equal(ag.body, 'تواصلنا مع الناقل، الصهريج بيوصل خلال ساعة.'); assert.equal(ag.author_name, 'إدارة هجوم');
   assert.equal(th3.ticket.status, 'waiting_customer');
   assert.ok(ok(await call('GET', '/notifications', undefined, 'client')).some((n) => n.title.includes(tno)));
   assert.equal(ok(await call('GET', '/assist/unread', undefined, 'client')).n, 0, 'قُرئت');
@@ -81,7 +81,7 @@ test('اختبار التسليم: رحلة متأخرة ← «وين الصهر
   const th4 = ok(await call('POST', `/assist/threads/${th0.id}/messages`, { text: 'تمام شكرًا، بنتظر' }, 'client'));
   assert.equal(th4.messages.at(-1).sender, 'user'); assert.equal(th4.ticket.status, 'in_progress');
   const after = ok(await call('GET', '/admin/tickets', undefined, 'admin')).rows.find((x) => x.no === tno);
-  assert.ok(after.first_response_at); assert.equal(after.assignee_name, 'إدارة فيول آب');
+  assert.ok(after.first_response_at); assert.equal(after.assignee_name, 'إدارة هجوم');
   ok(await call('POST', `/admin/tickets/${t.id}/update`, { status: 'closed' }, 'admin'));
   const k = ok(await call('GET', '/admin/tickets', undefined, 'admin')).kpis;
   assert.ok(k.avg_first_response_min != null && k.avg_resolution_min != null);

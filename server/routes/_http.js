@@ -22,12 +22,12 @@ export const cell = (v, t) => (v == null || v === '' ? '' : t === 'l' ? L(v) : t
 /** تصدير Excel فعلي من اليمين لليسار */
 export async function sendXlsx(res, name, sheets) {
   const { default: ExcelJS } = await import('exceljs');
-  const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+  const wb = new ExcelJS.Workbook(); wb.creator = 'هجوم';
   for (const sh of sheets) {
     const ws = wb.addWorksheet(sh.name.slice(0, 31), { views: [{ rightToLeft: true, state: 'frozen', ySplit: sh.note ? 3 : 1 }] });
     if (sh.note) { ws.addRow([sh.title]).font = { bold: true, size: 13 }; ws.addRow([sh.note]); }
     const hr = ws.addRow(sh.columns.map((c) => c[1]));
-    hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000098' } }; });
+    hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1240' } }; });
     for (const r of sh.rows) ws.addRow(sh.columns.map((c) => cell(r[c[0]], c[2])));
     if (sh.totals) { const tr = ws.addRow(sh.columns.map((c, i) => (i === 0 ? 'الإجمالي' : c[0] in sh.totals ? cell(sh.totals[c[0]], c[2]) : ''))); tr.font = { bold: true }; tr.eachCell((x) => { x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EAF8' } }; }); }
     sh.columns.forEach((c, i) => { const col = ws.getColumn(i + 1); col.width = Math.max(12, c[1].length + 4); if (c[2] === 'l') col.numFmt = '#,##0.###'; if (c[2] === 'sar') col.numFmt = '#,##0.00'; });

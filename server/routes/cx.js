@@ -58,10 +58,10 @@ export default function register(api) {
   // الاستيراد
   api.get('/cx/import/assets/template', ...CK, h(async (req, res) => {
     const { default: ExcelJS } = await import('exceljs');
-    const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+    const wb = new ExcelJS.Workbook(); wb.creator = 'هجوم';
     const ws = wb.addWorksheet('الأصول', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
     ws.columns = X.IMPORT_COLS.assets.map(([k, l]) => ({ header: l, key: k, width: k === 'name' ? 34 : k === 'site' ? 26 : 18 }));
-    const hr = ws.getRow(1); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000098' } }; });
+    const hr = ws.getRow(1); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1240' } }; });
     ws.getColumn(1).numFmt = '@'; ws.getColumn(6).numFmt = '@';
     const branches = q.all('SELECT name FROM branches WHERE company_id = ? ORDER BY name', req.ctx.companyId).map((b) => b.name);
     const sites = [...q.all('SELECT code FROM projects WHERE company_id = ? ORDER BY code', req.ctx.companyId).map((p) => p.code), ...q.all('SELECT s.name FROM sites s JOIN projects p ON p.id = s.project_id WHERE p.company_id = ?', req.ctx.companyId).map((x) => x.name)];
@@ -73,7 +73,7 @@ export default function register(api) {
       if (branches.length) ws.getCell(r, 4).dataValidation = { type: 'list', allowBlank: true, formulae: [`'القوائم'!$B$2:$B$${branches.length + 1}`] };
     }
     const ins = wb.addWorksheet('التعليمات', { views: [{ rightToLeft: true }] }); ins.getColumn(1).width = 110;
-    ['تعليمات رفع الأصول — فيول آب', `• الحد الأقصى ${X.IMPORT_MAX} أصل (صف بيانات) في الملف الواحد دون صف العناوين؛ قسّم الأعداد الأكبر إلى أكثر من ملف.`, '• الأعمدة الإلزامية: رقم الأصل، اسم الأصل، النوع. الفرع والمشروع أو الموقع والرقم التسلسلي اختيارية.', '• رقم الأصل فريد داخل الشركة: إذا أعدت رفع نفس الملف تظهر الأصول المسجلة «مكررة» ولا تُنشأ مرة ثانية.', '• النوع والفرع من ورقة «القوائم». المشروع أو الموقع: رمز المشروع أو اسم الموقع المسجل، أو نص الموقع إن لم يكن مسجلًا.', `• مثال صف: AST-0001 | لابتوب Dell Latitude 5440 | لابتوب | ${branches[0] || 'فرع الرياض'} | ${sites[0] || 'PRJ-101'} | DL5440-0001`, '• يصدر لكل أصل يُنشأ رمز QR تلقائيًا، وتُطبع الرموز دفعة واحدة PDF بعد الاعتماد.']
+    ['تعليمات رفع الأصول — هجوم', `• الحد الأقصى ${X.IMPORT_MAX} أصل (صف بيانات) في الملف الواحد دون صف العناوين؛ قسّم الأعداد الأكبر إلى أكثر من ملف.`, '• الأعمدة الإلزامية: رقم الأصل، اسم الأصل، النوع. الفرع والمشروع أو الموقع والرقم التسلسلي اختيارية.', '• رقم الأصل فريد داخل الشركة: إذا أعدت رفع نفس الملف تظهر الأصول المسجلة «مكررة» ولا تُنشأ مرة ثانية.', '• النوع والفرع من ورقة «القوائم». المشروع أو الموقع: رمز المشروع أو اسم الموقع المسجل، أو نص الموقع إن لم يكن مسجلًا.', `• مثال صف: AST-0001 | لابتوب Dell Latitude 5440 | لابتوب | ${branches[0] || 'فرع الرياض'} | ${sites[0] || 'PRJ-101'} | DL5440-0001`, '• يصدر لكل أصل يُنشأ رمز QR تلقائيًا، وتُطبع الرموز دفعة واحدة PDF بعد الاعتماد.']
       .forEach((t, i) => { const r = ins.addRow([t]); if (!i) r.font = { bold: true, size: 13 }; });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="fuelapp.xlsx"; filename*=UTF-8''${encodeURIComponent('نموذج رفع الأصول')}.xlsx`);

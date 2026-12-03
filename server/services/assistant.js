@@ -1,4 +1,4 @@
-// «مساعد فيول آب»: يفهم أسئلة العميل/الناقل (عربي فصيح ولهجة سعودية)، يقرأ البيانات المسموح بها فقط
+// «مساعد هجوم»: يفهم أسئلة العميل/الناقل (عربي فصيح ولهجة سعودية)، يقرأ البيانات المسموح بها فقط
 // حسب صلاحيات المستخدم ونطاقه، ويستند لمقالات المساعدة المعتمدة. لا يعدّل أي بيانات؛ يحيل للإجراء المعتمد
 // أو يفتح تذكرة. التذاكر تصل لصندوق الدعم في الأدمن، ورد الموظف يظهر في نفس المحادثة.
 import { q, uid, now, audit, HttpError, L, notifyUser } from '../db.js';
@@ -273,7 +273,7 @@ export function startThread(ctx, { context_type, context_id } = {}) {
   q.run('INSERT INTO chat_threads(id,company_id,user_id,membership_id,branch_id,context_type,context_id,context_label,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
     id, ctx.companyId, ctx.userId, ctx.membershipId, branch, label ? context_type : null, label ? context_id : null, label, t, t);
   const first = ctx.userName.split(' ').filter((w) => !/^(م\.|د\.|أ\.)$/.test(w))[0] || '';
-  addMsg(id, 'bot', label ? `هلا ${first}! أنا مساعد فيول آب. شايف إنك فاتح ${label} — وش تحتاج عنها؟` : `هلا ${first}! أنا مساعد فيول آب. أقدر أشيّك على طلباتك ورحلاتك${isClient(ctx) ? ' وأرصدة المعدات ورموز QR والشرائح' : ''} وملفات Excel، وأوصلك للتقارير، أو أحولك لموظف الدعم.`,
+  addMsg(id, 'bot', label ? `هلا ${first}! أنا مساعد هجوم. شايف إنك فاتح ${label} — وش تحتاج عنها؟` : `هلا ${first}! أنا مساعد هجوم. أقدر أشيّك على طلباتك ورحلاتك${isClient(ctx) ? ' وأرصدة المعدات ورموز QR والشرائح' : ''} وملفات Excel، وأوصلك للتقارير، أو أحولك لموظف الدعم.`,
     { suggestions: SUGGEST[label ? context_type : ctx.companyType] || SUGGEST.client }, { intent: 'greet' });
   return thread(ctx, id);
 }
@@ -388,13 +388,13 @@ export async function importErrorsFile(ctx, id) {
 /* صندوق الدعم في الأدمن                                                */
 /* ================================================================== */
 function inboxScope(ctx) {
-  if (ctx.companyType !== 'platform') throw new HttpError(403, 'صندوق الدعم لفريق فيول آب');
+  if (ctx.companyType !== 'platform') throw new HttpError(403, 'صندوق الدعم لفريق هجوم');
   if (ctx.can('platform.view')) return null; // الأدمن: كل الشركات
   if (ctx.can('platform.support')) { // موظف الدعم: الشركات المسموح له بها
     const acc = q.all("SELECT company_id FROM support_access WHERE user_id = ? AND status = 'active' AND (expires_at IS NULL OR expires_at > ?)", ctx.userId, now());
     return acc.some((a) => !a.company_id) ? null : acc.map((a) => a.company_id);
   }
-  throw new HttpError(403, 'صندوق الدعم لفريق فيول آب');
+  throw new HttpError(403, 'صندوق الدعم لفريق هجوم');
 }
 const TSEL = `SELECT t.*, c.name_ar company_name, c.type company_type, b.name branch_name, u.name user_name, u.email user_email, a.name assignee_name
   FROM support_tickets t JOIN companies c ON c.id = t.company_id LEFT JOIN branches b ON b.id = t.branch_id JOIN users u ON u.id = t.user_id LEFT JOIN users a ON a.id = t.assigned_to`;

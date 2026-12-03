@@ -29,7 +29,7 @@ export function Carriers() {
   const sel = (r.data || []).filter((c) => cmp.includes(c.id));
   return (
     <>
-      <Title sub="كل ناقل معتمد على فيول آب: مناطقه، وقوده، صهاريجه، أداؤه وتقييماته">دليل الناقلين</Title>
+      <Title sub="كل ناقل معتمد على هجوم: مناطقه، وقوده، صهاريجه، أداؤه وتقييماته">دليل الناقلين</Title>
       <div className="filters">
         <input className="input" placeholder="ابحث باسم الناقل" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <select className="input" value={f.loading_point_id} onChange={(e) => setF({ ...f, loading_point_id: e.target.value })}><option value="">كل نقاط التحميل</option>{lk?.loading_points.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
@@ -50,7 +50,7 @@ export function Carriers() {
             </div>
             <div className="row" style={{ gap: 4 }}>{c.loading.map((l) => <Chip key={l.id} tone="info">تحميل: {l.label}</Chip>)}{c.delivery.map((x) => <Chip key={x} tone="brand">تسليم: {x}</Chip>)}</div>
             <div className="small"><Fuel size={13} /> {c.products.map((p) => p.label).join('، ') || '—'} · <Truck size={13} /> صهاريج {c.capacities_l.map((x) => n(x)).join(' / ') || '—'} لتر ({c.active_vehicles})</div>
-            <div className="small"><Gauge size={13} /> {c.trips_done} رحلة منفذة عبر فيول آب · {c.on_time_pct == null ? 'لا توجد عينة التزام' : `${c.on_time_pct}% في الموعد (من ${c.sample})`}{c.avg_response_min != null && ` · يرد خلال ${c.avg_response_min} د`}</div>
+            <div className="small"><Gauge size={13} /> {c.trips_done} رحلة منفذة عبر هجوم · {c.on_time_pct == null ? 'لا توجد عينة التزام' : `${c.on_time_pct}% في الموعد (من ${c.sample})`}{c.avg_response_min != null && ` · يرد خلال ${c.avg_response_min} د`}</div>
             <div className="tiny muted">{feeText(c.fees)}</div>
             <div className="row"><label className="row small" style={{ cursor: 'pointer' }}><input type="checkbox" checked={cmp.includes(c.id)} onChange={() => toggle(c.id)} /> قارن</label><div className="grow" />
               <button className="btn sm" onClick={() => navigate('/carriers/' + c.id)}>الملف</button><button className="btn sm primary" onClick={() => navigate('/orders/new?carrier=' + c.id)}>اطلب نقلًا</button></div>
@@ -94,7 +94,7 @@ export function CarrierProfile({ id }) {
           <button className="btn" onClick={fav}><Star size={16} fill={c.favorite ? '#e0a92a' : 'none'} color={c.favorite ? '#c28a12' : undefined} /> {c.favorite ? 'من المفضلين' : 'أضف للمفضلين'}</button>
         </div></div></div>
       <div className="grid g4">
-        <Kpi icon={Truck} label="رحلات منفذة عبر فيول آب" value={c.trips_done} />
+        <Kpi icon={Truck} label="رحلات منفذة عبر هجوم" value={c.trips_done} />
         <Kpi icon={Clock} label="الالتزام بالموعد" value={c.on_time_pct == null ? 'بيانات غير كافية' : c.on_time_pct + '%'} foot={`من ${c.sample} رحلة ذات نافذة`} />
         <Kpi icon={Gauge} label="متوسط زمن الرد" value={c.avg_response_min == null ? '—' : c.avg_response_min} unit={c.avg_response_min == null ? '' : 'دقيقة'} foot={`من ${c.response_sample} رد`} />
         <Kpi icon={Container} label="الأسطول" value={c.active_vehicles} unit="صهريج" foot={`${c.drivers} سائق نشط`} />

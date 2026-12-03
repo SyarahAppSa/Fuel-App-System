@@ -79,7 +79,7 @@ export function setSim(deviceId, patch) {
 /** بيانات تجريبية: مزوّدون، أجهزة محاكاة، صهريج في رحلة نشطة، ومعدة لشركة ثانية */
 export function seedTracking() {
   if (q.get('SELECT 1 FROM tracking_providers LIMIT 1')) return;
-  for (const [key, name, adapter, note] of [['simulator', 'محاكاة فيول آب (تجريبي)', 'simulator', 'بيانات محاكاة للنسخة التجريبية'], ['traccar', 'Traccar (خادم تتبع مفتوح المصدر)', 'traccar', 'يدعم أغلب أجهزة السوق عبر إعادة توجيه المواقع'], ['flespi', 'Flespi / Teltonika', 'flespi', 'أجهزة Teltonika وغيرها عبر flespi stream'], ['generic', 'صيغة فيول آب العامة', 'generic', 'لأي مزوّد يرسل بصيغتنا']])
+  for (const [key, name, adapter, note] of [['simulator', 'محاكاة هجوم (تجريبي)', 'simulator', 'بيانات محاكاة للنسخة التجريبية'], ['traccar', 'Traccar (خادم تتبع مفتوح المصدر)', 'traccar', 'يدعم أغلب أجهزة السوق عبر إعادة توجيه المواقع'], ['flespi', 'Flespi / Teltonika', 'flespi', 'أجهزة Teltonika وغيرها عبر flespi stream'], ['generic', 'صيغة هجوم العامة', 'generic', 'لأي مزوّد يرسل بصيغتنا']])
     q.run('INSERT INTO tracking_providers(key,name,adapter,secret,note) VALUES (?,?,?,?,?)', key, name, adapter, crypto.randomBytes(24).toString('hex'), note);
   ensureLoadingFences();
   // موقع شركة الصفوة بلا إحداثيات في البيانات التجريبية

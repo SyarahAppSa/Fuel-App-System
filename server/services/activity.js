@@ -180,7 +180,7 @@ const SESSION_SELECT = `SELECT l.*, u.name user_name, u.email user_email, c.name
     ss.reason support_reason, (SELECT COUNT(*) FROM activity_log a WHERE a.login_id = l.id) actions
   FROM login_sessions l JOIN users u ON u.id = l.user_id LEFT JOIN companies c ON c.id = l.company_id LEFT JOIN branches b ON b.id = l.branch_id LEFT JOIN support_sessions ss ON ss.id = l.support_id`;
 const shapeSession = (s) => ({ ...s, user_agent: undefined, role_ar: ROLE_LABELS[s.role] || s.role, kind_ar: KIND_AR[s.kind] || s.kind, ...status(s),
-  is_support: !!s.support_id, who_ar: s.support_id ? `${s.user_name} (دعم فيول آب)` : s.user_name });
+  is_support: !!s.support_id, who_ar: s.support_id ? `${s.user_name} (دعم هجوم)` : s.user_name });
 
 export function sessions(ctx, f = {}) {
   const sc = scopeOf(ctx); const w = sessionWhere(sc, f);
@@ -205,7 +205,7 @@ function actionsOf(where, args = []) {
       FROM activity_log a LEFT JOIN users u ON u.id = a.user_id LEFT JOIN login_sessions l ON l.id = a.login_id LEFT JOIN branches b ON b.id = l.branch_id
       LEFT JOIN companies c ON c.id = a.company_id LEFT JOIN support_sessions ss ON ss.id = a.support_id
       WHERE ${w.join(' AND ') || '1=1'} ORDER BY a.at, a.id`, ...p).map((a) => ({ ...a, role_ar: ROLE_LABELS[a.role] || a.role, category_ar: CAT_AR[a.category] || a.category,
-    who_ar: a.support_id ? `${a.user_name} (دعم فيول آب)` : a.user_name, changes: JSON.parse(a.changes_json || '[]'), items: a.items_json ? JSON.parse(a.items_json) : null, changes_json: undefined, items_json: undefined }));
+    who_ar: a.support_id ? `${a.user_name} (دعم هجوم)` : a.user_name, changes: JSON.parse(a.changes_json || '[]'), items: a.items_json ? JSON.parse(a.items_json) : null, changes_json: undefined, items_json: undefined }));
 }
 
 export function actions(ctx, f = {}) {

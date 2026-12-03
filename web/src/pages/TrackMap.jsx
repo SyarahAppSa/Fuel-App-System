@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css';
 export const STATUS_COLOR = { active: '#079455', stale: '#98a2b3', pending: '#dc6803', off: '#d0d5dd' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function pin({ color = '#000098', label, moving, heading, selected }) {
+function pin({ color = '#0b1240', label, moving, heading, selected }) {
   const arrow = moving && heading != null ? `<i class="tm-arrow" style="transform:rotate(${heading}deg)"></i>` : '';
   return L.divIcon({ className: 'tm-pin-wrap', iconSize: [0, 0], html: `<div class="tm-pin${selected ? ' sel' : ''}" style="--c:${color}">${arrow}<span class="tm-dot"></span>${label ? `<b class="tm-lbl">${esc(label)}</b>` : ''}</div>` });
 }
@@ -30,8 +30,8 @@ export function TrackMap({ markers = [], paths = [], circles = [], height = 460,
   }, []);
   useEffect(() => {
     const g = layer.current; if (!g) return; g.clearLayers(); const b = [];
-    for (const c of circles) { L.circle([c.lat, c.lng], { radius: c.radius, color: c.color || '#000098', weight: 1.5, fillOpacity: 0.08, dashArray: c.dashed ? '4 4' : null }).bindTooltip(esc(c.label || ''), { direction: 'top' }).addTo(g); b.push([c.lat, c.lng]); }
-    for (const p of paths) { if (p.points.length < 2) continue; L.polyline(p.points, { color: p.color || '#000098', weight: p.weight || 4, opacity: 0.85, dashArray: p.dashed ? '6 8' : null }).addTo(g); b.push(...p.points); }
+    for (const c of circles) { L.circle([c.lat, c.lng], { radius: c.radius, color: c.color || '#0b1240', weight: 1.5, fillOpacity: 0.08, dashArray: c.dashed ? '4 4' : null }).bindTooltip(esc(c.label || ''), { direction: 'top' }).addTo(g); b.push([c.lat, c.lng]); }
+    for (const p of paths) { if (p.points.length < 2) continue; L.polyline(p.points, { color: p.color || '#0b1240', weight: p.weight || 4, opacity: 0.85, dashArray: p.dashed ? '6 8' : null }).addTo(g); b.push(...p.points); }
     for (const m of markers) {
       if (m.lat == null) continue;
       const mk = L.marker([m.lat, m.lng], { icon: pin(m), zIndexOffset: m.selected ? 1000 : 0 }).addTo(g);

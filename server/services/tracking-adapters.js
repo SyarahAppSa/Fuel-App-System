@@ -1,4 +1,4 @@
-// محوّلات مزوّدي التتبع: كل محوّل يحوّل رسالة المزوّد إلى الشكل الموحّد لفيول آب.
+// محوّلات مزوّدي التتبع: كل محوّل يحوّل رسالة المزوّد إلى الشكل الموحّد لهجوم.
 // الشكل الموحد: { serial, lat, lng, measured_at (ISO), speed_kmh, heading, accuracy_m, ignition, battery_pct, engine_hours, extra, msg_id }
 // إضافة مزوّد جديد = إضافة دالة هنا وتسجيله في جدول tracking_providers (لا تغيير في بقية النظام).
 
@@ -13,7 +13,7 @@ const list = (body) => (Array.isArray(body) ? body : Array.isArray(body?.points)
 const rest = (o, used) => { const x = {}; for (const [k, v] of Object.entries(o || {})) if (!used.includes(k)) x[k] = v; return Object.keys(x).length ? x : null; };
 
 export const ADAPTERS = {
-  /** الصيغة العامة لفيول آب (للمحاكاة ولأي مزوّد يرسل بصيغتنا) */
+  /** الصيغة العامة لهجوم (للمحاكاة ولأي مزوّد يرسل بصيغتنا) */
   generic: (body) => list(body).map((p) => ({
     serial: String(p.device_id ?? p.serial ?? p.imei ?? ''), lat: num(p.lat), lng: num(p.lng), measured_at: iso(p.measured_at ?? p.time ?? p.timestamp),
     speed_kmh: num(p.speed_kmh ?? p.speed), heading: num(p.heading ?? p.course), accuracy_m: num(p.accuracy_m ?? p.accuracy), ignition: bool(p.ignition),

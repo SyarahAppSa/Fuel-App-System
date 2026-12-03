@@ -1,4 +1,4 @@
-// طوابير العمل اليدوي لفريق فيول آب: كل بند بمهلة (SLA)، استلام البند باسم الموظف، ومؤشرات أداء لكل موظف
+// طوابير العمل اليدوي لفريق هجوم: كل بند بمهلة (SLA)، استلام البند باسم الموظف، ومؤشرات أداء لكل موظف
 import { q, now, audit, HttpError } from '../db.js';
 import { flag, setFlag } from './security.js';
 
@@ -53,7 +53,7 @@ export function claim(ctx, kind, refId, release) {
   audit(ctx, 'queue.claim', kind, refId); return { ok: true };
 }
 export function saveSla(ctx, b) {
-  if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير فيول آب');
+  if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير هجوم');
   const v = {}; for (const k of Object.keys(KINDS)) if (b[k] != null) { const h = Number(b[k]); if (!(h > 0 && h <= 720)) throw new HttpError(400, 'مهلة غير صالحة'); v[k] = h; }
   setFlag(ctx, 'queues.sla_hours', { ...flag('queues.sla_hours', {}), ...v }); return { ok: true, sla: slas() };
 }

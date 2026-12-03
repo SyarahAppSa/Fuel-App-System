@@ -58,7 +58,7 @@ export function costs(ctx, { from, to } = {}) {
     by_feature: Object.values(by).sort((a, b) => b.cost_usd - a.cost_usd), daily: Object.entries(days).sort().map(([day, usd]) => ({ day, usd })) };
 }
 export function setCap(ctx, usd) {
-  if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير فيول آب');
+  if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير هجوم');
   const v = Number(usd); if (!(v >= 0 && v <= 10000)) throw new HttpError(400, 'سقف غير صالح');
   setFlag(ctx, 'ai.daily_cap_usd', v); return { ok: true };
 }

@@ -54,9 +54,9 @@ const PRODUCT_IN = { 'ديزل': 'diesel', diesel: 'diesel', 'بنزين 91': 'g
 
 async function template(columns, sample, note) {
   const { default: ExcelJS } = await import('exceljs');
-  const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+  const wb = new ExcelJS.Workbook(); wb.creator = 'هجوم';
   const ws = wb.addWorksheet('البيانات', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
-  const hr = ws.addRow(columns.map((c) => c[0])); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000098' } }; });
+  const hr = ws.addRow(columns.map((c) => c[0])); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1240' } }; });
   for (const r of sample) ws.addRow(r);
   columns.forEach((c, i) => { ws.getColumn(i + 1).width = Math.max(16, c[0].length + 6); });
   const help = wb.addWorksheet('التعليمات', { views: [{ rightToLeft: true }] });
@@ -319,7 +319,7 @@ export async function invoiceHtml(ctx, id) {
       JOIN companies cl ON cl.id = i.client_id JOIN companies ca ON ca.id = i.carrier_id WHERE i.id = ?`, id);
   const allowed = i && ((i.client_id === ctx.companyId && ctx.inScope(i.project_id) && (ctx.can('finance.view') || ctx.can('order.view'))) || ctx.can('platform.finance'));
   if (!allowed) throw new HttpError(404, 'الفاتورة غير موجودة');
-  const seller = q.get("SELECT name_ar, vat_number, cr_number, city FROM companies WHERE type = 'platform' ORDER BY rowid LIMIT 1") || { name_ar: 'فيول آب' };
+  const seller = q.get("SELECT name_ar, vat_number, cr_number, city FROM companies WHERE type = 'platform' ORDER BY rowid LIMIT 1") || { name_ar: 'هجوم' };
   const sar = (h) => (h / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const tlv = zatcaTlv(seller.name_ar, seller.vat_number || '-', new Date(i.issued_at).toISOString(), sar(i.total_halalas).replace(/,/g, ''), sar(i.vat_halalas).replace(/,/g, ''));
   const { default: QR } = await import('qrcode');
@@ -328,10 +328,10 @@ export async function invoiceHtml(ctx, id) {
   const dt = (x) => new Date(x).toLocaleString('ar-SA-u-nu-latn-ca-gregory', { timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short' });
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة ضريبية ${esc(i.number)}</title>
 <style>@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-arabic-wght-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-latin-wght-normal.woff2) format('woff2')}body{font-family:'Readex Pro',system-ui,Tahoma,sans-serif;margin:0;background:#f3f4f9;color:#14163a}.page{max-width:820px;margin:24px auto;background:#fff;border-radius:14px;padding:32px;box-shadow:0 4px 24px rgba(0,0,40,.08)}
-h1{margin:0;font-size:22px;color:#000098}.muted{color:#6b6f8e;font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}.box{border:1px solid #e3e5f0;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.9}
-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}th{background:#000098;color:#fff;padding:9px;text-align:right}td{padding:9px;border-bottom:1px solid #eceef6}.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
-.tot td{font-weight:700}.grand td{font-size:16px;color:#000098;font-weight:800}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.qr svg{width:130px;height:130px}
-.bar{display:flex;gap:8px;justify-content:center;margin:16px}.bar button{padding:9px 18px;border-radius:9px;border:1px solid #000098;background:#000098;color:#fff;font:inherit;cursor:pointer}@media print{body{background:#fff}.page{box-shadow:none;margin:0}.bar{display:none}}</style></head>
+h1{margin:0;font-size:22px;color:#0b1240}.muted{color:#6b6f8e;font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}.box{border:1px solid #e3e5f0;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.9}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}th{background:#0b1240;color:#fff;padding:9px;text-align:right}td{padding:9px;border-bottom:1px solid #eceef6}.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.tot td{font-weight:700}.grand td{font-size:16px;color:#0b1240;font-weight:800}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.qr svg{width:130px;height:130px}
+.bar{display:flex;gap:8px;justify-content:center;margin:16px}.bar button{padding:9px 18px;border-radius:9px;border:1px solid #0b1240;background:#0b1240;color:#fff;font:inherit;cursor:pointer}@media print{body{background:#fff}.page{box-shadow:none;margin:0}.bar{display:none}}</style></head>
 <body><div class="bar"><button onclick="print()">طباعة / حفظ PDF</button></div><div class="page">
 <div class="head"><div><h1>فاتورة ضريبية</h1><div class="muted">Tax Invoice</div><div style="margin-top:10px;font-size:14px"><b>رقم الفاتورة:</b> <span class="num">${esc(i.number)}</span><br><b>تاريخ الإصدار:</b> ${dt(i.issued_at)}<br><b>تاريخ الاستحقاق:</b> ${i.due_at ? dt(i.due_at) : '—'}</div></div><div class="qr">${qr}</div></div>
 <div class="grid"><div class="box"><b>البائع</b><br>${esc(seller.name_ar)}<br>الرقم الضريبي: <span class="num">${esc(seller.vat_number || '—')}</span><br>السجل التجاري: <span class="num">${esc(seller.cr_number || '—')}</span><br>${esc(seller.city || '')}</div>

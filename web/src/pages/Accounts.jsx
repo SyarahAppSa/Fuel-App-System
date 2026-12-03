@@ -101,7 +101,7 @@ export function InviteAccept({ token }) {
   return (
     <div className="login-wrap" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <div className="card" style={{ padding: 24, width: '100%', maxWidth: 440 }}>
-        <h2 style={{ marginBottom: 6 }}>دعوة للانضمام إلى فيول آب</h2>
+        <h2 style={{ marginBottom: 6 }}>دعوة للانضمام إلى هجوم</h2>
         {r.error ? <Alert tone="bad">{r.error.message}</Alert> : !r.data ? <Spinner /> : <form className="stack" onSubmit={accept}>
           <div className="small">دعتك <b>{r.data.company_name}</b> بدور <Chip>{r.data.role_ar}</Chip> — {r.data.scope_ar}</div>
           <div className="tiny muted" style={{ direction: 'ltr', textAlign: 'right' }}>{r.data.email}</div>
@@ -135,7 +135,7 @@ export function WalletPage() {
   const auth = auths.find((a) => a.status === 'approved' && !a.expired);
   return (
     <>
-      <Title sub="رصيد الشركة وتوزيعه على الفروع، والحد الآجل المعتمد من فيول آب، وتفويض الحجز لدى أرامكو">المحفظة والدفع الآجل</Title>
+      <Title sub="رصيد الشركة وتوزيعه على الفروع، والحد الآجل المعتمد من هجوم، وتفويض الحجز لدى أرامكو">المحفظة والدفع الآجل</Title>
       <div className="grid g4 mb">
         <Kpi icon={WalletIcon} label="رصيد المحافظ" value={S(w.totals.balance_halalas)} unit="ر.س" />
         <Kpi icon={Clock} tone="warn" label="محجوز لطلبات مفتوحة" value={S(w.totals.reserved_halalas)} unit="ر.س" />
@@ -149,8 +149,8 @@ export function WalletPage() {
       <Wallets data={r.data} />
 
       <Card className="mt" title="الدفع الآجل" icon={<CreditCard size={17} color="var(--brand)" />} actions={c.status === 'active' && manage && !caps && <button className="btn sm" onClick={() => setCaps(Object.fromEntries(c.branches.map((b) => [b.branch_id, b.cap_halalas == null ? '' : b.cap_halalas / 100])))}><Pencil size={14} /> سقوف الفروع</button>}>
-        {c.status === 'none' ? <Alert tone="info">لا يوجد حد آجل لشركتك. تحدده مالية فيول آب بعد دراسة الطلب.</Alert> : <>
-          {c.status === 'suspended' && <Alert tone="bad">الحد الآجل موقوف من مالية فيول آب.</Alert>}
+        {c.status === 'none' ? <Alert tone="info">لا يوجد حد آجل لشركتك. تحدده مالية هجوم بعد دراسة الطلب.</Alert> : <>
+          {c.status === 'suspended' && <Alert tone="bad">الحد الآجل موقوف من مالية هجوم.</Alert>}
           <div className="funnel">{[['الحد المعتمد', c.limit_halalas], ['المستخدم (فواتير غير مسددة)', c.used_halalas], ['المحجوز لطلبات مفتوحة', c.reserved_halalas], ['المتاح', c.available_halalas], ['متأخر السداد', c.overdue_halalas]].map(([l, v]) => (
             <div key={l} className="funnel-step"><div className="tiny muted">{l}</div><b className="num" style={{ fontSize: 18, color: l === 'متأخر السداد' && v ? 'var(--bad)' : undefined }}>{S(v)}</b><span className="tiny muted">ر.س</span></div>))}</div>
           <div className="tiny muted mt">السداد خلال {c.terms_days} يومًا من الفاتورة · اعتمده {c.account?.approved_by_name} {c.account?.approved_at && dOnly(c.account.approved_at)}</div>
@@ -163,7 +163,7 @@ export function WalletPage() {
       </Card>
 
       <Card className="mt" title="تفويض الحجز لدى أرامكو" icon={<FileCheck2 size={17} color="var(--brand)" />} actions={can(me, 'team.manage') && <button className="btn sm" onClick={() => setModal('auth')}>تقديم تفويض</button>}>
-        {auth ? <Alert tone="good">تفويض ساري برقم عميل <b className="num">{auth.aramco_customer_no}</b> باسم {auth.authorized_name} حتى {auth.valid_until}{auth.branches ? ` · يشمل: ${auth.branches.split(',').map((b) => org?.branches.find((x) => x.id === b)?.name || b).join('، ')}` : ' · كل الفروع'}. طلباتك الآجلة بلا مستند يحجزها فريق عمليات فيول آب.</Alert>
+        {auth ? <Alert tone="good">تفويض ساري برقم عميل <b className="num">{auth.aramco_customer_no}</b> باسم {auth.authorized_name} حتى {auth.valid_until}{auth.branches ? ` · يشمل: ${auth.branches.split(',').map((b) => org?.branches.find((x) => x.id === b)?.name || b).join('، ')}` : ' · كل الفروع'}. طلباتك الآجلة بلا مستند يحجزها فريق عمليات هجوم.</Alert>
           : <Alert tone="warn">لا يوجد تفويض ساري: في الطلب الآجل بلا مستند، تحجز من حسابك لدى أرامكو ثم ترفع المرجع في صفحة الرحلة.</Alert>}
         {auths.length > 0 && <table className="t mt"><tbody>{auths.map((a) => <tr key={a.id}><td className="num">{a.aramco_customer_no}</td><td>{a.authorized_name}</td><td className="small">حتى {a.valid_until}</td><td><Chip tone={{ approved: a.expired ? 'warn' : 'good', pending: 'warn', rejected: 'bad', revoked: 'bad' }[a.status]}>{a.expired && a.status === 'approved' ? 'منتهٍ' : { approved: 'معتمد', pending: 'قيد المراجعة', rejected: 'مرفوض', revoked: 'ملغى' }[a.status]}</Chip>{a.review_note && <div className="tiny muted">{a.review_note}</div>}</td></tr>)}</tbody></table>}
         <div className="tiny muted mt">لا نطلب كلمة مرور بوابة أرامكو ولا رموز التحقق؛ تبقى لدى صاحب الحساب. التفويض خطاب رسمي يحدد المفوَّض والفروع والنقاط المشمولة، ويُراجع مع أرامكو قبل التفعيل.</div>
@@ -176,7 +176,7 @@ export function WalletPage() {
       {w.topups.length > 0 && <Card className="mt" flush title="طلبات الشحن"><table className="t"><tbody>{w.topups.map((t) => <tr key={t.id}><td className="num"><b>{t.number}</b></td><td className="num">{S(t.amount_halalas)} ر.س</td><td className="small">{t.bank_ref}</td><td className="small">{dt(t.created_at)}</td><td><Chip tone={{ pending: 'warn', approved: 'good', rejected: 'bad' }[t.status]}>{{ pending: 'بانتظار مطابقة التحويل', approved: 'أُضيف للمحفظة', rejected: 'مرفوض' }[t.status]}</Chip></td></tr>)}</tbody></table></Card>}
 
       {modal === 'topup' && <Modal title="شحن المحفظة الرئيسية" onClose={() => setModal(null)}><form className="stack" onSubmit={post('/wallet/topups', 'أُرسل طلب الشحن — يُضاف بعد مطابقة التحويل')}>
-        <Alert tone="info">حوّل المبلغ إلى حساب فيول آب البنكي ثم أدخل مرجع التحويل. تطابقه مالية فيول آب وتضيفه للمحفظة.</Alert>
+        <Alert tone="info">حوّل المبلغ إلى حساب هجوم البنكي ثم أدخل مرجع التحويل. تطابقه مالية هجوم وتضيفه للمحفظة.</Alert>
         <div className="grid g2"><Field label="المبلغ (ر.س)"><input name="amount_sar" type="number" step="0.01" className="input" required /></Field><Field label="مرجع التحويل البنكي"><input name="bank_ref" className="input" required /></Field></div>
         <button className="btn primary">إرسال</button></form></Modal>}
       {modal === 'allocate' && <Modal title="توزيع الرصيد على الفروع" onClose={() => setModal(null)}><form className="stack" onSubmit={post('/wallet/allocate', 'تم')}>
@@ -232,7 +232,7 @@ export function PaymentPicker({ projectId, total, value, onChange, hasDoc }) {
           <input type="radio" name="pay" checked={value === k} disabled={!okk} onChange={() => onChange(k)} /><I size={18} />
           <span className="grow"><b className="small">{l}</b><div className="tiny muted">{d}{!okk && k !== 'invoice' && ' — لا يكفي لهذا الطلب'}</div></span>
         </label>))}
-      {value === 'credit' && !hasDoc && <Alert tone="info">طلب آجل بلا مستند أرامكو: {o.credit.booking_by_ops ? 'يحجزه فريق عمليات فيول آب بتفويضك المعتمد، ثم يُرسل للناقل جاهزًا للتحميل.' : 'لا يوجد تفويض يغطي هذا الفرع، فتحجز من حسابك لدى أرامكو وترفع المرجع في صفحة الرحلة قبل التحميل.'}</Alert>}
+      {value === 'credit' && !hasDoc && <Alert tone="info">طلب آجل بلا مستند أرامكو: {o.credit.booking_by_ops ? 'يحجزه فريق عمليات هجوم بتفويضك المعتمد، ثم يُرسل للناقل جاهزًا للتحميل.' : 'لا يوجد تفويض يغطي هذا الفرع، فتحجز من حسابك لدى أرامكو وترفع المرجع في صفحة الرحلة قبل التحميل.'}</Alert>}
     </div>
   );
 }
@@ -247,7 +247,7 @@ export function BookingPanel({ trip, onDone }) {
   const save = async (e) => { e.preventDefault(); try { await api(`/orders/${trip.order_id}/aramco-booking`, { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast('سُجّل مرجع الحجز'); onDone(); } catch (err) { fail(err); } };
   return (
     <div className="mb"><Alert tone={st === 'booked' ? 'good' : 'warn'}>
-      <div className="row"><FileCheck2 size={16} /><b className="grow">حجز أرامكو: {{ booked: 'محجوز', pending_ops: 'بانتظار حجز فريق عمليات فيول آب', client_booking: 'مطلوب منك الحجز ورفع المرجع' }[st]}</b>
+      <div className="row"><FileCheck2 size={16} /><b className="grow">حجز أرامكو: {{ booked: 'محجوز', pending_ops: 'بانتظار حجز فريق عمليات هجوم', client_booking: 'مطلوب منك الحجز ورفع المرجع' }[st]}</b>
         {trip.aramco_booking_ref && <span className="num">المرجع {trip.aramco_booking_ref}</span>}</div>
       {trip.aramco_booking_note && <div className="small" style={{ marginTop: 4 }}>{trip.aramco_booking_note}</div>}
       {st !== 'booked' && <div className="small" style={{ marginTop: 4 }}>لا يبدأ السائق التوجه للتحميل قبل الحجز.</div>}
@@ -305,7 +305,7 @@ export function UnifiedReport() {
 }
 
 /* ================================================================== */
-/* إدارة فيول آب: المدفوعات والحدود والتفويضات وطابور حجوزات أرامكو        */
+/* إدارة هجوم: المدفوعات والحدود والتفويضات وطابور حجوزات أرامكو        */
 /* ================================================================== */
 export function AdminPayments() {
   const me = useMe();

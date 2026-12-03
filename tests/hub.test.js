@@ -60,7 +60,7 @@ test('١) التحقق بخطوتين: التفعيل، الدخول برمز ا
   fail(await call('POST', '/auth/2fa', { challenge: l3.challenge, code: c.recovery_codes[0] }), 401);
   assert.ok(q.get("SELECT 1 FROM login_attempts WHERE method = '2fa_recovery' AND result = 'success'"));
   tok.admin = t.token;
-  // الإلزام لموظفي فيول آب: من لم يفعّل يدخل بجلسة مقيدة بصفحة التفعيل فقط
+  // الإلزام لموظفي هجوم: من لم يفعّل يدخل بجلسة مقيدة بصفحة التفعيل فقط
   ok(await call('PUT', '/admin/security/policy', { require_platform: true }, 'admin'));
   const sp = ok(await call('POST', '/auth/login', { email: 'support1@fuelapp.demo', password: DEMO_PASSWORD })); assert.equal(sp.setup_2fa, true);
   const r403 = fail(await call('GET', '/admin/support-inbox/tickets', undefined, sp.token), 403); assert.equal(r403.details.code, '2fa_setup');
@@ -113,7 +113,7 @@ test('٣) القنوات: تفضيلات الموظف، رسالة واتساب/
   fail(await call('GET', '/public/action/deadbeef'), 404);
   // إعداد الإيميل: المفتاح يُحفظ مشفّرًا ويظهر مخفيًا
   fail(await call('PUT', '/admin/integrations/email', { api_key: 're_test_1234567890', from_email: 'x', enabled: true }, 'admin'), 400);
-  const ie = ok(await call('PUT', '/admin/integrations/email', { api_key: 're_test_1234567890', from_email: 'notify@fuelapp.sa', from_name: 'فيول آب' }, 'admin'));
+  const ie = ok(await call('PUT', '/admin/integrations/email', { api_key: 're_test_1234567890', from_email: 'notify@fuelapp.sa', from_name: 'هجوم' }, 'admin'));
   assert.equal(ie.fields.find((f) => f.key === 'api_key').value, '••••7890'); assert.ok(!q.get("SELECT config_enc FROM integrations WHERE key = 'email'").config_enc.includes('re_test'));
   fail(await call('PUT', '/admin/integrations/email', { api_key: 'x' }, 'client'), 403);
   // Webhook التحقق

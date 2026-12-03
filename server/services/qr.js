@@ -112,13 +112,13 @@ export async function labelsHtml(ctx, items, origin) {
 <style>@font-face{font-family:'Readex Pro';font-weight:160 700;src:url(/fonts/readex-pro-arabic-wght-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
 @font-face{font-family:'Readex Pro';font-weight:160 700;src:url(/fonts/readex-pro-latin-wght-normal.woff2) format('woff2')}
 *{box-sizing:border-box}body{font-family:'Readex Pro',Tahoma,sans-serif;margin:0;padding:12px;color:#0b1033}
-.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}.bar button{font:inherit;padding:8px 16px;border-radius:8px;border:0;background:#000098;color:#fff;cursor:pointer}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}.bar button{font:inherit;padding:8px 16px;border-radius:8px;border:0;background:#0b1240;color:#fff;cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,62mm);gap:6mm}
-.lbl{width:62mm;height:82mm;border:1.5px solid #000098;border-radius:3mm;padding:3mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;page-break-inside:avoid;break-inside:avoid}
-.co{font-weight:700;font-size:10pt;text-align:center;line-height:1.2}.kind{font-size:9pt;background:#000098;color:#fff;border-radius:99px;padding:1px 10px}
+.lbl{width:62mm;height:82mm;border:1.5px solid #0b1240;border-radius:3mm;padding:3mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;page-break-inside:avoid;break-inside:avoid}
+.co{font-weight:700;font-size:10pt;text-align:center;line-height:1.2}.kind{font-size:9pt;background:#0b1240;color:#fff;border-radius:99px;padding:1px 10px}
 .qr svg{width:44mm;height:44mm;display:block}.num{font-size:15pt;font-weight:800;letter-spacing:.5px;direction:ltr}.nm{font-size:8pt;color:#444;text-align:center}
 .foot{font-size:6.5pt;color:#777}@media print{.bar{display:none}body{padding:0}@page{margin:8mm}}</style></head><body>
-<div class="bar"><button onclick="print()">طباعة</button><span>${labels.length} ملصق — امسح الرمز بكاميرا الجوال لفتح السجل في فيول آب</span></div>
+<div class="bar"><button onclick="print()">طباعة</button><span>${labels.length} ملصق — امسح الرمز بكاميرا الجوال لفتح السجل في هجوم</span></div>
 <div class="grid">${labels.map((l) => `<div class="lbl" data-token="${l.token}"><div class="co">${esc(ctx.companyName)}</div><span class="kind">${l.kind_ar}</span>
-<div class="qr">${l.svg}</div><div class="num">${l.kind_ar} ${esc(l.code)}</div><div class="nm">${esc(l.name)}${l.site ? ' · ' + esc(l.site) : ''}</div><div class="foot">فيول آب | FUEL APP</div></div>`).join('')}</div></body></html>`;
+<div class="qr">${l.svg}</div><div class="num">${l.kind_ar} ${esc(l.code)}</div><div class="nm">${esc(l.name)}${l.site ? ' · ' + esc(l.site) : ''}</div><div class="foot">هجوم | HOJOOM</div></div>`).join('')}</div></body></html>`;
 }

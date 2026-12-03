@@ -146,9 +146,9 @@ test('فواتير الزكاة: الإجماليات، Excel، وفاتورة �
   const inv = r.rows[0];
   const h = await call('GET', `/invoices/${inv.id}/print`, undefined, 'client');
   assert.equal(h.status, 200); assert.match(h.body, /فاتورة ضريبية/); assert.match(h.body, /<svg/); assert.match(h.body, /310000000000003/);
-  const tlv = Buffer.from(zatcaTlv('فيول آب', '310000000000003', '2026-12-02T10:00:00.000Z', '1717.53', '224.03'), 'base64');
+  const tlv = Buffer.from(zatcaTlv('هجوم', '310000000000003', '2026-12-02T10:00:00.000Z', '1717.53', '224.03'), 'base64');
   const fields = []; for (let i = 0; i < tlv.length;) { const t = tlv[i], l = tlv[i + 1]; fields.push([t, tlv.slice(i + 2, i + 2 + l).toString('utf8')]); i += 2 + l; }
-  assert.deepEqual(fields, [[1, 'فيول آب'], [2, '310000000000003'], [3, '2026-12-02T10:00:00.000Z'], [4, '1717.53'], [5, '224.03']]);
+  assert.deepEqual(fields, [[1, 'هجوم'], [2, '310000000000003'], [3, '2026-12-02T10:00:00.000Z'], [4, '1717.53'], [5, '224.03']]);
   assert.equal((await call('GET', `/invoices/${inv.id}/print`, undefined, 'other')).status, 404, 'عميل آخر');
   assert.equal((await call('GET', '/invoices', undefined, 'car1')).status, 403);
 });

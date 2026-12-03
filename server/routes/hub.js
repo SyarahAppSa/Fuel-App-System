@@ -55,8 +55,8 @@ export default function register(api) {
   api.get('/admin/revenue', [requireAuth, requireCap('platform.finance')], h(async (req, res) => {
     const r = G.revenue(req.ctx, req.query);
     if (req.query.format !== 'xlsx') return r;
-    await sendXlsx(res, `إيرادات فيول آب ${r.range.from} - ${r.range.to}`, [
-      { name: 'الفواتير', title: 'إيرادات فيول آب', note: `الفترة ${r.range.from} ← ${r.range.to} | رسوم المنصة ${r.kpis.fee_halalas / 100} ر.س | النقل ${r.kpis.gmv_halalas / 100} ر.س`,
+    await sendXlsx(res, `إيرادات هجوم ${r.range.from} - ${r.range.to}`, [
+      { name: 'الفواتير', title: 'إيرادات هجوم', note: `الفترة ${r.range.from} ← ${r.range.to} | رسوم المنصة ${r.kpis.fee_halalas / 100} ر.س | النقل ${r.kpis.gmv_halalas / 100} ر.س`,
         columns: [['number', 'الفاتورة'], ['issued_at', 'الإصدار', 'dt'], ['client_name', 'العميل'], ['carrier_name', 'الناقل'], ['transport_halalas', 'أجرة النقل', 'sar'], ['platform_fee_halalas', 'رسوم المنصة', 'sar'], ['discount_halalas', 'الخصم', 'sar'], ['vat_halalas', 'الضريبة', 'sar'], ['total_halalas', 'الإجمالي', 'sar'], ['paid_halalas', 'المدفوع', 'sar'], ['status', 'الحالة'], ['pm', 'طريقة الدفع']], rows: r.rows },
       { name: 'حسب العميل', columns: [['label', 'العميل'], ['n', 'الفواتير'], ['gmv', 'النقل', 'sar'], ['fee', 'رسوم المنصة', 'sar']], rows: r.by_client },
       { name: 'يومي', columns: [['day', 'اليوم'], ['n', 'الفواتير'], ['gmv', 'النقل', 'sar'], ['fee', 'رسوم المنصة', 'sar']], rows: r.daily },

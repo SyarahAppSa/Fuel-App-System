@@ -41,7 +41,7 @@ export default function register(api) {
   api.get('/demo-accounts', h(() => !openDemo() ? [] : q.all(`SELECT u.email, u.name, m.role, c.name_ar company, c.type FROM memberships m JOIN users u ON u.id = m.user_id JOIN companies c ON c.id = m.company_id
       WHERE c.is_demo = 1 ORDER BY c.type, c.name_ar, m.role`).map((r) => ({ ...r, role_ar: ROLE_LABELS[r.role] }))));
 
-  // تسجيل شركة نقل جديدة (تبقى بانتظار اعتماد إدارة فيول آب)
+  // تسجيل شركة نقل جديدة (تبقى بانتظار اعتماد إدارة هجوم)
   api.post('/public/register', h((req) => {
     const b = req.body || {};
     const email = String(b.email || '').toLowerCase().trim();

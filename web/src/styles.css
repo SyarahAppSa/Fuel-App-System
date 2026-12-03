@@ -1,15 +1,15 @@
 :root {
-  --ink: #0b0b5e; --ink-2: #16168a; --ink-3: #3a3fae;
-  --bg: #f3f4fb; --surface: #ffffff; --surface-2: #faf9fe; --line: #e7e8f5; --line-2: #d3d6ee;
-  --text: #151633; --text-2: #484a6b; --muted: #84879f;
-  --brand: #1a1db5; --brand-2: #000098; --brand-soft: #e8e9fb; --brand-softer: #f4f5fd; --accent: #c00000;
-  --gold: #e0a92a; --gold-2: #b98516;
+  --ink: #0b1240; --ink-2: #1a2366; --ink-3: #3b4590;
+  --bg: #f5f5fa; --surface: #ffffff; --surface-2: #fbfaff; --line: #e8e8f2; --line-2: #d4d6e8;
+  --text: #12142e; --text-2: #474a68; --muted: #85879e;
+  --brand: #d4410d; --brand-2: #0b1240; --brand-soft: #fde9e0; --brand-softer: #fff5f0; --accent: #ff5a1f;
+  --gold: #ffa21a; --gold-2: #d97f06;
   --data: #2a40c8; --data-soft: #e6e9fb;
   --good: #15803d; --good-soft: #e7f6ec; --warn: #b45309; --warn-soft: #fef3e2; --bad: #c0264b; --bad-soft: #fdecf0; --info: #2a63c8; --info-soft: #e9f0fc;
-  --g0: #05073f; --g1: #05096e; --g2: #2236c2; --g3: #3d5ae0; --hero-mid: #000098;
-  --bar-a: #000098; --bar-b: #2a3fc9; --card-a: #05096e; --card-b: #1a1db5; --card-c: #3d5ae0;
-  --bal-a: #2236c2; --bal-b: #0d14a0; --bal-c: #05096e; --bub-ink: var(--brand);
-  --tint: 10,12,90; --bg-rgb: 243,244,251; --on-dark-soft: #dfe3fb;
+  --g0: #070b2e; --g1: #0b1240; --g2: #2a2a7a; --g3: #ff5a1f; --hero-mid: #0b1240;
+  --bar-a: #0b1240; --bar-b: #e44a12; --card-a: #0b1240; --card-b: #1c2470; --card-c: #e44a12;
+  --bal-a: #1c2470; --bal-b: #0f1650; --bal-c: #0b1240; --bub-ink: var(--brand);
+  --tint: 11,18,64; --bg-rgb: 245,245,250; --on-dark-soft: #e3e5f7;
   --radius: 18px; --shadow: 0 1px 2px rgba(var(--tint),.04), 0 6px 24px rgba(var(--tint),.05);
   font-family: 'Readex Pro Variable', 'Readex Pro', system-ui, Tahoma, sans-serif;
   color: var(--text); background: var(--bg);
@@ -339,15 +339,15 @@ dd.num { display: block; direction: ltr; text-align: right; }
 /* دمج 1) الملكي الذهبي: كحلي الشعار يتدرج إلى برونزي ذهبي */
 :root[data-palette="royalgold"] {
   --accent: #c00000; --data: #2a40c8; --data-soft: #e6e9fb;
-  --g0: #05073f; --g1: #05096e; --g2: #2236c2; --g3: #c9a227; --hero-mid: #000098;
-  --bar-a: #000098; --bar-b: #9a7a1c; --card-a: #05096e; --card-b: #1a1db5; --card-c: #a8861f;
+  --g0: #05073f; --g1: #05096e; --g2: #2236c2; --g3: #c9a227; --hero-mid: #0b1240;
+  --bar-a: #0b1240; --bar-b: #9a7a1c; --card-a: #05096e; --card-b: #1a1db5; --card-c: #a8861f;
   --bal-a: #1a1db5; --bal-b: #0d14a0; --bal-c: #6b5212; --bub-ink: #8a6a10;
 }
 /* دمج 2) ألوان الشعار: كحلي يتدرج إلى الأحمر */
 :root[data-palette="logo"] {
   --accent: #c00000; --data: #1a1db5; --data-soft: #e6e9fb;
   --g0: #05073f; --g1: #05096e; --g2: #3a1a8c; --g3: #c00000; --hero-mid: #2b0f6b;
-  --bar-a: #000098; --bar-b: #c00000; --card-a: #05096e; --card-b: #2b1592; --card-c: #b0102a;
+  --bar-a: #0b1240; --bar-b: #c00000; --card-a: #05096e; --card-b: #2b1592; --card-c: #b0102a;
   --bal-a: #b0102a; --bal-b: #3a1a8c; --bal-c: #05096e; --bub-ink: #c00000;
 }
 /* دمج 3) البترولي الزمردي: أزرق بترولي يتدرج إلى أخضر */
@@ -540,7 +540,7 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
   .side.collapsed .logo { flex-direction: row; padding: 18px 18px 12px; } .side.collapsed .me { display: block; }
 }
 
-/* ---------- مساعد فيول آب ---------- */
+/* ---------- مساعد هجوم ---------- */
 .as-fab { position: fixed; bottom: 22px; inset-inline-end: 22px; z-index: 70; display: flex; align-items: center; gap: 8px; padding: 13px 18px; border-radius: 999px; border: 0; cursor: pointer;
   background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 10px 28px rgba(0,0,152,.35); }
 .as-fab:hover { transform: translateY(-1px); }
@@ -791,7 +791,7 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 @media (max-width: 640px) { .fn-step { grid-template-columns: 1fr; } }
 /* ===== ادعُ شركة واكسب ===== */
 .ref-page { display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin: 0 auto; }
-.ref-hero { border-radius: 26px; padding: 26px 22px; text-align: center; color: #fff; background: linear-gradient(135deg, #000098 0%, #3b2bd6 45%, #c026d3 100%); box-shadow: 0 18px 40px -18px rgba(60, 20, 200, .6); }
+.ref-hero { border-radius: 26px; padding: 26px 22px; text-align: center; color: #fff; background: linear-gradient(135deg, #0b1240 0%, #3b2bd6 45%, #c026d3 100%); box-shadow: 0 18px 40px -18px rgba(60, 20, 200, .6); }
 .ref-gift { font-size: 40px; line-height: 1; } .ref-kicker { margin-top: 8px; opacity: .9; font-size: 15px; }
 .ref-hero h2 { margin: 10px 0 8px; font-size: 30px; line-height: 1.5; font-weight: 800; } .ref-hero p { margin: 0; opacity: .9; font-size: 14px; line-height: 1.9; }
 .ref-link { display: flex; flex-direction: column; gap: 12px; }
@@ -806,3 +806,18 @@ table.cal .today { background: var(--brand-softer, var(--surface-2)); }
 .ref-how-row > span { width: 44px; height: 44px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: var(--brand-soft); }
 .ref-page > .card { padding: 16px 18px; }
 .ref-page a.btn.block { display: flex; align-items: center; justify-content: center; min-height: 52px; font-size: 17px; }
+
+/* لوحة «الملكي الكحلي» السابقة (اختيارية بعد التحول لهوية هجوم) */
+:root[data-palette="royal"] {
+  --ink: #0b0b5e; --ink-2: #16168a; --ink-3: #3a3fae;
+  --bg: #f3f4fb; --surface: #ffffff; --surface-2: #faf9fe; --line: #e7e8f5; --line-2: #d3d6ee;
+  --text: #151633; --text-2: #484a6b; --muted: #84879f;
+  --brand: #1a1db5; --brand-2: #0b1240; --brand-soft: #e8e9fb; --brand-softer: #f4f5fd; --accent: #c00000;
+  --gold: #e0a92a; --gold-2: #b98516;
+  --data: #2a40c8; --data-soft: #e6e9fb;
+  --good: #15803d; --good-soft: #e7f6ec; --warn: #b45309; --warn-soft: #fef3e2; --bad: #c0264b; --bad-soft: #fdecf0; --info: #2a63c8; --info-soft: #e9f0fc;
+  --g0: #05073f; --g1: #05096e; --g2: #2236c2; --g3: #3d5ae0; --hero-mid: #0b1240;
+  --bar-a: #0b1240; --bar-b: #2a3fc9; --card-a: #05096e; --card-b: #1a1db5; --card-c: #3d5ae0;
+  --bal-a: #2236c2; --bal-b: #0d14a0; --bal-c: #05096e; --bub-ink: var(--brand);
+  --tint: 10,12,90; --bg-rgb: 243,244,251; --on-dark-soft: #dfe3fb;
+}

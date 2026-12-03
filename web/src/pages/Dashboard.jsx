@@ -45,7 +45,7 @@ function Plan() {
   return (
     <div className="card plan-card">
       <div className="pc-top"><Crown size={18} /><b>الاشتراك</b><span className="pc-tag">تشغيل تجريبي</span></div>
-      <div className="pc-name">باقة فيول آب للشركات</div>
+      <div className="pc-name">باقة هجوم للشركات</div>
       <div className="pc-sub">لوحة إدارة الوقود · سوق النقل · شرائح NFC</div>
       <div className="pc-bar"><i style={{ width: pct + '%' }} /></div>
       <div className="pc-row"><span>التجديد <b className="num">30/12/2026</b></span><span><b className="num">{days}</b> يومًا متبقيًا</span></div>

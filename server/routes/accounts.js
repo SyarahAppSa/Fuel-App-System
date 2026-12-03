@@ -32,7 +32,7 @@ export default function register(api) {
 
   // المحفظة والآجل (العميل)
   api.get('/wallet', ...C, requireCap('wallet.manage', 'finance.view', 'order.create'), h((req) => ({ wallet: Pay.walletView(req.ctx), credit: Pay.creditView(req.ctx), authorizations: Pay.authorizations(req.ctx.companyId) })));
-  // شحن المحفظة: حسابات فيول آب البنكية + طلب الشحن بمرجع التحويل والإيصال
+  // شحن المحفظة: حسابات هجوم البنكية + طلب الشحن بمرجع التحويل والإيصال
   api.get('/wallet/bank-accounts', ...C, requireCap('wallet.manage', 'finance.view'), h(() => Pay.bankAccounts().map(({ id, bank_name, beneficiary, iban, iban_fmt, account_no, swift, demo, note }) => ({ id, bank_name, beneficiary, iban, iban_fmt, account_no, swift, demo, note: demo ? 'حساب تجريبي — للعرض فقط' : null }))));
   api.get('/wallet/topups', ...C, requireCap('wallet.manage', 'finance.view'), h((req) => Pay.myTopups(req.ctx)));
   api.post('/wallet/topups', ...C, requireCap('wallet.manage'), upload.single('receipt'), h((req) => Pay.requestTopup(req.ctx, req.body, saveReceipt(req.file))));
@@ -68,7 +68,7 @@ export default function register(api) {
     return sendXlsx(res, 'fuelapp-unified', sheets);
   }));
 
-  // إدارة فيول آب: الحد الآجل، الشحن، التفويضات، وطابور حجوزات أرامكو
+  // إدارة هجوم: الحد الآجل، الشحن، التفويضات، وطابور حجوزات أرامكو
   api.get('/admin/payments', requireAuth, requireCap('platform.view'), h((req) => ({
     topups: Pay.pendingTopups(), credit: Pay.creditAccounts(req.ctx), authorizations: Pay.authorizations(null), bookings: Pay.bookingQueue(req.query.status || 'pending_ops'),
   })));

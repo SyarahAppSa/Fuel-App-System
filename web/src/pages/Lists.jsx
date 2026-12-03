@@ -65,7 +65,7 @@ function ImportModal({ kind, onClose, onDone }) {
     <Modal title={kind === 'drivers' ? 'رفع ملف السائقين' : 'رفع ملف المركبات'} wide onClose={onClose}>
       {done ? <div className="stack">
         <Alert tone="good">أُضيف <b>{kind === 'drivers' ? done.created.length : done.created}</b> {kind === 'drivers' ? 'سائق' : 'مركبة'}. تُخطي {done.duplicate} مسجل مسبقًا و{done.error} صف به خطأ.</Alert>
-        {kind === 'drivers' && done.created.length > 0 && <><div className="small">أكواد التفعيل: يدخل كل سائق تطبيق فيول آب بجواله وكوده.</div>
+        {kind === 'drivers' && done.created.length > 0 && <><div className="small">أكواد التفعيل: يدخل كل سائق تطبيق هجوم بجواله وكوده.</div>
           <div className="tscroll" style={{ maxHeight: 300 }}><table className="t"><thead><tr><th>السائق</th><th>الجوال</th><th>كود التفعيل</th></tr></thead><tbody>{done.created.map((d) => <tr key={d.id}><td>{d.name}</td><td className="num">{d.phone}</td><td className="num"><b>{d.activation_code}</b></td></tr>)}</tbody></table></div>
           <button className="btn" onClick={() => { navigator.clipboard?.writeText(done.created.map((d) => `${d.name}\t${d.phone}\t${d.activation_code}`).join('\n')); toast('نُسخت الأكواد'); }}><Copy size={14} /> نسخ الأكواد</button></>}
         <button className="btn primary" onClick={onClose}>تم</button></div>
@@ -124,7 +124,7 @@ export function DriversList() {
           <IconBtn title="حذف" onClick={() => confirm(`حذف ${d.name}؟`) && act(`/carrier/drivers/${d.id}`, undefined, 'حُذف السائق', 'DELETE')}><Trash2 size={16} color="var(--bad)" /></IconBtn></>)} />}
       {modal?.type === 'import' && <ImportModal kind="drivers" onClose={() => setModal(null)} onDone={r.reload} />}
       {modal?.type === 'edit' && <Modal title={modal.d ? `تعديل ${modal.d.name}` : 'إضافة سائق'} onClose={() => setModal(null)}><form className="stack" onSubmit={async (e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target));
-          try { const x = await api(modal.d ? `/carrier/drivers/${modal.d.id}` : '/carrier/drivers', { method: modal.d ? 'PUT' : 'POST', body: b }); setModal(null); r.reload(); toast('تم الحفظ'); if (x.activation_code) alert(`كود تفعيل السائق: ${x.activation_code}\nيدخل به تطبيق فيول آب مع رقم جواله.`); } catch (err) { fail(err); } }}>
+          try { const x = await api(modal.d ? `/carrier/drivers/${modal.d.id}` : '/carrier/drivers', { method: modal.d ? 'PUT' : 'POST', body: b }); setModal(null); r.reload(); toast('تم الحفظ'); if (x.activation_code) alert(`كود تفعيل السائق: ${x.activation_code}\nيدخل به تطبيق هجوم مع رقم جواله.`); } catch (err) { fail(err); } }}>
         <div className="grid g2"><Field label="اسم السائق"><input name="name" className="input" required defaultValue={modal.d?.name} /></Field><Field label="رقم الجوال"><input name="phone" className="input" required defaultValue={modal.d?.phone} placeholder="05XXXXXXXX" /></Field>
           <Field label="رقم الهوية"><input name="national_id" className="input" defaultValue={modal.d?.national_id || ''} /></Field><Field label="رقم الرخصة"><input name="license_no" className="input" defaultValue={modal.d?.license_no || ''} /></Field>
           <Field label="انتهاء الرخصة"><input name="license_expiry" type="date" className="input" defaultValue={modal.d?.license_expiry || ''} /></Field><Field label="الرقم الداخلي"><input name="internal_no" className="input" defaultValue={modal.d?.internal_no || ''} /></Field></div>

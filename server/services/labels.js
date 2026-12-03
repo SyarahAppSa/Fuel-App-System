@@ -42,7 +42,7 @@ function drawQr(doc, text, x, y, size) {
 function drawLabel(doc, L, x, y, company) {
   const { w, h } = LABEL;
   doc.save().roundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 6).lineWidth(0.4).strokeColor('#c8ccd6').stroke().restore();
-  doc.fillColor('#000098'); rtlLine(doc, company, x + w / 2, y + 4.5, w - 14, BOLD, 6.2);
+  doc.fillColor('#0b1240'); rtlLine(doc, company, x + w / 2, y + 4.5, w - 14, BOLD, 6.2);
   const qs = 23 * MM; drawQr(doc, L.url, x + (w - qs) / 2, y + 13, qs);
   doc.fillColor('#101828'); rtlLine(doc, L.name, x + w / 2, y + 13 + qs + 2.5, w - 10, BOLD, 8.2);
   doc.fillColor('#101828'); rtlLine(doc, L.code + (L.sub ? `  ·  ${L.sub}` : ''), x + w / 2, y + 13 + qs + 12.5, w - 10, REG, 7.4);

@@ -23,8 +23,8 @@ export async function seedDemo({ history = true } = {}) {
   const member = (userId, companyId, role, extra = {}) => { const id = uid('mem_'); q.run('INSERT INTO memberships(id,user_id,company_id,role,scope_project_id,scope_site_id) VALUES (?,?,?,?,?,?)', id, userId, companyId, role, extra.project || null, extra.site || null); return id; };
 
   // ---- المنصة ----
-  company('co_fuelapp', 'platform', 'فيول آب', 'Fuel App', 'الرياض', 'approved', { commission_pct: 3 });
-  member(user('admin@fuelapp.demo', 'إدارة فيول آب'), 'co_fuelapp', 'platform_admin');
+  company('co_fuelapp', 'platform', 'هجوم', 'Hojoom', 'الرياض', 'approved', { commission_pct: 3 });
+  member(user('admin@fuelapp.demo', 'إدارة هجوم'), 'co_fuelapp', 'platform_admin');
 
   // ---- نقاط التحميل (أسماء تجريبية) ----
   const LP = [['lp_ryd', 'RBP', 'محطة توزيع الرياض', 'الرياض', 24.58, 46.84], ['lp_dmm', 'DBP', 'محطة توزيع الدمام', 'الدمام', 26.39, 50.10],
@@ -145,7 +145,7 @@ export async function seedDemo({ history = true } = {}) {
 
   // حسابات المنصة الإضافية والمورد
   member(user('reviewer@fuelapp.demo', 'مراجع المنصة'), 'co_fuelapp', 'platform_reviewer');
-  member(user('ops@fuelapp.demo', 'عمليات فيول آب', '0590000001'), 'co_fuelapp', 'platform_ops');
+  member(user('ops@fuelapp.demo', 'عمليات هجوم', '0590000001'), 'co_fuelapp', 'platform_ops');
   member(user('support1@fuelapp.demo', 'سارة القحطاني', '0590000002'), 'co_fuelapp', 'platform_support');
   company('co_sup1', 'supplier', 'شركة إمداد الطاقة (تجريبي)', 'Imdad Energy (Demo)', 'الرياض');
   member(user('supplier1@fuelapp.demo', 'وليد السهلي'), 'co_sup1', 'supplier_admin');
@@ -171,7 +171,7 @@ async function seedHistory({ ctx, admin, supervisor }) {
   const day = (offset) => new Date(Date.now() + offset * 864e5 + 3 * 3600e3).toISOString().slice(0, 10);
 
   // رصيد افتتاحي لخزان الملقا
-  inv.openingBalance(admin, 'tnk_2', { liters: 12000, cost_per_liter: 1.66, note: 'رصيد افتتاحي عند بدء التشغيل على فيول آب' });
+  inv.openingBalance(admin, 'tnk_2', { liters: 12000, cost_per_liter: 1.66, note: 'رصيد افتتاحي عند بدء التشغيل على هجوم' });
 
   // مستند أرامكو نموذجي للخرج + اعتماد
   const pdf = sampleAramcoPdf({ docNumber: 'SA-FLA-2026-118734', lpCode: 'RBP', lpName: 'Riyadh Distribution Plant', liters: 60000, issue: day(-16), valid: day(30) });
@@ -518,7 +518,7 @@ function seedAccounts() {
     q.run("INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note,created_by,created_at) VALUES (?,'co_cli1',?,'allocate',?,'branch',?,?,?,?)", uid('wl_'), br, sarAmt * 100, br, 'توزيع من الرئيسية', cadmin, ago(d)); };
   move('br_1', 'فرع الرياض', 80000, 24); move('br_2', 'فرع شمال الرياض', 40000, 24);
   q.run("INSERT OR IGNORE INTO counters(name,value) VALUES ('topup', 2)");
-  // الدفع الآجل: حد معتمد من مالية فيول آب وسقوف الفروع
+  // الدفع الآجل: حد معتمد من مالية هجوم وسقوف الفروع
   q.run("INSERT INTO credit_accounts(company_id,limit_halalas,terms_days,status,approved_by,approved_at,note) VALUES ('co_cli1',?,45,'active',?,?,'حد مبدئي بعد دراسة القوائم المالية')", 500000 * 100, admin, ago(30));
   q.run("INSERT INTO credit_branch_caps(company_id,branch_id,cap_halalas) VALUES ('co_cli1','br_1',?), ('co_cli1','br_2',?)", 300000 * 100, 150000 * 100);
   // أكواد تفعيل السائقين، ورقم ضريبي تجريبي للمنصة لفواتير الزكاة

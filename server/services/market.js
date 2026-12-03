@@ -14,7 +14,7 @@ function availabilityOn(carrierId, product, perTripMl, n, date, ws, we) {
   return { ok: vs.length >= n && ds.length >= n, vehicles: vs, drivers: ds };
 }
 
-/** أداء الناقل عبر فيول آب: الرحلات المنفذة ونسبة الالتزام بالموعد وحجم العينة */
+/** أداء الناقل عبر هجوم: الرحلات المنفذة ونسبة الالتزام بالموعد وحجم العينة */
 export function performance(carrierId) {
   const done = q.all(`SELECT delivered_at, window_end FROM trips WHERE carrier_id = ? AND accepted_at IS NOT NULL AND status IN ('delivered','under_review','closed')`, carrierId);
   const withWin = done.filter((t) => t.window_end && t.delivered_at);

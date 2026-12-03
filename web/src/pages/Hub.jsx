@@ -40,7 +40,7 @@ export function SecurityPage({ forced }) {
   return (
     <div style={forced ? { maxWidth: 680, margin: '24px auto', padding: 16 } : null}>
       <Title sub="رمز من تطبيق المصادقة مع كل دخول — يحمي الحساب حتى لو انسرقت كلمة المرور">أمان حسابي</Title>
-      {forced && <Alert tone="warn">سياسة فيول آب تُلزم دورك ({me.role_ar}) بالتحقق بخطوتين. فعّله لمتابعة استخدام المنصة.</Alert>}
+      {forced && <Alert tone="warn">سياسة هجوم تُلزم دورك ({me.role_ar}) بالتحقق بخطوتين. فعّله لمتابعة استخدام المنصة.</Alert>}
       {codes && <Card title="رموز الاسترداد — احفظها الآن" icon={ic(KeyRound)}><Alert tone="warn">تظهر مرة واحدة فقط. كل رمز يُستخدم مرة واحدة عند فقد الجوال.</Alert><div className="cx-codes" data-recovery>{codes.map((c) => <span key={c} className="num">{c}</span>)}</div><div className="row mt"><button className="btn" onClick={() => { navigator.clipboard?.writeText(codes.join('\n')); toast('نُسخت'); }}><Copy size={14} /> نسخ</button>{forced && <button className="btn primary" onClick={() => location.assign('/')}>متابعة إلى المنصة</button>}</div></Card>}
       <Card title="التحقق بخطوتين" icon={ic(ShieldCheck)}>
         {s.data.enabled ? <div className="stack"><div className="row"><Chip tone="good">مفعّل</Chip><span className="small muted">منذ {dt(s.data.enabled_at)} · رموز الاسترداد المتبقية: {s.data.recovery_remaining} من 10</span></div>
@@ -85,7 +85,7 @@ export function ActionLinkPage({ token }) {
   const act = async (decision) => { if (decision !== 'approve' && !comment.trim()) return toast(decision === 'reject' ? 'اكتب سبب الرفض' : 'اكتب المطلوب استكماله', 'bad'); setBusy(true); try { setDone(await api('/public/action/' + token, { method: 'POST', body: { decision, comment } })); } catch (e) { fail(e); } finally { setBusy(false); } };
   return (
     <div className="public-wrap"><div className="card" style={{ maxWidth: 560, margin: '24px auto' }}>
-      <div className="row mb"><img src="/brand/logo-mark.png" height="36" alt="" /><b>فيول آب</b></div>
+      <div className="row mb"><img src="/brand/logo-mark.png" height="36" alt="" /><b>هجوم</b></div>
       {r.loading ? <Spinner /> : r.error ? <Alert tone="bad">{r.error.message}</Alert> : done ? <div className="stack" data-action-done><Alert tone="good">{done.result} ✔{done.next ? ` — التالي: ${done.next.what} (${done.next.who})` : ''}{done.message ? ` — ${done.message}` : ''}</Alert><a className="btn" href={r.data.item.open_link}>فتح في المنصة</a></div> : <div className="stack">
         <div className="small muted">مرحبًا {r.data.for_user} — {r.data.item.type} بانتظار قرارك{r.data.item.step ? ` (${r.data.item.step})` : ''}</div>
         <h2 style={{ margin: 0 }} className="num">{r.data.item.no}</h2><div><b>{r.data.item.title}</b></div>
@@ -188,7 +188,7 @@ export function AiCosts() {
       <Title sub="الاستهلاك الفعلي لكل استدعاء، وسقف صرف يومي يتحول بعده لمحرك قاعدي مجاني">تكلفة الذكاء الاصطناعي</Title>
       <Alert tone={d.available.ok ? 'good' : 'warn'}>{d.available.ok ? `Claude مفعّل — الصرف اليوم $${n(d.spent_today, 3)} من سقف $${d.config.daily_cap_usd}` : d.available.reason}</Alert>
       {!d.config.key && <Alert tone="info">للتفعيل: أضف في إعدادات الخادم (Render) المتغيرات ANTHROPIC_API_KEY وAI_MODEL وأسعار الرموز AI_PRICE_IN_PER_MTOK / AI_PRICE_OUT_PER_MTOK. حتى ذلك الحين تعمل الميزات بالمحرك القاعدي.</Alert>}
-      <Tiles items={[{ key: 'c', label: 'التكلفة (30 يوم)', value: `$${n(d.total_usd, 2)}`, foot: `${n(d.total_usd * 3.75, 2)} ر.س`, icon: Cpu }, { key: 'k', label: 'الاستدعاءات', value: n(d.calls), foot: `Claude ${d.claude_calls} · قاعدي ${d.fallback_calls} · فشل ${d.failures}`, icon: Sparkles }, { key: 'a', label: 'متوسط الاستدعاء', value: `$${n(d.avg_cost, 4)}`, icon: Activity }, { key: 'p', label: 'من دخل فيول آب', value: d.cost_pct_of_revenue == null ? '—' : `${n(d.cost_pct_of_revenue, 2)}%`, icon: Percent }, { key: 'm', label: 'المتوقع لهذا الشهر', value: `$${n(d.month_projection_usd, 2)}`, icon: TrendingUp }]} />
+      <Tiles items={[{ key: 'c', label: 'التكلفة (30 يوم)', value: `$${n(d.total_usd, 2)}`, foot: `${n(d.total_usd * 3.75, 2)} ر.س`, icon: Cpu }, { key: 'k', label: 'الاستدعاءات', value: n(d.calls), foot: `Claude ${d.claude_calls} · قاعدي ${d.fallback_calls} · فشل ${d.failures}`, icon: Sparkles }, { key: 'a', label: 'متوسط الاستدعاء', value: `$${n(d.avg_cost, 4)}`, icon: Activity }, { key: 'p', label: 'من دخل هجوم', value: d.cost_pct_of_revenue == null ? '—' : `${n(d.cost_pct_of_revenue, 2)}%`, icon: Percent }, { key: 'm', label: 'المتوقع لهذا الشهر', value: `$${n(d.month_projection_usd, 2)}`, icon: TrendingUp }]} />
       <div className="row mb"><button className="btn outline" onClick={setCap}>تعديل السقف اليومي (${d.config.daily_cap_usd})</button><L to="/admin/ops-board">إيقاف الذكاء من لوحة الطوارئ</L></div>
       <div className="grid g2">
         <Card title="حسب الميزة" icon={ic(Sparkles)}>{!d.by_feature.length ? <Empty>لا استدعاءات بعد</Empty> : <table className="t"><thead><tr><th>الميزة</th><th>استدعاءات</th><th>Claude / قاعدي</th><th>التكلفة</th></tr></thead><tbody>{d.by_feature.map((x) => <tr key={x.feature}><td>{{ support_assist: 'مساعد الدعم (ملخص ورد مقترح)' }[x.feature] || x.feature}</td><td className="num">{x.calls}</td><td className="num">{x.claude} / {x.rules}</td><td className="num">${n(x.cost_usd, 3)}</td></tr>)}</tbody></table>}</Card>
@@ -245,10 +245,10 @@ export function RevenueAdmin() {
   const d = r.data; const max = d ? Math.max(1, ...d.daily.map((x) => x.fee)) : 1;
   return (
     <>
-      <Title sub="رسوم خدمة فيول آب من الفواتير الصادرة، وحجم النقل، والمحصّل والمتأخر — بتوقيت الرياض">الإيرادات</Title>
+      <Title sub="رسوم خدمة هجوم من الفواتير الصادرة، وحجم النقل، والمحصّل والمتأخر — بتوقيت الرياض">الإيرادات</Title>
       <RangeBar f={f} setF={setF} extra={<a className="btn outline-good" href={`/api/admin/revenue?${qs({ ...f, format: 'xlsx' })}&token=${auth.token}`}><FileSpreadsheet size={15} /> Excel</a>} />
       {!d ? <Spinner /> : <>
-        <Tiles items={[{ key: 'fee', label: 'إيراد فيول آب (رسوم المنصة)', value: sar(d.kpis.fee_halalas), foot: d.kpis.change_pct == null ? 'لا فترة سابقة للمقارنة' : `${d.kpis.change_pct > 0 ? '▲' : '▼'} ${Math.abs(d.kpis.change_pct)}% عن الفترة السابقة`, tone: 'good', icon: TrendingUp }, { key: 'gmv', label: 'حجم النقل', value: sar(d.kpis.gmv_halalas), foot: `نسبة الرسوم ${d.kpis.take_rate_pct}%` }, { key: 'inv', label: 'الفواتير', value: d.kpis.invoices, foot: `${d.kpis.active_clients} عميل نشط` }, { key: 'disc', label: 'خصومات الكوبونات والدعوات', value: sar(d.kpis.discounts_halalas), icon: Gift }, { key: 'out', label: 'غير محصّل', value: sar(d.kpis.outstanding_halalas), tone: d.kpis.outstanding_halalas ? 'warn' : '' }, { key: 'top', label: 'شحن المحافظ المعتمد', value: sar(d.kpis.topups_halalas), foot: `${d.kpis.topups} عملية` }]} />
+        <Tiles items={[{ key: 'fee', label: 'إيراد هجوم (رسوم المنصة)', value: sar(d.kpis.fee_halalas), foot: d.kpis.change_pct == null ? 'لا فترة سابقة للمقارنة' : `${d.kpis.change_pct > 0 ? '▲' : '▼'} ${Math.abs(d.kpis.change_pct)}% عن الفترة السابقة`, tone: 'good', icon: TrendingUp }, { key: 'gmv', label: 'حجم النقل', value: sar(d.kpis.gmv_halalas), foot: `نسبة الرسوم ${d.kpis.take_rate_pct}%` }, { key: 'inv', label: 'الفواتير', value: d.kpis.invoices, foot: `${d.kpis.active_clients} عميل نشط` }, { key: 'disc', label: 'خصومات الكوبونات والدعوات', value: sar(d.kpis.discounts_halalas), icon: Gift }, { key: 'out', label: 'غير محصّل', value: sar(d.kpis.outstanding_halalas), tone: d.kpis.outstanding_halalas ? 'warn' : '' }, { key: 'top', label: 'شحن المحافظ المعتمد', value: sar(d.kpis.topups_halalas), foot: `${d.kpis.topups} عملية` }]} />
         <Card title="الإيراد اليومي" icon={ic(TrendingUp)}>{!d.daily.length ? <Empty>لا فواتير في الفترة</Empty> : <div className="cx-bars tall">{d.daily.map((x) => <div key={x.day} title={`${x.day}: ${sar(x.fee)} · ${x.n} فاتورة`}><span style={{ height: `${Math.max(3, x.fee / max * 100)}%` }} /><i className="tiny">{x.day.slice(5)}</i></div>)}</div>}</Card>
         <div className="grid g2">
           <Card title="أعلى العملاء" icon={ic(Users)}><table className="t"><thead><tr><th>العميل</th><th>الفواتير</th><th>الرسوم</th></tr></thead><tbody>{d.by_client.map((x) => <tr key={x.key}><td>{x.label}</td><td className="num">{x.n}</td><td className="num">{sar(x.fee)}</td></tr>)}</tbody></table></Card>
@@ -269,7 +269,7 @@ export function GrowthAdmin() {
   const admin = me.caps.includes('platform.admin');
   return (
     <>
-      <Title sub="الخصم يطبق على رسوم خدمة فيول آب فقط — لا يمس أجرة الناقل">الكوبونات و«ادعُ شركة»</Title>
+      <Title sub="الخصم يطبق على رسوم خدمة هجوم فقط — لا يمس أجرة الناقل">الكوبونات و«ادعُ شركة»</Title>
       <div className="grid g2">
         <Card title="كوبون جديد" icon={ic(Percent)}>{admin ? <div className="stack">
           <div className="grid g2"><Field label="الكود"><input className="input num" value={b.code || ''} onChange={(e) => setB({ ...b, code: e.target.value.toUpperCase() })} data-promo-code /></Field><Field label="النوع"><select className="input" value={b.kind} onChange={(e) => setB({ ...b, kind: e.target.value })}><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت (ر.س)</option></select></Field>
@@ -294,8 +294,8 @@ export function GrowthAdmin() {
 export function ReferralsPage() {
   const r = useApi('/referrals'); if (r.error) return <Alert tone="bad">{r.error.message}</Alert>; if (!r.data) return <Spinner />;
   const d = r.data, s = d.settings; const link = `${location.origin}${d.path}`; const short = link.replace(/^https?:\/\//, '');
-  const msg = `سجّل شركتك في فيول آب لنقل الوقود وإدارته، وخذ خصم ${s.invitee_pct}% على رسوم أول طلب: ${link}`;
-  const share = async () => { try { if (navigator.share) await navigator.share({ title: 'فيول آب', text: msg, url: link }); else { await navigator.clipboard?.writeText(msg); toast('نُسخت رسالة الدعوة'); } } catch { /* أُلغيت المشاركة */ } };
+  const msg = `سجّل شركتك في هجوم لنقل الوقود وإدارته، وخذ خصم ${s.invitee_pct}% على رسوم أول طلب: ${link}`;
+  const share = async () => { try { if (navigator.share) await navigator.share({ title: 'هجوم', text: msg, url: link }); else { await navigator.clipboard?.writeText(msg); toast('نُسخت رسالة الدعوة'); } } catch { /* أُلغيت المشاركة */ } };
   if (!s.enabled) return <><Title>ادعُ شركة واكسب</Title><Alert tone="info">البرنامج غير متاح حاليًا.</Alert></>;
   return (
     <div className="ref-page">
@@ -323,12 +323,12 @@ export function ReferralsPage() {
       <div className="card ref-how">
         <h3>كيف يشتغل</h3>
         <div className="ref-how-row"><span>📤</span><div>شارك رابطك مع الشركات اللي تحتاج نقل الوقود أو إدارته</div></div>
-        <div className="ref-how-row"><span>🏷️</span><div>تاخذ الشركة خصم {s.invitee_pct}% على رسوم خدمة فيول آب في أول طلب</div></div>
+        <div className="ref-how-row"><span>🏷️</span><div>تاخذ الشركة خصم {s.invitee_pct}% على رسوم خدمة هجوم في أول طلب</div></div>
         <div className="ref-how-row"><span>🎁</span><div>تاخذ خصم {s.reward_pct}% على رسوم فاتورتك الجاية عن كل شركة تكمل أول تسليم — يُضاف تلقائيًا بعد {s.hold_days} يومًا</div></div>
       </div>
       {d.rows.length > 0 && <Card title="الشركات المدعوة" icon={ic(Users)}><table className="t"><thead><tr><th>الشركة</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>{d.rows.map((x) => <tr key={x.id}><td>{x.invitee_name}</td><td className="small">{x.status_ar}</td><td className="num small">{dt(x.created_at)}</td></tr>)}</tbody></table></Card>}
       {d.used.length > 0 && <Card title="خصوماتك المستخدمة" icon={ic(Gift)}><table className="t"><tbody>{d.used.map((u) => <tr key={u.id}><td className="num">{u.number}</td><td className="num">{u.pct}%</td><td className="num">{sar(u.discount_halalas)}</td><td className="num small">{dt(u.at)}</td></tr>)}</tbody></table></Card>}
-      <div className="tiny muted" style={{ textAlign: 'center' }}>الخصم على رسوم خدمة فيول آب فقط ولا يمس أجرة الناقل. رمز دعوتك: <b className="num">{d.code}</b></div>
+      <div className="tiny muted" style={{ textAlign: 'center' }}>الخصم على رسوم خدمة هجوم فقط ولا يمس أجرة الناقل. رمز دعوتك: <b className="num">{d.code}</b></div>
     </div>
   );
 }
@@ -341,7 +341,7 @@ export function RefLanding({ code }) {
   }, [code]);
   return (
     <div className="public-wrap"><div className="ref-page" style={{ maxWidth: 520, margin: '24px auto' }}>
-      <div className="ref-hero"><div className="ref-gift">🎁</div><div className="ref-kicker">دعوة من {info?.company || 'شركة في فيول آب'}</div><h2>خصم {info?.invitee_pct ?? 10}% على رسوم أول طلب</h2><p>فيول آب: احجز ناقل الوقود، تابع الصهريج، استلم بالصور وتأكيد المستلم، وأدر الوقود داخل مواقعك.</p></div>
+      <div className="ref-hero"><div className="ref-gift">🎁</div><div className="ref-kicker">دعوة من {info?.company || 'شركة في هجوم'}</div><h2>خصم {info?.invitee_pct ?? 10}% على رسوم أول طلب</h2><p>هجوم: احجز ناقل الوقود، تابع الصهريج، استلم بالصور وتأكيد المستلم، وأدر الوقود داخل مواقعك.</p></div>
       {err ? <Alert tone="bad">{err.message}</Alert> : <a className="btn primary lg block" href={`/register?type=client&ref=${encodeURIComponent(code)}`} data-ref-register>سجّل شركتك الآن</a>}
       <a className="small" style={{ textAlign: 'center', display: 'block', marginTop: 10 }} href={`/register?ref=${encodeURIComponent(code)}`}>أو سجّل كشركة نقل</a>
     </div></div>
@@ -356,7 +356,7 @@ export function QueuesAdmin() {
   const sla = async (k) => { const v = prompt('المهلة بالساعات', d.sla[k]); if (!v) return; try { await api('/admin/queues/sla', { method: 'PUT', body: { [k]: v } }); r.reload(); } catch (e) { fail(e); } };
   return (
     <>
-      <Title sub="كل عمل يدوي ينتظر فريق فيول آب — بمهلة، وباسم من استلمه، ومؤشرات أداء لكل موظف">طوابير العمل</Title>
+      <Title sub="كل عمل يدوي ينتظر فريق هجوم — بمهلة، وباسم من استلمه، ومؤشرات أداء لكل موظف">طوابير العمل</Title>
       <div className="ops-tiles">{d.summary.map((s) => <button key={s.kind} type="button" className={'card ops-tile ' + (s.overdue ? 'bad' : s.open ? 'warn' : 'good')} onClick={() => setF({ ...f, kind: f.kind === s.kind ? '' : s.kind })} data-q={s.kind}><span className="ico"><Inbox size={18} /></span><span className="lbl">{s.label}</span><b className="num">{s.open}{s.overdue > 0 && <small style={{ color: 'var(--bad)' }}> · {s.overdue} متأخرة</small>}</b><span className="tiny muted" style={{ gridColumn: 2 }}>المهلة {s.sla_h} س{d.can_edit && <a href="#" onClick={(e) => { e.preventDefault(); e.stopPropagation(); sla(s.kind); }}> (تعديل)</a>} · الوسيط {s.median_h ?? '—'} س</span></button>)}</div>
       <div className="card filters row"><label className="row small" style={{ gap: 4 }}><input type="checkbox" checked={!!f.mine} onChange={(e) => setF({ ...f, mine: e.target.checked ? '1' : '' })} /> المستلمة باسمي</label><label className="row small" style={{ gap: 4 }}><input type="checkbox" checked={!!f.overdue} onChange={(e) => setF({ ...f, overdue: e.target.checked ? '1' : '' })} /> المتأخرة فقط</label>{f.kind && <Chip>{d.summary.find((s) => s.kind === f.kind)?.label} <a href="#" onClick={(e) => { e.preventDefault(); setF({ ...f, kind: '' }); }}>×</a></Chip>}</div>
       {!d.items.length ? <Empty>لا بنود — كل شيء منجز</Empty> : <div className="card dtable"><div className="tscroll"><table className="t"><thead><tr><th>النوع</th><th>البند</th><th>العمر</th><th>المهلة</th><th>مع</th><th /></tr></thead><tbody>{d.items.map((x) => <tr key={x.kind + x.id} data-item={x.kind}>
@@ -376,11 +376,11 @@ export function SecurityAdmin() {
     <>
       <Title sub="التحقق بخطوتين يمنع الدخول حتى لو انسرقت كلمة المرور">أمان الإدارة</Title>
       <Card title="السياسة" icon={ic(ShieldCheck)}>
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" disabled={!admin} checked={d.require_platform} onChange={(e) => set('require_platform', e.target.checked)} data-policy-platform /> <b>إلزام موظفي فيول آب (الإدارة والعمليات والمراجعة والدعم) بالتحقق بخطوتين</b></label>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" disabled={!admin} checked={d.require_platform} onChange={(e) => set('require_platform', e.target.checked)} data-policy-platform /> <b>إلزام موظفي هجوم (الإدارة والعمليات والمراجعة والدعم) بالتحقق بخطوتين</b></label>
         <label className="row mt" style={{ gap: 8 }}><input type="checkbox" disabled={!admin} checked={d.require_company_admins} onChange={(e) => set('require_company_admins', e.target.checked)} /> إلزام مدراء حسابات الشركات أيضًا</label>
         <div className="small muted mt">تفعيلك الشخصي من <L to="/account/security">أمان حسابي</L>.</div>
       </Card>
-      <Card title="موظفو فيول آب" icon={ic(Users)}><table className="t"><thead><tr><th>الموظف</th><th>الدور</th><th>التحقق بخطوتين</th><th /></tr></thead><tbody>{d.staff.map((u) => <tr key={u.id}><td>{u.name}<div className="tiny muted">{u.email}</div></td><td className="small">{u.role}</td><td>{u.enabled ? <Chip tone="good">مفعّل منذ {dt(u.enabled_at)}</Chip> : <Chip tone="bad">غير مفعّل</Chip>}</td><td>{admin && u.enabled && <button className="btn sm" onClick={() => reset(u)}>إعادة ضبط (جوال مفقود)</button>}</td></tr>)}</tbody></table></Card>
+      <Card title="موظفو هجوم" icon={ic(Users)}><table className="t"><thead><tr><th>الموظف</th><th>الدور</th><th>التحقق بخطوتين</th><th /></tr></thead><tbody>{d.staff.map((u) => <tr key={u.id}><td>{u.name}<div className="tiny muted">{u.email}</div></td><td className="small">{u.role}</td><td>{u.enabled ? <Chip tone="good">مفعّل منذ {dt(u.enabled_at)}</Chip> : <Chip tone="bad">غير مفعّل</Chip>}</td><td>{admin && u.enabled && <button className="btn sm" onClick={() => reset(u)}>إعادة ضبط (جوال مفقود)</button>}</td></tr>)}</tbody></table></Card>
     </>
   );
 }

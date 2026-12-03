@@ -1,4 +1,4 @@
-// مركز تشغيل فيول آب: كل مؤشر = كيان + شرط واحد؛ نفس الاستعلام يحسب الرقم ويعرض سجلاته ويُصدَّر
+// مركز تشغيل هجوم: كل مؤشر = كيان + شرط واحد؛ نفس الاستعلام يحسب الرقم ويعرض سجلاته ويُصدَّر
 import { q, now, HttpError, L } from '../db.js';
 import { TRIP_STATUS_AR } from './trips.js';
 import { PRODUCTS } from './documents.js';
@@ -312,7 +312,7 @@ export function orderResponsibility(orderId, nowIso) {
     const offs = q.all('SELECT f.*, c.name_ar FROM order_offers f JOIN companies c ON c.id = f.carrier_id WHERE f.order_id = ?', orderId);
     const waiting = offs.filter((f) => f.status === 'pending');
     const resp = waiting.map((f) => `${f.name_ar}: ${people(f.carrier_id, ['dispatcher', 'carrier_admin']).map((p) => p.name).join('، ')}${f.deadline < nowIso ? ' (انتهت مهلته)' : ''}`).join(' | ');
-    return { stuck_at: waiting.some((f) => f.deadline >= nowIso) ? 'بانتظار رد الناقل' : 'انتهت مهلة رد كل الناقلين', responsible: (resp || 'لا يوجد ناقل بانتظار الرد') + ' · متابعة: عمليات فيول آب', follow_up: followUp('order', orderId)?.assignee || null, since: o.created_at };
+    return { stuck_at: waiting.some((f) => f.deadline >= nowIso) ? 'بانتظار رد الناقل' : 'انتهت مهلة رد كل الناقلين', responsible: (resp || 'لا يوجد ناقل بانتظار الرد') + ' · متابعة: عمليات هجوم', follow_up: followUp('order', orderId)?.assignee || null, since: o.created_at };
   }
   const t = q.get(`SELECT t.*, ca.name_ar carrier_name, cl.name_ar client_name, d.name driver_name, d.phone driver_phone FROM trips t JOIN companies ca ON ca.id = t.carrier_id JOIN companies cl ON cl.id = t.company_id LEFT JOIN drivers d ON d.id = t.driver_id
       WHERE t.order_id = ? AND t.status NOT IN ('closed','cancelled','rejected')

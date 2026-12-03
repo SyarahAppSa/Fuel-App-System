@@ -48,7 +48,7 @@ export function activation(ctx) {
   }).filter(Boolean);
   return { rows, counts: Object.fromEntries(Object.keys(STAGES).map((k) => [k, rows.filter((r) => r.stage === k).length])), stages: STAGES, steps: REMIND_STEPS };
 }
-const REMIND_STEPS = [['24h', 24, 'ابدأ أول طلب في فيول آب'], ['72h', 72, 'ناقلون معتمدون جاهزون لطلبك الأول'], ['7d', 168, 'نساعدك تبدأ؟ فريق فيول آب جاهز']];
+const REMIND_STEPS = [['24h', 24, 'ابدأ أول طلب في هجوم'], ['72h', 72, 'ناقلون معتمدون جاهزون لطلبك الأول'], ['7d', 168, 'نساعدك تبدأ؟ فريق هجوم جاهز']];
 /** تذكيرات آلية لكل مرحلة (مرة واحدة لكل خطوة) — داخل المنصة وتصل واتساب/إيميل حسب تفضيلات المستخدم */
 export function remindTick() {
   if (flag('growth.reminders_paused', false)) return 0;
@@ -103,7 +103,7 @@ export function savePromo(ctx, b, id) {
   const nid = uid('prm_'); q.run('INSERT INTO promo_codes(code,kind,value,max_uses,first_order_only,expires_on,note,marketer,active,id,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)', ...row, nid, ctx.userId);
   audit(ctx, 'promo.create', 'promo', nid, { code, kind, value }); return { ok: true, id: nid };
 }
-/** التحقق من كوبون لشركة عميلة — الخصم على رسوم خدمة فيول آب فقط (لا يمس أجرة الناقل) */
+/** التحقق من كوبون لشركة عميلة — الخصم على رسوم خدمة هجوم فقط (لا يمس أجرة الناقل) */
 export function checkPromo(companyId, code) {
   const p = q.get('SELECT * FROM promo_codes WHERE code = ? AND active = 1', String(code || '').trim().toUpperCase());
   if (!p) throw new HttpError(404, 'الكود غير صحيح أو غير فعّال');
@@ -111,7 +111,7 @@ export function checkPromo(companyId, code) {
   if (p.max_uses && q.get("SELECT COUNT(*) n FROM promo_redemptions WHERE promo_id = ? AND status <> 'cancelled'", p.id).n >= p.max_uses) throw new HttpError(409, 'استُنفد الكود');
   if (q.get("SELECT 1 FROM promo_redemptions WHERE promo_id = ? AND company_id = ? AND status <> 'cancelled'", p.id, companyId)) throw new HttpError(409, 'استخدمت شركتك هذا الكود مسبقًا');
   if (p.first_order_only && q.get("SELECT 1 FROM orders WHERE company_id = ? AND status <> 'cancelled'", companyId)) throw new HttpError(409, 'الكود للطلب الأول فقط');
-  return { ok: true, code: p.code, kind: p.kind, value: p.kind === 'percent' ? p.value : p.value / 100, label: p.kind === 'percent' ? `خصم ${p.value}% على رسوم خدمة فيول آب` : `خصم ${p.value / 100} ر.س على رسوم خدمة فيول آب` };
+  return { ok: true, code: p.code, kind: p.kind, value: p.kind === 'percent' ? p.value : p.value / 100, label: p.kind === 'percent' ? `خصم ${p.value}% على رسوم خدمة هجوم` : `خصم ${p.value / 100} ر.س على رسوم خدمة هجوم` };
 }
 export function attachPromo(ctx, orderId, code) {
   const p = checkPromo(ctx.companyId, code); const row = q.get('SELECT id FROM promo_codes WHERE code = ?', p.code);
@@ -205,7 +205,7 @@ export function rewardTick() {
       if (!q.get("SELECT 1 FROM invoices WHERE client_id = ? AND status <> 'void'", r.invitee_company_id)) { q.run("UPDATE referrals SET status = 'cancelled', cancel_reason = 'أُلغيت فاتورة الشركة المدعوة' WHERE id = ?", r.id); return; }
       if (r.reward_halalas > 0) q.run("INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note) VALUES (?,?,NULL,'topup',?,'referral',?,?)", uid('wl_'), r.referrer_company_id, r.reward_halalas, r.id, 'مكافأة «ادعُ شركة»');
       q.run("UPDATE referrals SET status = 'rewarded', rewarded_at = ? WHERE id = ?", now(), r.id);
-      notify(r.referrer_company_id, null, `أُضيف ${r.reward_pct || 0}% لخصمك الجاي 🎁`, `خصمك الجاي على رسوم فيول آب: ${Math.min(creditPct(r.referrer_company_id), refSettings().max_pct)}%`, '/referrals', `refr:${r.id}`); n++;
+      notify(r.referrer_company_id, null, `أُضيف ${r.reward_pct || 0}% لخصمك الجاي 🎁`, `خصمك الجاي على رسوم هجوم: ${Math.min(creditPct(r.referrer_company_id), refSettings().max_pct)}%`, '/referrals', `refr:${r.id}`); n++;
     });
   }
   return n;

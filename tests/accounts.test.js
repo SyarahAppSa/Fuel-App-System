@@ -111,8 +111,8 @@ test('المحفظة: التوزيع على الفروع والاسترجاع، 
   const bw = ok(await call('GET', '/wallet', undefined, 'branch')).wallet;
   assert.equal(bw.main, null); assert.deepEqual(bw.branches.map((b) => b.branch_id), ['br_2']);
   assert.equal((await call('POST', '/wallet/allocate', { branch_id: 'br_2', amount_sar: 1 }, 'branch')).status, 403);
-  // الشحن يمر بمطابقة مالية فيول آب
-  // العميل يرى حسابات فيول آب البنكية، ويختار الحساب الذي حوّل له
+  // الشحن يمر بمطابقة مالية هجوم
+  // العميل يرى حسابات هجوم البنكية، ويختار الحساب الذي حوّل له
   const banks = ok(await call('GET', '/wallet/bank-accounts', undefined, 'client'));
   assert.ok(banks.length >= 1 && banks.every((b) => /^SA\d{22}$/.test(b.iban) && b.beneficiary && b.iban_fmt.includes(' ')));
   assert.equal((await call('GET', '/wallet/bank-accounts', undefined, 'driver')).status, 403);
@@ -122,9 +122,9 @@ test('المحفظة: التوزيع على الفروع والاسترجاع، 
   const mine = ok(await call('GET', '/wallet/topups', undefined, 'client'));
   assert.equal(mine[0].number, t.number); assert.equal(mine[0].bank_name, banks[0].bank_name); assert.equal(mine[0].status, 'pending');
   // الأدمن يدير الحسابات: آيبان سعودي صحيح فقط، والإيقاف يخفيه عن العميل
-  assert.equal((await call('POST', '/admin/bank-accounts', { bank_name: 'بنك', beneficiary: 'فيول آب', iban: 'SA12' }, 'admin')).status, 400);
-  assert.equal((await call('POST', '/admin/bank-accounts', { bank_name: 'بنك', beneficiary: 'فيول آب', iban: 'SA0000000000000000000009' }, 'ops')).status, 403);
-  const nb = ok(await call('POST', '/admin/bank-accounts', { bank_name: 'بنك البلاد', beneficiary: 'شركة فيول آب', iban: 'sa00 1500 0000 0000 0000 0009', account_no: '9' }, 'admin'));
+  assert.equal((await call('POST', '/admin/bank-accounts', { bank_name: 'بنك', beneficiary: 'هجوم', iban: 'SA12' }, 'admin')).status, 400);
+  assert.equal((await call('POST', '/admin/bank-accounts', { bank_name: 'بنك', beneficiary: 'هجوم', iban: 'SA0000000000000000000009' }, 'ops')).status, 403);
+  const nb = ok(await call('POST', '/admin/bank-accounts', { bank_name: 'بنك البلاد', beneficiary: 'شركة هجوم', iban: 'sa00 1500 0000 0000 0000 0009', account_no: '9' }, 'admin'));
   assert.equal(nb.iban, 'SA0015000000000000000009');
   assert.ok(ok(await call('GET', '/wallet/bank-accounts', undefined, 'client')).some((b) => b.id === nb.id));
   ok(await call('PUT', '/admin/bank-accounts/' + nb.id, { ...nb, active: false }, 'admin'));
@@ -189,7 +189,7 @@ test('طلب من محفظة الفرع: يُحجز المبلغ، يتحرر ب
   assert.equal(after.balance_halalas, before.balance_halalas - inv.total_halalas);
 });
 
-test('الدفع الآجل: حد فيول آب، سقوف الفروع، وحجز أرامكو بالتفويض قبل التحميل', async () => {
+test('الدفع الآجل: حد هجوم، سقوف الفروع، وحجز أرامكو بالتفويض قبل التحميل', async () => {
   assert.equal((await call('PUT', '/admin/companies/co_cli1/credit', { limit_sar: 400000, terms_days: 30 }, 'ops')).status, 403);
   assert.equal((await call('PUT', '/admin/companies/co_cli1/credit', { limit_sar: 100000, terms_days: 30 }, 'admin')).status, 409, 'أقل من سقوف الفروع');
   ok(await call('PUT', '/admin/companies/co_cli1/credit', { limit_sar: 500000, terms_days: 45 }, 'admin'));

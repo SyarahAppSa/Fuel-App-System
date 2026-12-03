@@ -18,23 +18,23 @@ import { hashPassword } from '../auth.js';
 import { sampleAramcoPdf } from '../samples.js';
 import { h, upload, client, C, CK, K, D, V, XP, A, sendXlsx, cell } from './_http.js';
 
-/** مركز تشغيل فيول آب والإدارة */
+/** مركز تشغيل هجوم والإدارة */
 export default function register(api) {
-  /* ---------------- مركز تشغيل فيول آب ---------------- */
+  /* ---------------- مركز تشغيل هجوم ---------------- */
   const filterNote = (f) => [Adm.PERIOD_AR[f.period] + (f.period === 'custom' ? ` ${f.from_date || ''} ← ${f.to_date || ''}` : ''), f.company_id && 'الشركة: ' + (q.get('SELECT name_ar FROM companies WHERE id = ?', f.company_id)?.name_ar || ''), f.city && 'المدينة: ' + f.city, f.project_id && 'المشروع: ' + (q.get('SELECT code FROM projects WHERE id = ?', f.project_id)?.code || ''), f.product && 'المنتج: ' + docs.PRODUCTS[f.product]].filter(Boolean).join(' · ');
   const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function sendPrintable(res, title, note, blocks) {
     res.type('html').send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-arabic-wght-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:'Readex Pro';font-weight:160 700;font-display:swap;src:url(/fonts/readex-pro-latin-wght-normal.woff2) format('woff2')}@page{size:A4 landscape;margin:12mm}body{font-family:'Readex Pro',Tahoma,sans-serif;color:#151633;margin:0;padding:22px;font-size:11.5px}
-header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #000098;box-shadow:0 3px 0 #c00000;padding-bottom:10px;margin-bottom:14px}header img{height:54px}
-h1{font-size:19px;margin:0;color:#000098}.note{color:#555}.demo{background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:6px;font-weight:600;margin-inline-start:auto}
-h2{font-size:14px;color:#000098;margin:16px 0 6px}.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.kpi{border:1px solid #dcdff0;border-radius:8px;padding:6px 8px}.kpi b{display:block;font-size:16px}
+header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0b1240;box-shadow:0 3px 0 #c00000;padding-bottom:10px;margin-bottom:14px}header img{height:54px}
+h1{font-size:19px;margin:0;color:#0b1240}.note{color:#555}.demo{background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:6px;font-weight:600;margin-inline-start:auto}
+h2{font-size:14px;color:#0b1240;margin:16px 0 6px}.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.kpi{border:1px solid #dcdff0;border-radius:8px;padding:6px 8px}.kpi b{display:block;font-size:16px}
 table{width:100%;border-collapse:collapse;margin-bottom:8px}th,td{border:1px solid #e3e5f2;padding:4px 6px;text-align:right}th{background:#f1f2fb}
-footer{margin-top:16px;color:#777;font-size:10px}.print{position:fixed;left:16px;top:16px;background:#000098;color:#fff;border:0;padding:8px 14px;border-radius:6px;font-family:inherit}@media print{.print{display:none}}</style></head><body>
+footer{margin-top:16px;color:#777;font-size:10px}.print{position:fixed;left:16px;top:16px;background:#0b1240;color:#fff;border:0;padding:8px 14px;border-radius:6px;font-family:inherit}@media print{.print{display:none}}</style></head><body>
 <button class="print" onclick="print()">طباعة / حفظ PDF</button><header><img src="/brand/logo-mark.png"><div><h1>${esc(title)}</h1><div class="note">${esc(note)}</div></div><span class="demo">بيانات تجريبية</span></header>
 ${blocks.map((b) => b.kpis ? `<h2>${esc(b.title)}</h2><div class="kpis">${b.kpis.map(([k, v, u]) => `<div class="kpi">${esc(k)}<b>${esc(v ?? 'بيانات غير كافية')} ${esc(u || '')}</b></div>`).join('')}</div>`
   : `<h2>${esc(b.title)} (${b.rows.length})</h2><table><tr>${b.columns.map((c) => `<th>${esc(c[1])}</th>`).join('')}</tr>${b.rows.map((r) => `<tr>${b.columns.map((c) => `<td>${esc(cell(r[c[0]], c[2]))}</td>`).join('')}</tr>`).join('')}</table>`).join('')}
-<footer>أُنشئ في ${new Date().toLocaleString('ar-SA-u-nu-latn-ca-gregory', { timeZone: 'Asia/Riyadh' })} بتوقيت الرياض — فيول آب</footer></body></html>`);
+<footer>أُنشئ في ${new Date().toLocaleString('ar-SA-u-nu-latn-ca-gregory', { timeZone: 'Asia/Riyadh' })} بتوقيت الرياض — هجوم</footer></body></html>`);
   }
 
   api.get('/admin/home', ...V, h((req) => Adm.home(req.ctx, Adm.parseFilters(req.query))));
@@ -96,7 +96,7 @@ ${blocks.map((b) => b.kpis ? `<h2>${esc(b.title)}</h2><div class="kpis">${b.kpis
   api.post('/admin/settlements/:id/pay', requireAuth, requireCap('platform.finance'), requireCap('platform.manage'), h((req) => Fin.paySettlement(req.ctx, req.params.id)));
   api.get('/admin/audit', ...V, h(() => q.all(`SELECT a.*, u.name user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.action LIKE 'admin.%' OR a.action LIKE 'company.%' OR a.action LIKE 'company_doc.%' OR a.action = 'auth.demo_enter' OR a.action LIKE 'support.%' ORDER BY a.id DESC LIMIT 300`).map((a) => ({ ...a, data_json: sanitizeJson(a.data_json) }))));
 
-  /* ---------------- إدارة فيول آب ---------------- */
+  /* ---------------- إدارة هجوم ---------------- */
   api.get('/admin/overview', ...A, h(() => ({
     companies: q.all(`SELECT c.*, (SELECT COUNT(*) FROM company_documents d WHERE d.company_id = c.id AND d.status='pending') pending_docs,
         (SELECT COUNT(*) FROM trips t WHERE t.company_id = c.id OR t.carrier_id = c.id) trips FROM companies c WHERE c.type <> 'platform' ORDER BY c.status, c.created_at`),

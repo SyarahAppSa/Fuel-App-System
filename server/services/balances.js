@@ -84,7 +84,7 @@ export function setBalance(ctx, assetId, { liters, reason }) {
 export async function exportFile(ctx, f = {}) {
   const rows = assetsInScope(ctx, f);
   const { default: ExcelJS } = await import('exceljs');
-  const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+  const wb = new ExcelJS.Workbook(); wb.creator = 'هجوم';
   const ws = wb.addWorksheet('أرصدة المعدات', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 3 }] });
   const br = f.branch_id ? q.get('SELECT name FROM branches WHERE id = ?', f.branch_id)?.name : null;
   const pr = f.project_id ? q.get('SELECT code FROM projects WHERE id = ?', f.project_id)?.code : null;
@@ -92,7 +92,7 @@ export async function exportFile(ctx, f = {}) {
   ws.addRow([`الشركة: ${ctx.companyName} | الفرع: ${br || 'كل الفروع'} | المشروع: ${pr || 'كل المشاريع'} | عدد المعدات: ${rows.length} | اكتب الرصيد الجديد باللتر؛ اتركه فارغًا لإبقاء الرصيد، واكتب 0 لتصفيره`]);
   const hr = ws.addRow(['رقم المعدة', 'اسم المعدة', 'الفرع', 'المشروع', 'الرصيد الحالي باللتر', 'الرصيد الجديد']);
   hr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  hr.eachCell((c, i) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i === 6 ? 'FF0B7A3E' : 'FF000098' } }; });
+  hr.eachCell((c, i) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i === 6 ? 'FF0B7A3E' : 'FF0B1240' } }; });
   for (const a of rows) {
     const r = ws.addRow([a.code, a.name, a.branch_name || '', a.project_code || '', a.balance_ml == null ? 0 : L(a.balance_ml), null]);
     r.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFFAF2' } };

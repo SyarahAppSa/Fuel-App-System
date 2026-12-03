@@ -4,7 +4,7 @@ import { api, auth, useApi, fail, demoEnter } from '../lib.js';
 import { PalettePicker } from '../ui.jsx';
 import { TwoFactorLogin } from './Hub.jsx';
 
-const TYPE = { client: ['الشركات العميلة', Building2], carrier: ['الناقلون والسائقون', Truck], platform: ['إدارة فيول آب', ShieldCheck] };
+const TYPE = { client: ['الشركات العميلة', Building2], carrier: ['الناقلون والسائقون', Truck], platform: ['إدارة هجوم', ShieldCheck] };
 
 export default function Login({ onDone, open }) {
   const [email, setEmail] = useState(() => new URLSearchParams(location.search).get('email') || '');
@@ -30,7 +30,7 @@ export default function Login({ onDone, open }) {
   return (
     <div className="login">
       <div className="hero">
-        <div className="row"><div style={{ background: "#fff", borderRadius: 20, padding: "10px 16px" }}><img src="/brand/logo-full.png" alt="فيول آب" style={{ height: 96, display: "block" }} /></div></div>
+        <div className="row"><div style={{ background: "#fff", borderRadius: 20, padding: "10px 16px" }}><img src="/brand/logo-full.png" alt="هجوم" style={{ height: 96, display: "block" }} /></div></div>
         <div>
           <h1>الوقود من مستند أرامكو<br />إلى آخر لتر في المعدة.</h1>
           <p>منصة سعودية تجمع سوق نقل الوقود للشركات وإدارة الوقود داخل مواقعها: احجز الناقل، تابع الصهريج، استلم في الخزان، ووزّع على المعدات بشرائح NFC — مع تتبع كامل لكل عملية ولكل لتر.</p>

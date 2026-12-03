@@ -16,7 +16,7 @@ function saveFile(file) {
   return { attachment_name: Buffer.from(file.originalname || 'مرفق', 'latin1').toString('utf8').slice(0, 120), attachment_path: 'chat/' + name, attachment_type: file.mimetype };
 }
 
-/** «مساعد فيول آب» للعميل والناقل + صندوق «محادثات وتذاكر الدعم» في الأدمن */
+/** «مساعد هجوم» للعميل والناقل + صندوق «محادثات وتذاكر الدعم» في الأدمن */
 export default function register(api) {
   // العميل / الناقل
   api.get('/assist/threads', requireAuth, h((req) => As.threads(req.ctx)));

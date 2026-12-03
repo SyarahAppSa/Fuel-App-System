@@ -65,12 +65,12 @@ export default function register(api) {
     const { default: ExcelJS } = await import('exceljs');
     const rows = rep.fuelingRows(req.ctx, { ...req.query, limit: 5000 });
     const cols = rep.FUELING_CSV_COLS.filter((c) => req.ctx.can('price.view') || c[1] !== 'التكلفة (ر.س)');
-    const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+    const wb = new ExcelJS.Workbook(); wb.creator = 'هجوم';
     const ws = wb.addWorksheet('سجل التزويد', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
     ws.columns = cols.map((c) => ({ header: c[1], width: Math.max(12, c[1].length + 4) }));
     for (const r of rows) ws.addRow(cols.map((c) => (typeof c[0] === 'function' ? c[0](r) : r[c[0]])));
     ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000098' } };
+    ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1240' } };
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
     audit(req.ctx, 'export.fuelings.xlsx', 'report', null, { rows: rows.length });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

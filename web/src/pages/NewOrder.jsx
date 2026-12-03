@@ -46,7 +46,7 @@ function CarrierCard({ c, onPick, onQuote, onFav, compare, onCompare, date }) {
             <div className="tiny muted">صهريج {n(c.suitable_capacity_l)} لتر{c.trips_needed > 1 ? ` · ${c.trips_needed} رحلات × ${n(c.per_trip_l)}` : ''}</div></>}
         </div>
         <div style={{ background: 'var(--surface-2)', borderRadius: 12, padding: 10 }}>
-          <div className="tiny muted"><Gauge size={12} /> الأداء عبر فيول آب</div>
+          <div className="tiny muted"><Gauge size={12} /> الأداء عبر هجوم</div>
           <div style={{ fontWeight: 700 }}>{c.on_time_pct == null ? 'لا توجد عينة بعد' : `${c.on_time_pct}% في الموعد`}</div>
           <div className="tiny muted">{c.trips_done} رحلة منفذة{c.sample ? ` · المؤشر من ${c.sample} رحلة` : ''}</div>
         </div>
@@ -197,7 +197,7 @@ export function NewOrder() {
               ['رسوم الانتظار', (c) => (c.price?.quote.terms ? `${sar(c.price.quote.terms.waiting_fee_halalas_per_hour)} ر.س/ساعة بعد ${c.price.quote.terms.free_waiting_hours} ساعة مجانية` : '—')],
               ['سياسة الإلغاء', (c) => (c.price?.quote.terms ? (c.price.quote.terms.cancel_fee_halalas ? `مجاني قبل القبول، ${sar(c.price.quote.terms.cancel_fee_halalas)} ر.س بعده` : 'بدون رسوم') : '—')],
               ['مهلة رد الناقل', (c) => (c.price?.quote.terms ? `${c.price.quote.terms.accept_within_minutes} دقيقة` : '—')],
-              ['التقييم', (c) => <Stars v={c.rating?.overall} count={c.rating?.count} size={12} />], ['رحلات منفذة عبر فيول آب', (c) => c.trips_done], ['الالتزام بالموعد', (c) => (c.on_time_pct == null ? 'لا توجد عينة' : `${c.on_time_pct}% (${c.sample} رحلة)`)],
+              ['التقييم', (c) => <Stars v={c.rating?.overall} count={c.rating?.count} size={12} />], ['رحلات منفذة عبر هجوم', (c) => c.trips_done], ['الالتزام بالموعد', (c) => (c.on_time_pct == null ? 'لا توجد عينة' : `${c.on_time_pct}% (${c.sample} رحلة)`)],
               ['التحميل', (c) => c.loading.join('، ')], ['التسليم', (c) => c.delivery.join('، ')]];
             return <div className="tscroll"><table className="t"><thead><tr><th></th>{sel.map((c) => <th key={c.carrier_id}><div className="row"><Logo name={c.name} url={c.logo_url} size={30} /> {c.name}</div></th>)}</tr></thead>
               <tbody>{rows.map(([l, f]) => <tr key={l}><td className="muted small">{l}</td>{sel.map((c) => <td key={c.carrier_id}>{f(c)}</td>)}</tr>)}

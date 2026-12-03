@@ -29,7 +29,7 @@ const STEPS = {
 };
 const ready = (key, c) => (key === 'whatsapp' ? !!(c.phone_number_id && c.token) : !!(c.api_key && c.from_email));
 export function saveIntegration(ctx, key, b) {
-  if (!ctx.can('platform.admin')) throw new HttpError(403, 'ربط القنوات لمدير فيول آب');
+  if (!ctx.can('platform.admin')) throw new HttpError(403, 'ربط القنوات لمدير هجوم');
   if (!FIELDS[key]) throw new HttpError(404, 'غير معروف');
   const { cfg } = raw(key); const next = { ...cfg };
   for (const [k, , secret] of FIELDS[key]) { if (b[k] == null) continue; const v = String(b[k]).trim(); if (secret && (v === '' || v.startsWith('••••'))) continue; next[k] = v; }
@@ -41,7 +41,7 @@ export function saveIntegration(ctx, key, b) {
   return integration(ctx, key);
 }
 export async function testIntegration(ctx, key) {
-  if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير فيول آب');
+  if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير هجوم');
   const { cfg } = raw(key); let ok = false, msg;
   try {
     if (!ready(key, cfg)) throw new Error('المفاتيح غير مكتملة');
@@ -50,7 +50,7 @@ export async function testIntegration(ctx, key) {
       const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `HTTP ${r.status}`);
       ok = true; msg = `متصل: ${d.verified_name || ''} ${d.display_phone_number || ''} (الجودة ${d.quality_rating || '—'})`;
     } else {
-      const r = await sendEmail(cfg, ctx.email, 'إيميل تجريبي من فيول آب', 'وصل هذا الإيميل من إعدادات «ربط الإيميل» — الربط يعمل.', null);
+      const r = await sendEmail(cfg, ctx.email, 'إيميل تجريبي من هجوم', 'وصل هذا الإيميل من إعدادات «ربط الإيميل» — الربط يعمل.', null);
       ok = true; msg = `أُرسل إيميل تجريبي إلى ${ctx.email} (${r.id})`;
     }
   } catch (e) { msg = String(e.message).slice(0, 300); }
@@ -133,8 +133,8 @@ setNotifyHook(onNotify);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function emailHtml(subject, body, link, isAction) {
   return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f2f4f7;font-family:Tahoma,Arial,sans-serif"><div style="max-width:560px;margin:24px auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #e4e7ec">
-<div style="background:#000098;color:#fff;padding:16px 22px;font-size:18px;font-weight:bold">فيول آب | FUEL APP</div><div style="padding:22px;color:#101828;line-height:1.8"><h2 style="margin:0 0 8px;font-size:18px">${esc(subject)}</h2><p style="margin:0 0 18px;white-space:pre-line">${esc(body)}</p>
-${link ? `<a href="${esc(link)}" style="display:inline-block;background:#000098;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">${isAction ? 'راجع واعتمد الطلب' : 'افتح في فيول آب'}</a>` : ''}
+<div style="background:#0b1240;color:#fff;padding:16px 22px;font-size:18px;font-weight:bold">هجوم | HOJOOM</div><div style="padding:22px;color:#101828;line-height:1.8"><h2 style="margin:0 0 8px;font-size:18px">${esc(subject)}</h2><p style="margin:0 0 18px;white-space:pre-line">${esc(body)}</p>
+${link ? `<a href="${esc(link)}" style="display:inline-block;background:#0b1240;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">${isAction ? 'راجع واعتمد الطلب' : 'افتح في هجوم'}</a>` : ''}
 ${isAction ? '<p style="font-size:12px;color:#667085;margin-top:14px">الرابط شخصي وصالح 72 ساعة ولمرة واحدة. يفتح صفحة تعرض الطلب ولا يُعتمد شيء إلا بضغطك زر الاعتماد.</p>' : ''}</div>
 <div style="padding:12px 22px;font-size:12px;color:#667085;border-top:1px solid #eaecf0">تصلك هذه الرسالة حسب تفضيلات الإشعارات في حسابك، ويمكنك تعديلها من «تفضيلات الإشعارات».</div></div></body></html>`;
 }
@@ -177,7 +177,7 @@ export async function tick() {
     return { processed: due.length };
   } finally { busy = false; }
 }
-export function retry(ctx, id) { if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير فيول آب'); q.run("UPDATE messages SET status = 'queued', attempts = 0, not_before = NULL, error = NULL WHERE id = ? AND status = 'failed'", id); return { ok: true }; }
+export function retry(ctx, id) { if (!ctx.can('platform.admin')) throw new HttpError(403, 'لمدير هجوم'); q.run("UPDATE messages SET status = 'queued', attempts = 0, not_before = NULL, error = NULL WHERE id = ? AND status = 'failed'", id); return { ok: true }; }
 
 /* ---------------- Webhook واتساب (حالات التسليم) ---------------- */
 export function webhookVerify(query) {

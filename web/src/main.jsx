@@ -217,7 +217,7 @@ function Shell({ me, reloadMe, openDemo }) {
       <div className={'shell' + (collapsed ? ' mini' : '')}>
         <aside className={'side' + (open ? ' open' : '') + (collapsed ? ' collapsed' : '')}>
           <div className="logo">
-            <div className="brand"><img src="/brand/logo-mark.png" className="brand-logo" alt="فيول آب" /><div className="lbl"><b>فيول آب</b><small>FUEL APP</small></div></div>
+            <div className="brand"><img src="/brand/logo-mark.png" className="brand-logo" alt="هجوم" /><div className="lbl"><b>هجوم</b><small>HOJOOM</small></div></div>
             <button className="collapse-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'توسيع القائمة' : 'طي القائمة'} title={collapsed ? 'توسيع القائمة' : 'طي القائمة'}>{collapsed ? <PanelRightOpen size={20} /> : <PanelRightClose size={20} />}</button>
           </div>
           <SideNav nav={nav} me={me} path={path} collapsed={collapsed} onExpand={() => setCollapsed(false)} />

@@ -29,7 +29,7 @@ export default function register(api) {
   api.post('/documents/:id/approve', ...C, requireCap('order.create'), h((req) => docs.approveDocument(req.ctx, req.params.id, req.body)));
   api.get('/market/search', ...C, requireCap('order.create'), h((req) => trips.searchCarriers(req.query, req.ctx)));
   api.post('/orders', ...C, requireCap('order.create'), h((req) => {
-    if (Sec.flag('orders.paused', false)) throw new HttpError(503, Sec.flag('maintenance.message', null) || 'استقبال الطلبات الجديدة موقوف مؤقتًا من إدارة فيول آب — الرحلات الجارية مستمرة');
+    if (Sec.flag('orders.paused', false)) throw new HttpError(503, Sec.flag('maintenance.message', null) || 'استقبال الطلبات الجديدة موقوف مؤقتًا من إدارة هجوم — الرحلات الجارية مستمرة');
     if (req.body.promo_code) Growth.checkPromo(req.ctx.companyId, req.body.promo_code); // يُرفض الكود قبل إنشاء الطلب
     const r = trips.createOrder(req.ctx, req.body);
     if (req.body.recurring_id && r.order_id && !r.duplicate) Ops.onRecurringOrdered(req.ctx, req.body.recurring_id, r.order_id);

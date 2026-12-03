@@ -1,4 +1,4 @@
-// «مساعد فيول آب»: زر «الدعم الفني» العائم، نافذة المحادثة، وسياق الصفحة (طلب/رحلة/معدة/خزان)
+// «مساعد هجوم»: زر «الدعم الفني» العائم، نافذة المحادثة، وسياق الصفحة (طلب/رحلة/معدة/خزان)
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Headset, X, Send, Paperclip, Download, ExternalLink, UserRound, Plus, MessagesSquare, Bot, FileText } from 'lucide-react';
 import { api, useApi, navigate, auth, dt, fail, query } from '../lib.js';
@@ -23,7 +23,7 @@ function Msg({ m, onAction, last }) {
   const mine = m.sender === 'user';
   return (
     <div className={'as-msg ' + m.sender}>
-      {!mine && <div className="as-who">{m.sender === 'agent' ? <><UserRound size={12} /> {m.author_name} — دعم فيول آب</> : <><Bot size={12} /> مساعد فيول آب</>}</div>}
+      {!mine && <div className="as-who">{m.sender === 'agent' ? <><UserRound size={12} /> {m.author_name} — دعم هجوم</> : <><Bot size={12} /> مساعد هجوم</>}</div>}
       {m.body && <div className="as-bubble">{m.body}</div>}
       {m.attachment && <a className="as-att" href={`${m.attachment.url}?token=${auth.token}`} target="_blank" rel="noreferrer"><Paperclip size={13} /> {m.attachment.name}</a>}
       {(m.cards || []).map((c, i) => (
@@ -79,10 +79,10 @@ function Panel() {
   };
   const newChat = async () => { try { setTh(await api('/assist/threads', { method: 'POST', body: ctxState ? { context_type: ctxState.type, context_id: ctxState.id } : {} })); } catch (e) { fail(e); } };
   return (
-    <div className="as-panel" role="dialog" aria-label="مساعد فيول آب">
+    <div className="as-panel" role="dialog" aria-label="مساعد هجوم">
       <div className="as-head">
         <div className="as-avatar"><Headset size={18} /></div>
-        <div className="grow"><b>مساعد فيول آب</b><div className="tiny">{th?.ticket ? `تذكرة ${th.ticket.no} · ${th.ticket.status_ar}` : 'يرد فورًا · ويحوّلك لموظف عند الحاجة'}</div></div>
+        <div className="grow"><b>مساعد هجوم</b><div className="tiny">{th?.ticket ? `تذكرة ${th.ticket.no} · ${th.ticket.status_ar}` : 'يرد فورًا · ويحوّلك لموظف عند الحاجة'}</div></div>
         <button className="as-ic" title="محادثة جديدة" onClick={newChat}><Plus size={18} /></button>
         <button className="as-ic" title="محادثاتي وتذاكري" onClick={() => { navigate('/support'); closeAssistant(); }}><MessagesSquare size={18} /></button>
         <button className="as-ic" title="إغلاق" onClick={closeAssistant}><X size={18} /></button>
@@ -120,7 +120,7 @@ export function MySupport() {
   const TONE = { new: 'info', in_progress: 'warn', waiting_customer: 'bad', closed: 'good' };
   return (
     <>
-      <Title sub="محادثاتك مع مساعد فيول آب وتذاكر الدعم وحالتها">محادثاتي وتذاكر الدعم</Title>
+      <Title sub="محادثاتك مع مساعد هجوم وتذاكر الدعم وحالتها">محادثاتي وتذاكر الدعم</Title>
       <div className="row toolbar"><div className="grow" /><button className="btn primary" onClick={() => openAssistant({ withContext: false })}><Headset size={15} /> محادثة جديدة</button></div>
       <Card flush>{r.loading ? <Spinner /> : !r.data.length ? <Empty>لا توجد محادثات بعد</Empty> : <div className="tscroll"><table className="t">
         <thead><tr><th>المحادثة</th><th>آخر رسالة</th><th>التذكرة</th><th>آخر تحديث</th></tr></thead>

@@ -47,18 +47,18 @@ function entry(ctx, branchId, kind, amt, ref = {}, note) {
   q.run('INSERT INTO wallet_ledger(id,company_id,branch_id,kind,amount_halalas,ref_type,ref_id,note,created_by) VALUES (?,?,?,?,?,?,?,?,?)', uid('wl_'), ctx.companyId, branchId, kind, amt, ref.type || null, ref.id || null, note || KIND_AR[kind], ctx.userId || null);
 }
 
-/* ---------------- حسابات فيول آب البنكية ---------------- */
+/* ---------------- حسابات هجوم البنكية ---------------- */
 const IBAN_RE = /^SA\d{22}$/;
 const cleanIban = (v) => String(v || '').toUpperCase().replace(/\s+/g, '');
 export const fmtIban = (v) => cleanIban(v).replace(/(.{4})/g, '$1 ').trim();
-// حسابات تجريبية تظهر حتى يضيف الأدمن حسابات فيول آب الرسمية (أرقام غير حقيقية)
+// حسابات تجريبية تظهر حتى يضيف الأدمن حسابات هجوم الرسمية (أرقام غير حقيقية)
 const DEMO_BANKS = [
   ['مصرف الراجحي', 'SA0080000000000000000001', '000000000001'], ['البنك الأهلي السعودي', 'SA0010000000000000000002', '000000000002'], ['بنك الرياض', 'SA0020000000000000000003', '000000000003'],
 ];
 export function ensureBankAccounts() {
   if (q.get('SELECT 1 FROM platform_bank_accounts LIMIT 1')) return;
   DEMO_BANKS.forEach(([bank, iban, acc], i) => q.run('INSERT INTO platform_bank_accounts(id,bank_name,beneficiary,iban,account_no,note,sort) VALUES (?,?,?,?,?,?,?)',
-    uid('pba_'), bank, 'شركة فيول آب لخدمات نقل الوقود', iban, acc, 'حساب تجريبي — استبدله بحساب فيول آب الرسمي من الأدمن', i));
+    uid('pba_'), bank, 'شركة هجوم لخدمات نقل الوقود', iban, acc, 'حساب تجريبي — استبدله بحساب هجوم الرسمي من الأدمن', i));
 }
 const shapeBank = (a) => ({ ...a, iban_fmt: fmtIban(a.iban), demo: /^SA00/.test(a.iban) });
 export function bankAccounts(all = false) {
@@ -78,14 +78,14 @@ export function saveBankAccount(ctx, b, id) {
   return shapeBank(q.get('SELECT * FROM platform_bank_accounts WHERE id = ?', id));
 }
 
-/** طلب شحن: العميل يحوّل لأحد حسابات فيول آب ثم يرفع مرجع التحويل (والإيصال اختياريًا) */
+/** طلب شحن: العميل يحوّل لأحد حسابات هجوم ثم يرفع مرجع التحويل (والإيصال اختياريًا) */
 export function requestTopup(ctx, b, receipt) {
   if (ctx.scopeBranchId) throw new HttpError(403, 'شحن المحفظة الرئيسية لمدير الحساب أو المالية');
   const amt = amount(b.amount_sar);
   if (!String(b.bank_ref || '').trim()) throw new HttpError(400, 'أدخل مرجع التحويل البنكي');
   const accs = bankAccounts();
   const acc = b.bank_account_id ? accs.find((a) => a.id === b.bank_account_id) : accs.length === 1 ? accs[0] : null;
-  if (accs.length && !acc) throw new HttpError(400, 'اختر حساب فيول آب الذي حوّلت إليه');
+  if (accs.length && !acc) throw new HttpError(400, 'اختر حساب هجوم الذي حوّلت إليه');
   if (b.transfer_date && (!/^\d{4}-\d{2}-\d{2}$/.test(b.transfer_date) || b.transfer_date > new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10))) throw new HttpError(400, 'تاريخ التحويل غير صحيح');
   const dup = q.get("SELECT number FROM wallet_topups WHERE company_id = ? AND bank_ref = ? AND status <> 'rejected'", ctx.companyId, b.bank_ref.trim());
   if (dup) throw new HttpError(409, `مرجع التحويل مسجّل مسبقًا في الطلب ${dup.number}`);
@@ -106,7 +106,7 @@ export function topupReceipt(ctx, id) {
   return t;
 }
 
-/** اعتماد الشحن من مالية فيول آب بعد مطابقة التحويل */
+/** اعتماد الشحن من مالية هجوم بعد مطابقة التحويل */
 export function decideTopup(ctx, id, approve, note) {
   return tx(() => {
     const t = q.get("SELECT * FROM wallet_topups WHERE id = ? AND status = 'pending'", id);
@@ -167,7 +167,7 @@ export function creditView(ctx, companyId = ctx.companyId) {
     used_halalas: used, reserved_halalas: res, available_halalas: acc ? acc.limit_halalas - used - res : 0, overdue_halalas: overdue, caps_total_halalas: caps.reduce((a, c) => a + (c.cap_halalas || 0), 0), branches: caps };
 }
 
-/** مالية فيول آب تحدد الحد وأيام السداد */
+/** مالية هجوم تحدد الحد وأيام السداد */
 export function setCreditAccount(ctx, companyId, b) {
   const c = q.get("SELECT * FROM companies WHERE id = ? AND type = 'client'", companyId);
   if (!c) throw new HttpError(404, 'الشركة غير موجودة');

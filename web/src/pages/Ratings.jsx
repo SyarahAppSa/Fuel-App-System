@@ -29,7 +29,7 @@ export function RateForm({ trip, onDone, compact }) {
         <button type="button" className={'btn sm ' + (rehire === 0 ? 'danger' : '')} onClick={() => setRehire(0)}><ThumbsDown size={14} /> لا</button></div>
       <textarea className="input" rows={compact ? 2 : 3} placeholder={low ? 'اذكر سبب التقييم المنخفض (مطلوب)' : 'تعليق (اختياري) — يظهر للناقل وفي ملفه'} value={comment} onChange={(e) => setComment(e.target.value)} />
       <button className="btn primary" disabled={!ready || busy} onClick={send}>إرسال التقييم</button>
-      <div className="tiny muted">يُرسل مرة واحدة ويظهر في ملف الناقل ولدى إدارة فيول آب. للناقل حق الرد مرة واحدة.</div>
+      <div className="tiny muted">يُرسل مرة واحدة ويظهر في ملف الناقل ولدى إدارة هجوم. للناقل حق الرد مرة واحدة.</div>
     </div>
   );
 }
@@ -61,7 +61,7 @@ export function ClientRatings() {
         <tbody>{given.map((g) => <tr key={g.trip_id}><td className="num"><b>{g.trip_number}</b><div className="tiny muted">{dOnly(g.created_at)} · {g.rated_by_name}</div></td><td>{g.carrier_name}</td>
           <td><Stars v={g.overall} size={13} /></td><td><CritStars r={g} /></td><td>{g.would_rehire == null ? '—' : g.would_rehire ? <Chip tone="good">نعم</Chip> : <Chip tone="bad">لا</Chip>}</td>
           <td className="small" style={{ whiteSpace: 'normal', maxWidth: 360 }}>{g.comment || <span className="muted">بلا تعليق</span>}{g.reply && <div className="reply"><MessageSquareReply size={13} /> <b>رد الناقل:</b> {g.reply}</div>}</td></tr>)}</tbody></table></div> : <Empty>لم تقيّم أي رحلة بعد</Empty>}</Card>}
-      {tab === 'carriers' && <Card flush>{by_carrier.length ? <table className="t"><thead><tr><th>الناقل</th><th>تقييماتك</th><th>متوسطك</th><th>متوسطه على فيول آب</th><th>تتعامل معه مجددًا</th><th>منخفضة</th></tr></thead>
+      {tab === 'carriers' && <Card flush>{by_carrier.length ? <table className="t"><thead><tr><th>الناقل</th><th>تقييماتك</th><th>متوسطك</th><th>متوسطه على هجوم</th><th>تتعامل معه مجددًا</th><th>منخفضة</th></tr></thead>
         <tbody>{by_carrier.map((c) => <tr key={c.carrier_id} className="click" onClick={() => navigate('/carriers/' + c.carrier_id)}><td><b>{c.carrier_name}</b></td><td className="num">{c.count}</td><td><Stars v={c.avg} size={13} /></td>
           <td><Stars v={c.platform.overall} count={c.platform.count} size={12} /></td><td className="num">{c.rehire_pct == null ? '—' : c.rehire_pct + '٪'}</td><td className="num" style={{ color: c.low ? 'var(--bad)' : undefined }}>{c.low}</td></tr>)}</tbody></table> : <Empty />}</Card>}
     </>

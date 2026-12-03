@@ -28,10 +28,10 @@ const AR = (s) => String(s ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨
 
 export async function template(ctx) {
   const { default: ExcelJS } = await import('exceljs');
-  const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+  const wb = new ExcelJS.Workbook(); wb.creator = 'هجوم';
   const ws = wb.addWorksheet('المعدات', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
   const hr = ws.addRow(COLS.map(header)); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  hr.eachCell((c, i) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLS[i - 1][2] ? 'FFC00000' : 'FF000098' } }; });
+  hr.eachCell((c, i) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLS[i - 1][2] ? 'FFC00000' : 'FF0B1240' } }; });
   const p = q.get('SELECT p.code, s.name site, b.name branch FROM projects p LEFT JOIN branches b ON b.id = p.branch_id LEFT JOIN sites s ON s.project_id = p.id WHERE p.company_id = ? ORDER BY p.code LIMIT 1', ctx.companyId) || {};
   COLS.forEach((c, i) => { ws.getColumn(i + 1).width = Math.max(16, c[0].length + 6); });
   const help = wb.addWorksheet('التعليمات', { views: [{ rightToLeft: true }] });
@@ -150,10 +150,10 @@ export async function rejectedFile(ctx, rawRows, includeDuplicates) {
   const chk = check(ctx, rawRows);
   const bad = chk.rows.filter((r) => r.status === 'error' || (includeDuplicates && r.status === 'duplicate'));
   const { default: ExcelJS } = await import('exceljs');
-  const wb = new ExcelJS.Workbook(); wb.creator = 'فيول آب';
+  const wb = new ExcelJS.Workbook(); wb.creator = 'هجوم';
   const ws = wb.addWorksheet('صفوف للتصحيح', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
   const hr = ws.addRow([...COLS.map(header), 'الصف في الملف الأصلي', 'سبب الرفض']); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000098' } }; });
+  hr.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1240' } }; });
   for (const r of bad) { const m = mapRow(r.raw); ws.addRow([...COLS.map((c) => (c[1] === 'tank_capacity' && m[c[1]] !== '' && !isNaN(m[c[1]]) ? Number(m[c[1]]) : m[c[1]])), r.row, r.status === 'duplicate' ? 'رقم المعدة موجود مسبقًا في الشركة' : r.errors.join('؛ ')]); }
   COLS.forEach((c, i) => { ws.getColumn(i + 1).width = Math.max(16, c[0].length + 6); }); ws.getColumn(COLS.length + 2).width = 60;
   return { buf: Buffer.from(await wb.xlsx.writeBuffer()), count: bad.length };

@@ -17,8 +17,8 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
     const pw = process.env.FUELAPP_ADMIN_PASSWORD || '';
     if (!email || pw.length < 10) { console.error('للتشغيل الفعلي اضبط FUELAPP_ADMIN_EMAIL وFUELAPP_ADMIN_PASSWORD (10 أحرف على الأقل)'); process.exit(1); }
     const u = uid('usr_');
-    q.run("INSERT INTO companies(id,type,name_ar,name_en,city,status,is_demo,settings_json) VALUES ('co_fuelapp','platform','فيول آب','Fuel App','الرياض','approved',0,'{\"commission_pct\":3}')");
-    q.run('INSERT INTO users(id,name,email,password_hash) VALUES (?,?,?,?)', u, 'إدارة فيول آب', email, hashPassword(pw));
+    q.run("INSERT INTO companies(id,type,name_ar,name_en,city,status,is_demo,settings_json) VALUES ('co_fuelapp','platform','هجوم','Hojoom','الرياض','approved',0,'{\"commission_pct\":3}')");
+    q.run('INSERT INTO users(id,name,email,password_hash) VALUES (?,?,?,?)', u, 'إدارة هجوم', email, hashPassword(pw));
     q.run("INSERT INTO memberships(id,user_id,company_id,role) VALUES (?,?,'co_fuelapp','platform_admin')", uid('mem_'), u);
     for (const l of [['lp_ryd', 'RBP', 'محطة توزيع الرياض', 'الرياض'], ['lp_dmm', 'DBP', 'محطة توزيع الدمام', 'الدمام'], ['lp_jed', 'JBP', 'محطة توزيع جدة', 'جدة'], ['lp_qsm', 'QBP', 'محطة توزيع القصيم', 'بريدة']])
       q.run('INSERT INTO loading_points(id,code,name,city) VALUES (?,?,?,?)', ...l);
@@ -106,4 +106,4 @@ import('./services/operations.js').then((Ops) => Jobs.runJob('recurring', 'تذ�
 }
 
 const port = Number(process.env.PORT || 3000);
-createApp().listen(port, () => console.log(`فيول آب يعمل على http://localhost:${port} — البيانات: ${dbFile}`));
+createApp().listen(port, () => console.log(`هجوم يعمل على http://localhost:${port} — البيانات: ${dbFile}`));

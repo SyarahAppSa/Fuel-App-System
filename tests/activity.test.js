@@ -98,17 +98,17 @@ test('موظف الدعم يعدّل سجلًا ضمن صلاحياته: اسم�
   // تقرير الشركة
   const acts = ok(await call('GET', '/activity/actions', undefined, 'client'));
   const x = acts.find((y) => y.ref === 'GR-14M-03');
-  assert.equal(x.user_name, 'سارة القحطاني'); assert.equal(x.who_ar, 'سارة القحطاني (دعم فيول آب)'); assert.equal(x.support_reason, 'مراجعة المعدات والأرصدة — بلاغ 77');
+  assert.equal(x.user_name, 'سارة القحطاني'); assert.equal(x.who_ar, 'سارة القحطاني (دعم هجوم)'); assert.equal(x.support_reason, 'مراجعة المعدات والأرصدة — بلاغ 77');
   assert.deepEqual(x.changes.find((c) => c.field === 'الاسم'), { field: 'الاسم', from: 'جريدر 14M', to: 'جريدر 14M (مُراجع)' });
   const cs = ok(await call('GET', '/activity/sessions', undefined, 'client')).find((y) => y.is_support);
-  assert.equal(cs.who_ar, 'سارة القحطاني (دعم فيول آب)'); assert.equal(cs.company_name, q.get("SELECT name_ar FROM companies WHERE id='co_cli1'").name_ar); assert.equal(cs.kind_ar, 'دخول دعم لحساب العميل');
+  assert.equal(cs.who_ar, 'سارة القحطاني (دعم هجوم)'); assert.equal(cs.company_name, q.get("SELECT name_ar FROM companies WHERE id='co_cli1'").name_ar); assert.equal(cs.kind_ar, 'دخول دعم لحساب العميل');
   // تقرير الأدمن (كل الشركات + فلاتر)
   const all = ok(await call('GET', '/activity/actions?company_id=co_cli1&category=assets', undefined, 'admin'));
   assert.ok(all.some((y) => y.ref === 'GR-14M-03' && y.user_name === 'سارة القحطاني'));
   assert.ok(!ok(await call('GET', '/activity/actions?category=assets', undefined, 'admin')).some((y) => y.category !== 'assets'));
   await login('carrier', 'carrier1@fuelapp.demo', { ua: UA.win, ip: '10.3.3.3' });
   const adminSessions = ok(await call('GET', '/activity/sessions', undefined, 'admin'));
-  assert.ok(adminSessions.some((y) => y.user_email === 'admin@fuelapp.demo'), 'الأدمن يرى جلسات موظفي فيول آب');
+  assert.ok(adminSessions.some((y) => y.user_email === 'admin@fuelapp.demo'), 'الأدمن يرى جلسات موظفي هجوم');
   assert.ok(adminSessions.some((y) => y.company_id === 'co_car1'), 'وجلسات كل الشركات');
   // الشركة لا ترى جلسات شركات أخرى ولا جلسات الأدمن خارج حسابها
   assert.ok(ok(await call('GET', '/activity/sessions', undefined, 'client')).every((y) => y.company_id === 'co_cli1'));

@@ -1,4 +1,4 @@
--- فيول آب | نموذج البيانات - المرحلة الأولى
+-- هجوم | نموذج البيانات - المرحلة الأولى
 -- الوحدات: الكميات بالملّيلتر (INTEGER)، المبالغ بالهللة (INTEGER)، الأوقات ISO-8601 UTC وتعرض بتوقيت الرياض
 PRAGMA foreign_keys = ON;
 
@@ -974,7 +974,7 @@ CREATE TABLE IF NOT EXISTS activity_log (
 CREATE INDEX IF NOT EXISTS ix_activity_login ON activity_log(login_id, at);
 CREATE INDEX IF NOT EXISTS ix_activity_company ON activity_log(company_id, at);
 
--- «مساعد فيول آب»: محادثات العملاء والناقلين، الرسائل، والتذاكر
+-- «مساعد هجوم»: محادثات العملاء والناقلين، الرسائل، والتذاكر
 CREATE TABLE IF NOT EXISTS chat_threads (
   id TEXT PRIMARY KEY, company_id TEXT NOT NULL, user_id TEXT NOT NULL, membership_id TEXT, branch_id TEXT,
   context_type TEXT, context_id TEXT, context_label TEXT, ticket_id TEXT,
@@ -1006,7 +1006,7 @@ CREATE TABLE IF NOT EXISTS import_jobs (
 );
 CREATE INDEX IF NOT EXISTS ix_import_jobs ON import_jobs(company_id, created_at);
 
--- حسابات فيول آب البنكية التي يحوّل لها العملاء لشحن المحفظة (يديرها الأدمن)
+-- حسابات هجوم البنكية التي يحوّل لها العملاء لشحن المحفظة (يديرها الأدمن)
 CREATE TABLE IF NOT EXISTS platform_bank_accounts (
   id TEXT PRIMARY KEY, bank_name TEXT NOT NULL, beneficiary TEXT NOT NULL, iban TEXT NOT NULL, account_no TEXT, swift TEXT, note TEXT,
   active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT

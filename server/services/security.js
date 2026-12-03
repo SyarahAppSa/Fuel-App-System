@@ -73,8 +73,8 @@ export async function setupStart(ctx) {
   const ex = twoFaOf(ctx.userId); if (ex?.enabled) throw new HttpError(409, 'التحقق بخطوتين مفعّل مسبقًا');
   const secret = b32encode(crypto.randomBytes(20));
   q.run('INSERT INTO user_2fa(user_id,secret_enc,enabled) VALUES (?,?,0) ON CONFLICT(user_id) DO UPDATE SET secret_enc = excluded.secret_enc, enabled = 0', ctx.userId, encrypt(secret));
-  const label = encodeURIComponent(`فيول آب:${ctx.email}`);
-  const uri = `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('FuelApp')}&algorithm=SHA1&digits=6&period=30`;
+  const label = encodeURIComponent(`هجوم:${ctx.email}`);
+  const uri = `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('Hojoom')}&algorithm=SHA1&digits=6&period=30`;
   const QR = await import('qrcode');
   return { secret, uri, qr_svg: await QR.toString(uri, { type: 'svg', margin: 1 }) };
 }
@@ -96,7 +96,7 @@ export function regenerateRecovery(ctx, code) {
 }
 export function disable(ctx, code, targetUserId) {
   const self = !targetUserId || targetUserId === ctx.userId;
-  if (!self && !ctx.can('platform.staff')) throw new HttpError(403, 'تعطيل التحقق لمستخدم آخر لمدير فيول آب فقط');
+  if (!self && !ctx.can('platform.staff')) throw new HttpError(403, 'تعطيل التحقق لمستخدم آخر لمدير هجوم فقط');
   const uidT = self ? ctx.userId : targetUserId;
   if (self) { if (required(ctx.role)) throw new HttpError(409, 'التحقق بخطوتين إلزامي لدورك — لا يمكن تعطيله'); verifyCode(uidT, code); }
   q.run('DELETE FROM user_2fa WHERE user_id = ?', uidT);

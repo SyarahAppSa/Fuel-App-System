@@ -23,7 +23,7 @@ export function openDb(file = process.env.FUELAPP_DB || path.join(ROOT, 'data', 
 /** ترحيل قواعد البيانات القائمة: أعمدة أُضيفت بعد الإصدار الأول */
 function migrate(d) {
   const cols = (t) => d.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
-  // دور «موظف دعم فيول آب»: توسيع قيد الأدوار في جدول العضويات (إعادة بناء الجدول بنفس البيانات)
+  // دور «موظف دعم هجوم»: توسيع قيد الأدوار في جدول العضويات (إعادة بناء الجدول بنفس البيانات)
   const msql = d.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'memberships'").get()?.sql || '';
   if (msql && !msql.includes('platform_support')) {
     d.exec('PRAGMA foreign_keys = OFF');
@@ -52,6 +52,13 @@ function migrate(d) {
   if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'referrals'").get() && !cols('referrals').includes('reward_pct')) d.exec('ALTER TABLE referrals ADD COLUMN reward_pct INTEGER');
   if (!cols('orders').includes('promo_code')) d.exec('ALTER TABLE orders ADD COLUMN promo_code TEXT');
   if (!cols('invoices').includes('discount_halalas')) d.exec('ALTER TABLE invoices ADD COLUMN discount_halalas INTEGER NOT NULL DEFAULT 0');
+  // تغيير الهوية إلى «هجوم»: اسم الشركة المشغّلة، أسماء مستخدميها، ومقالات المساعد (آمن للتكرار)
+  if (d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'help_articles'").get()) {
+    d.exec(`UPDATE companies SET name_ar = replace(name_ar, 'فيول آب', 'هجوم'), name_en = replace(COALESCE(name_en,''), 'Fuel App', 'Hojoom') WHERE type = 'platform' AND (name_ar LIKE '%فيول آب%' OR name_en LIKE '%Fuel App%')`);
+    d.exec(`UPDATE users SET name = replace(name, 'فيول آب', 'هجوم') WHERE name LIKE '%فيول آب%'`);
+    d.exec(`UPDATE help_articles SET title = replace(title, 'فيول آب', 'هجوم'), body = replace(body, 'فيول آب', 'هجوم') WHERE title LIKE '%فيول آب%' OR body LIKE '%فيول آب%'`);
+    d.exec(`UPDATE platform_bank_accounts SET beneficiary = replace(beneficiary, 'فيول آب', 'هجوم') WHERE beneficiary LIKE '%فيول آب%'`);
+  }
   const oc = cols('orders');
   for (const c of ['contract_id', 'contract_rate_id', 'package_id', 'reservation_id', 'quote_request_id']) if (!oc.includes(c)) d.exec(`ALTER TABLE orders ADD COLUMN ${c} TEXT`);
   const sc = cols('sites');

@@ -1,4 +1,4 @@
-// لوحة الطوارئ لإدارة فيول آب: صحة الخادم لحظيًا، نبض المهام الدورية، الأخطاء، ما يحتاج تدخل، ومفاتيح الطوارئ
+// لوحة الطوارئ لإدارة هجوم: صحة الخادم لحظيًا، نبض المهام الدورية، الأخطاء، ما يحتاج تدخل، ومفاتيح الطوارئ
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { q, now, HttpError } from '../db.js';
 import { flag, setFlag } from './security.js';
@@ -26,13 +26,13 @@ export const FLAGS = {
   'ai.paused': { label: 'إيقاف الذكاء الاصطناعي', hint: 'يعمل المحرك القاعدي المجاني بدلًا منه', type: 'bool' },
   'orders.paused': { label: 'إيقاف استقبال طلبات نقل جديدة', hint: 'يظهر للعميل سبب الإيقاف؛ الرحلات الجارية تستمر', type: 'bool' },
   'tracking.sim_paused': { label: 'إيقاف محاكاة التتبع (النسخة التجريبية)', type: 'bool' },
-  'maintenance.read_only': { label: 'وضع الصيانة: عرض فقط', hint: 'يوقف أي تعديل للمستخدمين عدا إدارة فيول آب', type: 'bool' },
+  'maintenance.read_only': { label: 'وضع الصيانة: عرض فقط', hint: 'يوقف أي تعديل للمستخدمين عدا إدارة هجوم', type: 'bool' },
   'maintenance.banner': { label: 'شريط تنبيه لكل المستخدمين', type: 'text' },
   'maintenance.message': { label: 'رسالة وضع الصيانة', type: 'text' },
 };
 export function flags() { return Object.entries(FLAGS).map(([key, f]) => ({ key, ...f, value: flag(key, f.type === 'bool' ? false : null), meta: q.get('SELECT updated_at, (SELECT name FROM users WHERE id = updated_by) by_name FROM platform_flags WHERE key = ?', key) || null })); }
 export function updateFlag(ctx, key, value) {
-  if (!ctx.can('platform.admin')) throw new HttpError(403, 'مفاتيح الطوارئ لمدير فيول آب');
+  if (!ctx.can('platform.admin')) throw new HttpError(403, 'مفاتيح الطوارئ لمدير هجوم');
   const f = FLAGS[key]; if (!f) throw new HttpError(404, 'مفتاح غير معروف');
   setFlag(ctx, key, f.type === 'bool' ? !!value : (String(value || '').trim() || null));
   return { ok: true };

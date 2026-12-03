@@ -113,7 +113,7 @@ test('٣) إغلاق سبب الحادث يعيد المركبة للإسناد 
 
 test('٤) إجازة سائق عليه رحلة قادمة: تنبيه التشغيل، منع الإسناد، تنبيه قرب العودة، وعودته بعد اعتماد الموارد البشرية', async () => {
   // drv_1 مسند الآن لرحلة بعد 30 ساعة؛ الموارد البشرية تجدول إجازة تغطيها
-  const from = new Date(Date.now() + 864e5).toISOString().slice(0, 10), to = new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10);
+  const ry = (d) => new Date(Date.now() + 3 * 3600e3 + d * 864e5).toISOString().slice(0, 10); const from = ry(1), to = ry(4); // بتوقيت الرياض
   fail(await call('POST', '/ops/holds', { target_type: 'driver', target_id: 'drv_1', reason_id: reasonId('co_car1', 'leave'), starts_at: from, ends_at: to, details: { leave_type: 'annual' } }, 'disp'), 403, /الموارد البشرية/);
   const lv = ok(await call('POST', '/ops/holds', { target_type: 'driver', target_id: 'drv_1', reason_id: reasonId('co_car1', 'leave'), starts_at: from, ends_at: to, details: { leave_type: 'annual', note: 'إجازة سنوية معتمدة' }, files: [await file('hr', 'hr', PDF, 'leave.pdf', 'application/pdf')] }, 'hr'));
   assert.equal(lv.status, 'scheduled');

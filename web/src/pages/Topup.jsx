@@ -1,4 +1,4 @@
-// «شحن المحفظة»: حسابات فيول آب البنكية للعميل، وطلب الشحن بمرجع التحويل والإيصال، ومتابعة الطلبات
+// «شحن المحفظة»: حسابات هجوم البنكية للعميل، وطلب الشحن بمرجع التحويل والإيصال، ومتابعة الطلبات
 import React, { useState } from 'react';
 import { Landmark, Copy, Check, Upload, Send, FileText, Info, Plus, Pencil } from 'lucide-react';
 import { api, useApi, navigate, auth, dt, dOnly, fail, toast, sar, today } from '../lib.js';
@@ -11,7 +11,7 @@ function CopyBtn({ text, label }) {
     {done ? <Check size={14} /> : <Copy size={14} />}</button>;
 }
 
-/** بطاقة حساب بنكي لفيول آب */
+/** بطاقة حساب بنكي لهجوم */
 export function BankCard({ a, selected, onSelect }) {
   return (
     <div className={'tp-bank' + (selected ? ' on' : '') + (onSelect ? ' click' : '')} onClick={onSelect} data-bank={a.id}>
@@ -46,9 +46,9 @@ export function TopupPage() {
   };
   return (
     <>
-      <Title sub="حوّل إلى أحد حسابات فيول آب البنكية ثم سجّل التحويل لإضافته إلى المحفظة الرئيسية">شحن المحفظة</Title>
-      <div className="tp-steps"><span><b>١</b> اختر حساب فيول آب وحوّل المبلغ من بنكك</span><span><b>٢</b> سجّل المبلغ ومرجع التحويل وأرفق الإيصال</span><span><b>٣</b> تطابق مالية فيول آب التحويل ويُضاف الرصيد</span></div>
-      <Card title="حسابات فيول آب البنكية" icon={<Landmark size={18} color="var(--brand)" />}>
+      <Title sub="حوّل إلى أحد حسابات هجوم البنكية ثم سجّل التحويل لإضافته إلى المحفظة الرئيسية">شحن المحفظة</Title>
+      <div className="tp-steps"><span><b>١</b> اختر حساب هجوم وحوّل المبلغ من بنكك</span><span><b>٢</b> سجّل المبلغ ومرجع التحويل وأرفق الإيصال</span><span><b>٣</b> تطابق مالية هجوم التحويل ويُضاف الرصيد</span></div>
+      <Card title="حسابات هجوم البنكية" icon={<Landmark size={18} color="var(--brand)" />}>
         {banks.loading ? <Spinner /> : !accs.length ? <Empty>لا توجد حسابات متاحة حاليًا — تواصل مع الدعم الفني</Empty> : <>
           <div className="tp-banks">{accs.map((a) => <BankCard key={a.id} a={a} selected={sel === a.id} onSelect={manage ? () => setV({ ...v, bank_account_id: a.id }) : null} />)}</div>
           <div className="tiny muted mt"><Info size={12} /> اكتب رقم الطلب أو اسم شركتك في وصف التحويل لتسريع المطابقة. لا تحوّل لأي حساب غير المذكور هنا.</div></>}
@@ -83,7 +83,7 @@ export function TopupPage() {
   );
 }
 
-/** إدارة حسابات فيول آب البنكية (الأدمن) */
+/** إدارة حسابات هجوم البنكية (الأدمن) */
 export function BankAccountsAdmin() {
   const me = useMe();
   const r = useApi('/admin/bank-accounts');
@@ -94,12 +94,12 @@ export function BankAccountsAdmin() {
   };
   const fin = can(me, 'platform.finance');
   return (
-    <Card title="حسابات فيول آب البنكية (تظهر للعملاء عند الشحن)" icon={<Landmark size={17} color="var(--brand)" />} actions={fin && <button className="btn sm primary" onClick={() => setEdit({ active: 1 })}><Plus size={14} /> إضافة حساب</button>}>
+    <Card title="حسابات هجوم البنكية (تظهر للعملاء عند الشحن)" icon={<Landmark size={17} color="var(--brand)" />} actions={fin && <button className="btn sm primary" onClick={() => setEdit({ active: 1 })}><Plus size={14} /> إضافة حساب</button>}>
       {!r.data ? <Spinner /> : <div className="tp-banks">{r.data.map((a) => <div key={a.id} style={{ position: 'relative', opacity: a.active ? 1 : 0.5 }}>
         <BankCard a={a} />{fin && <button className="btn sm" style={{ position: 'absolute', top: 12, insetInlineEnd: 12 }} onClick={() => setEdit(a)}><Pencil size={13} /> تعديل</button>}
         {!a.active && <div className="tiny muted" style={{ marginTop: 4 }}>موقوف — لا يظهر للعملاء</div>}</div>)}</div>}
       {edit && <Modal title={edit.id ? 'تعديل حساب بنكي' : 'إضافة حساب بنكي'} onClose={() => setEdit(null)}><form className="stack" onSubmit={save}>
-        <div className="grid g2"><Field label="اسم البنك"><input name="bank_name" className="input" defaultValue={edit.bank_name} required /></Field><Field label="اسم المستفيد"><input name="beneficiary" className="input" defaultValue={edit.beneficiary || 'شركة فيول آب لخدمات نقل الوقود'} required /></Field></div>
+        <div className="grid g2"><Field label="اسم البنك"><input name="bank_name" className="input" defaultValue={edit.bank_name} required /></Field><Field label="اسم المستفيد"><input name="beneficiary" className="input" defaultValue={edit.beneficiary || 'شركة هجوم لخدمات نقل الوقود'} required /></Field></div>
         <Field label="الآيبان" hint="SA + 22 رقمًا"><input name="iban" className="input ltr num" defaultValue={edit.iban_fmt} placeholder="SA00 0000 0000 0000 0000 0000" required /></Field>
         <div className="grid g3"><Field label="رقم الحساب"><input name="account_no" className="input ltr num" defaultValue={edit.account_no} /></Field><Field label="SWIFT"><input name="swift" className="input ltr" defaultValue={edit.swift} /></Field><Field label="الترتيب"><input name="sort" type="number" className="input" defaultValue={edit.sort || 0} /></Field></div>
         <Field label="ملاحظة داخلية"><input name="note" className="input" defaultValue={edit.note} /></Field>
