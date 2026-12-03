@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS memberships (
   user_id TEXT NOT NULL REFERENCES users(id),
   company_id TEXT NOT NULL REFERENCES companies(id),
   role TEXT NOT NULL CHECK (role IN ('client_admin','procurement','project_manager','fuel_supervisor','finance',
-                                     'carrier_admin','dispatcher','driver','site_receiver','platform_admin','platform_ops','platform_reviewer','platform_support','supplier_admin','hr_officer')),
+                                     'carrier_admin','dispatcher','driver','site_receiver','platform_admin','platform_ops','platform_reviewer','platform_support','supplier_admin','hr_officer','employee','storekeeper','line_manager')),
   scope_project_id TEXT,
   scope_site_id TEXT,
   approval_limit_halalas INTEGER,
@@ -1135,3 +1135,55 @@ CREATE TABLE IF NOT EXISTS phone_consents (
   requested_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   accepted_at TEXT, ip TEXT, device TEXT, revoked_at TEXT, revoked_by TEXT, revoke_reason TEXT
 );
+
+-- ===== العُهد والطلبات والموافقات (cx) =====
+CREATE TABLE IF NOT EXISTS cx_people (membership_id TEXT PRIMARY KEY, company_id TEXT NOT NULL, manager_membership_id TEXT, employee_no TEXT, department TEXT, job_title TEXT, status TEXT NOT NULL DEFAULT 'active');
+CREATE TABLE IF NOT EXISTS cx_grants (membership_id TEXT PRIMARY KEY, company_id TEXT NOT NULL, perms_json TEXT NOT NULL DEFAULT '[]', warehouse_ids_json TEXT NOT NULL DEFAULT '[]', updated_by TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS cx_settings (company_id TEXT PRIMARY KEY, settings_json TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS cx_delegations (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, from_membership_id TEXT NOT NULL, to_membership_id TEXT NOT NULL, starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, reason TEXT, active INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS cx_flows (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, req_type TEXT NOT NULL, name TEXT NOT NULL, branch_id TEXT, project_id TEXT, min_amount_halalas INTEGER, max_amount_halalas INTEGER, steps_json TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS cx_warehouses (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, branch_id TEXT, project_id TEXT, keeper_membership_id TEXT, active INTEGER NOT NULL DEFAULT 1, UNIQUE (company_id, code));
+CREATE TABLE IF NOT EXISTS cx_items (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL DEFAULT 'حبة', category TEXT NOT NULL DEFAULT 'part', tracking TEXT NOT NULL DEFAULT 'qty' CHECK (tracking IN ('qty','serial')), min_qty REAL NOT NULL DEFAULT 0, unit_cost_halalas INTEGER NOT NULL DEFAULT 0, qr_token TEXT UNIQUE, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (company_id, code));
+CREATE TABLE IF NOT EXISTS cx_stock (warehouse_id TEXT NOT NULL, item_id TEXT NOT NULL, qty REAL NOT NULL DEFAULT 0 CHECK (qty >= 0), bin TEXT, PRIMARY KEY (warehouse_id, item_id));
+CREATE TABLE IF NOT EXISTS cx_serials (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, item_id TEXT NOT NULL, serial TEXT NOT NULL, warehouse_id TEXT, status TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock','issued','installed','returned','scrapped')), target_type TEXT, target_id TEXT, work_order_id TEXT, qr_token TEXT UNIQUE, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (company_id, item_id, serial));
+CREATE TABLE IF NOT EXISTS cx_moves (id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('receive','issue','transfer','return','count')), item_id TEXT NOT NULL, serial_id TEXT,
+  from_warehouse_id TEXT, to_warehouse_id TEXT, qty REAL NOT NULL, before_qty REAL, after_qty REAL, unit_cost_halalas INTEGER, total_cost_halalas INTEGER,
+  target_type TEXT, target_id TEXT, work_order_id TEXT, request_id TEXT, request_line_id TEXT, note TEXT, op_key TEXT UNIQUE,
+  by_user TEXT, received_by TEXT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE INDEX IF NOT EXISTS ix_cx_moves_item ON cx_moves(item_id, at);
+CREATE TABLE IF NOT EXISTS cx_assets (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, serial TEXT,
+  branch_id TEXT, project_id TEXT, location TEXT, warehouse_id TEXT,
+  status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available','assigned','maintenance','lost','damaged','review','retired')),
+  holder_type TEXT CHECK (holder_type IN ('employee','project')), holder_id TEXT, condition TEXT, accessories TEXT, value_halalas INTEGER, qr_token TEXT UNIQUE,
+  due_back_on TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (company_id, code));
+CREATE TABLE IF NOT EXISTS cx_asset_moves (id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL, asset_id TEXT NOT NULL,
+  kind TEXT NOT NULL, from_holder_type TEXT, from_holder_id TEXT, to_holder_type TEXT, to_holder_id TEXT,
+  handed_by TEXT, received_by TEXT, status_before TEXT, status_after TEXT, condition_before TEXT, condition_after TEXT, accessories TEXT, note TEXT,
+  request_id TEXT, confirm_status TEXT CHECK (confirm_status IN ('pending','confirmed','disputed')), confirmed_at TEXT, dispute_note TEXT, review_result TEXT,
+  by_user TEXT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE INDEX IF NOT EXISTS ix_cx_am_asset ON cx_asset_moves(asset_id, at);
+CREATE TABLE IF NOT EXISTS cx_files (id INTEGER PRIMARY KEY AUTOINCREMENT, company_id TEXT NOT NULL, owner_type TEXT NOT NULL, owner_id TEXT NOT NULL, file_id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'photo', created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE INDEX IF NOT EXISTS ix_cx_files ON cx_files(owner_type, owner_id);
+CREATE TABLE IF NOT EXISTS work_orders (id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT NOT NULL, title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed','cancelled')), opened_by TEXT, opened_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), closed_at TEXT, closed_by TEXT, note TEXT);
+CREATE TABLE IF NOT EXISTS cx_requests (id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL, type TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','returned','rejected','approved','partially_fulfilled','fulfilled','completed','cancelled')),
+  requester_membership_id TEXT NOT NULL, requester_user_id TEXT NOT NULL, branch_id TEXT, project_id TEXT,
+  asset_id TEXT, target_type TEXT, target_id TEXT, work_order_id TEXT, warehouse_id TEXT, to_warehouse_id TEXT, to_membership_id TEXT, contract_id TEXT,
+  title TEXT NOT NULL, reason TEXT, amount_halalas INTEGER NOT NULL DEFAULT 0, supplier TEXT, data_json TEXT NOT NULL DEFAULT '{}',
+  flow_id TEXT, steps_json TEXT NOT NULL DEFAULT '[]', step INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1,
+  step_since TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT, approved_at TEXT, fulfilled_at TEXT, completed_at TEXT);
+CREATE TABLE IF NOT EXISTS cx_request_lines (id TEXT PRIMARY KEY, request_id TEXT NOT NULL, item_id TEXT, description TEXT NOT NULL, qty REAL NOT NULL CHECK (qty > 0), qty_done REAL NOT NULL DEFAULT 0, unit_cost_halalas INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS cx_decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL, step INTEGER NOT NULL, revision INTEGER NOT NULL, step_label TEXT,
+  decision TEXT NOT NULL CHECK (decision IN ('approve','reject','return','comment')), user_id TEXT NOT NULL, membership_id TEXT, on_behalf_membership_id TEXT, comment TEXT, version_id TEXT,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS cx_events (id INTEGER PRIMARY KEY AUTOINCREMENT, company_id TEXT NOT NULL, request_id TEXT, contract_id TEXT, action TEXT NOT NULL, user_id TEXT, data_json TEXT, at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS cx_contracts (id TEXT PRIMARY KEY, no TEXT NOT NULL UNIQUE, company_id TEXT NOT NULL, title TEXT NOT NULL, supplier TEXT NOT NULL, supplier_email TEXT, project_id TEXT, branch_id TEXT, scope TEXT,
+  value_halalas INTEGER NOT NULL DEFAULT 0, start_date TEXT NOT NULL, end_date TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('approved','sent','signed','active','expired','terminated','renewed')),
+  parent_contract_id TEXT, request_id TEXT, approved_version_id TEXT, signed_at TEXT, signer_name TEXT, sign_proof_json TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS cx_contract_versions (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, request_id TEXT, contract_id TEXT, version INTEGER NOT NULL, file_id TEXT NOT NULL, sha256 TEXT NOT NULL, note TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+CREATE TABLE IF NOT EXISTS cx_contract_sends (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, contract_id TEXT NOT NULL, version_id TEXT NOT NULL, channel TEXT NOT NULL, recipient TEXT NOT NULL, token TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent','opened','signed','revoked')), sent_by TEXT, sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), opened_at TEXT, signed_at TEXT, signer_name TEXT, signer_title TEXT, ip TEXT, device TEXT);

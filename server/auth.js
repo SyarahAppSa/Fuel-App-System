@@ -30,12 +30,15 @@ export const ROLE_CAPS = {
   platform_reviewer: ['platform.view', 'platform.finance', 'platform.export'],
   supplier_admin:  [],
   hr_officer:      [],
+  employee:        [],
+  storekeeper:     ['asset.view'],
+  line_manager:    ['asset.view'],
 };
 
 export const ROLE_LABELS = {
   client_admin: 'مدير حساب الشركة', procurement: 'المشتريات', project_manager: 'مدير المشروع',
   fuel_supervisor: 'مشرف الوقود', finance: 'المالية', site_receiver: 'مستلم الموقع',
-  carrier_admin: 'مدير الناقل', dispatcher: 'مسؤول الإسناد', driver: 'سائق', platform_admin: 'إدارة فيول آب', platform_ops: 'العمليات (فيول آب)', platform_reviewer: 'المراجعة (فيول آب)', fuelapp_support: 'دعم فني فيول آب (داخل حساب العميل)', platform_support: 'موظف دعم فيول آب', supplier_admin: 'مدير المورد', hr_officer: 'الموارد البشرية',
+  carrier_admin: 'مدير الناقل', dispatcher: 'مسؤول الإسناد', driver: 'سائق', platform_admin: 'إدارة فيول آب', platform_ops: 'العمليات (فيول آب)', platform_reviewer: 'المراجعة (فيول آب)', fuelapp_support: 'دعم فني فيول آب (داخل حساب العميل)', platform_support: 'موظف دعم فيول آب', supplier_admin: 'مدير المورد', hr_officer: 'الموارد البشرية', employee: 'موظف', storekeeper: 'أمين مستودع', line_manager: 'مدير معتمد',
 };
 
 import { capsFor, clean } from './services/supportperms.js';

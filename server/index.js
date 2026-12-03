@@ -58,6 +58,11 @@ if (!q.get('SELECT 1 FROM companies LIMIT 1')) {
     if (q.get("SELECT 1 FROM companies WHERE id = 'co_car1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); O.seedDemoOps(DEMO_PASSWORD); }
     setInterval(() => { try { O.tick(); } catch (e) { console.error('تنبيهات العمليات التشغيلية:', e.message); } }, 60_000);
   }
+  // العُهد والطلبات والموافقات: تنبيهات التأخر وانتهاء العقود، وبيانات العرض
+  { const X = await import('./services/cx.js');
+    if (q.get("SELECT 1 FROM companies WHERE id = 'co_cli1' AND is_demo = 1")) { const { DEMO_PASSWORD } = await import('./seed.js'); X.seedDemo(DEMO_PASSWORD, hashPassword); }
+    setInterval(() => { try { X.tick(); } catch (e) { console.error('تنبيهات العُهد والطلبات:', e.message); } }, 300_000);
+  }
   // نسخة العرض فقط: موظف دعم تجريبي
   if (q.get("SELECT 1 FROM companies WHERE id = 'co_fuelapp' AND is_demo = 1") && !q.get("SELECT 1 FROM users WHERE email = 'support1@fuelapp.demo'")) {
     const { DEMO_PASSWORD } = await import('./seed.js');

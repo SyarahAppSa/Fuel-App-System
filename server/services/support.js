@@ -175,6 +175,7 @@ const WRITES = [
   ['POST', /^\/tanks$/, ['tanks.create'], 'إضافة خزان'], ['POST', /^\/tanks\/(transfer|[^/]+\/(opening|count))$/, ['tanks.move'], 'تسجيل حركة مخزون'],
   ['POST', /^\/(fuelings|fuelings\/authorize|fuelings\/[^/]+\/correct)$/, ['tanks.move'], 'تسجيل صرف وقود'], ['POST', /^\/distribution(\/.*)?$/, ['tanks.move'], 'رحلة توزيع'],
   ['POST', /^\/exceptions\/[^/]+\/decide$/, ['tanks.approve_adjust'], 'اعتماد تسوية/استثناء'],
+  ['POST', /^\/cx\/(assets|moves|items|files|import|work-orders)/, ['assets.edit'], 'العُهد والمستودعات'], ['PUT', /^\/cx\/(assets|items)/, ['assets.edit'], 'العُهد والمستودعات'], ['POST', /^\/cx\/(warehouses|flows|delegations)/, ['users.edit_perms'], 'إعدادات العُهد'], ['PUT', /^\/cx\/(warehouses|flows|grants|settings)/, ['users.edit_perms'], 'إعدادات العُهد'],
   ['POST', /^\/ops\/(holds|requests|handovers|files)/, ['assets.edit'], 'العمليات التشغيلية'], ['PUT', /^\/ops\/holds/, ['assets.edit'], 'العمليات التشغيلية'], ['POST', /^\/ops\/(reasons|consents)/, ['users.edit_perms'], 'إعدادات العمليات التشغيلية'], ['PUT', /^\/ops\/(reasons|grants|settings)/, ['users.edit_perms'], 'إعدادات العمليات التشغيلية'],
   ['POST', /^\/tracking\/(requests|geofences|rules)/, ['assets.edit'], 'إعدادات التتبع'], ['PUT', /^\/tracking\/(geofences|rules)/, ['assets.edit'], 'إعدادات التتبع'], ['POST', /^\/tracking\/alerts\/[^/]+\/ack$/, ['assets.view'], 'اطلاع على تنبيه'],
   ['POST', /^\/orders$/, ['orders.create'], 'إنشاء طلب'], ['POST', /^\/(documents|aramco\/authorizations)$/, ['orders.create'], 'مستند أرامكو'],
@@ -206,7 +207,7 @@ const VIEWS = [
   [/^\/(tanks|forecast|distribution)/, ['tanks.view']], [/^\/(balances|wallet|credit)/, ['balances.view']],
   [/^\/(orders|trips|purchase-orders|recurring|carriers|ratings|quote-requests|documents|counters|market)/, ['orders.view']],
   [/^\/qr\/resolve/, ['assets.view', 'tanks.view', 'qrnfc.view']], [/^\/(qr|nfc-tags)/, ['qrnfc.view']], [/^\/(reports|export)/, ['reports.view']],
-  [/^\/tracking/, ['assets.view', 'tanks.view', 'orders.view']], [/^\/ops/, ['assets.view']], [/^\/(finance|invoices|contracts|packages)/, ['finance.view']], [/^\/team/, ['users.view']], [/^\/exceptions/, ['tanks.view', 'assets.view']],
+  [/^\/tracking/, ['assets.view', 'tanks.view', 'orders.view']], [/^\/ops/, ['assets.view']], [/^\/cx/, ['assets.view']], [/^\/(finance|invoices|contracts|packages)/, ['finance.view']], [/^\/team/, ['users.view']], [/^\/exceptions/, ['tanks.view', 'assets.view']],
 ];
 // لقطات قبل/بعد للتعديلات المهمة (خصوصًا الأرصدة والصلاحيات)
 const lit = (v) => (v == null ? null : L(v));

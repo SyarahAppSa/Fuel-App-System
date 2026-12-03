@@ -1,0 +1,96 @@
+// مسارات «العُهد والطلبات والموافقات»
+import fs from 'node:fs';
+import path from 'node:path';
+import { HttpError, q, UPLOAD_DIR } from '../db.js';
+import * as X from '../services/cx.js';
+import { storeFile } from '../services/documents.js';
+import { h, upload, CK, sendXlsx, reportSheet } from './_http.js';
+
+async function readSheet(file) {
+  if (!file) throw new HttpError(400, 'اختر ملف Excel');
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(file.buffer);
+  const ws = wb.worksheets[0]; if (!ws) throw new HttpError(400, 'الملف فارغ');
+  const head = ws.getRow(1).values.slice(1).map((v) => String(v ?? '').trim()); const rows = [];
+  ws.eachRow((r, i) => { if (i === 1) return; const o = {}; head.forEach((k, j) => { const v = r.getCell(j + 1).value; o[k] = v?.text ?? v?.result ?? v ?? ''; }); if (Object.values(o).some((v) => String(v).trim())) rows.push(o); });
+  return rows;
+}
+const origin = (req) => `${req.protocol}://${req.get('host')}`;
+
+export default function register(api) {
+  api.get('/cx/me', ...CK, h((req) => ({ perms: X.myPerms(req.ctx), inbox: X.requests(req.ctx, { box: 'inbox' }).length, fulfil: X.requests(req.ctx, { box: 'fulfil' }).length })));
+  api.get('/cx/lookups', ...CK, h((req) => ({ types: Object.entries(X.TYPES).map(([key, t]) => ({ key, ...t })), asset_types: X.ASSET_TYPES, warehouses: X.warehouses(req.ctx),
+    items: q.all('SELECT id, code, name, unit, tracking, unit_cost_halalas FROM cx_items WHERE company_id = ? AND active = 1 ORDER BY code', req.ctx.companyId),
+    branches: q.all('SELECT id, name FROM branches WHERE company_id = ?', req.ctx.companyId), projects: q.all('SELECT id, code, name, branch_id FROM projects WHERE company_id = ?', req.ctx.companyId),
+    members: q.all("SELECT m.id, u.name, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.company_id = ? AND m.active = 1 AND m.role <> 'driver' ORDER BY u.name", req.ctx.companyId),
+    work_orders: X.workOrders(req.ctx, { status: 'open' }).map((w) => ({ id: w.id, no: w.no, title: w.title, target_label: w.target_label })), targets: (req.ctx.companyType === 'client' ? q.all("SELECT 'asset' type, id, code label, name FROM assets WHERE company_id = ? ORDER BY code", req.ctx.companyId) : q.all("SELECT 'vehicle' type, id, plate label, vehicle_type name FROM vehicles WHERE company_id = ? ORDER BY plate", req.ctx.companyId)),
+    my_assets: X.myCustody(req.ctx).assets.map((a) => ({ id: a.id, code: a.code, name: a.name })), contracts: X.contractOptions(req.ctx) })));
+  api.post('/cx/files', ...CK, upload.single('file'), h((req) => { if (!req.file) throw new HttpError(400, 'اختر ملفًا'); const r = storeFile(req.ctx, req.file, 'cx'); return { file_id: r.id, name: req.file.originalname, mime: req.file.mimetype }; }));
+  // العُهد
+  api.get('/cx/assets', ...CK, h((req) => X.assets(req.ctx, req.query)));
+  api.post('/cx/assets', ...CK, h((req) => X.saveAsset(req.ctx, req.body || {})));
+  api.put('/cx/assets/:id', ...CK, h((req) => X.saveAsset(req.ctx, req.body || {}, req.params.id)));
+  api.get('/cx/assets/:id', ...CK, h((req) => X.assetDetail(req.ctx, req.params.id)));
+  api.post('/cx/assets/:id/action', ...CK, h((req) => X.assetAction(req.ctx, req.params.id, req.body || {})));
+  api.get('/cx/my', ...CK, h((req) => X.myCustody(req.ctx)));
+  api.post('/cx/asset-moves/:id/confirm', ...CK, h((req) => X.confirmCustody(req.ctx, req.params.id, req.body || {})));
+  api.get('/cx/asset-moves/:id/print', ...CK, h((req, res) => { res.type('html').send(X.handoverHtml(req.ctx, req.params.id)); }));
+  api.get('/cx/clearance/:mid', ...CK, h((req) => X.clearance(req.ctx, req.params.mid)));
+  // QR
+  api.get('/cx/scan/:token', ...CK, h((req) => X.scan(req.ctx, req.params.token)));
+  api.get('/cx/labels', ...CK, h(async (req, res) => { res.type('html').send(await X.labels(req.ctx, req.query.kind, String(req.query.ids || '').split(',').filter(Boolean), origin(req))); }));
+  // المستودعات
+  api.get('/cx/warehouses', ...CK, h((req) => X.warehouses(req.ctx)));
+  api.post('/cx/warehouses', ...CK, h((req) => X.saveWarehouse(req.ctx, req.body || {})));
+  api.put('/cx/warehouses/:id', ...CK, h((req) => X.saveWarehouse(req.ctx, req.body || {}, req.params.id)));
+  api.get('/cx/items', ...CK, h((req) => X.items(req.ctx, req.query)));
+  api.post('/cx/items', ...CK, h((req) => X.saveItem(req.ctx, req.body || {})));
+  api.put('/cx/items/:id', ...CK, h((req) => X.saveItem(req.ctx, req.body || {}, req.params.id)));
+  api.get('/cx/items/:id', ...CK, h((req) => X.itemDetail(req.ctx, req.params.id)));
+  api.get('/cx/moves', ...CK, h((req) => X.stockMoves(req.ctx, req.query)));
+  api.post('/cx/moves', ...CK, h((req) => X.stockMove(req.ctx, req.body || {})));
+  api.get('/cx/work-orders', ...CK, h((req) => X.workOrders(req.ctx, req.query)));
+  api.post('/cx/work-orders', ...CK, h((req) => X.createWorkOrder(req.ctx, req.body || {})));
+  api.get('/cx/work-orders/:id', ...CK, h((req) => X.workOrder(req.ctx, req.params.id)));
+  api.post('/cx/work-orders/:id/close', ...CK, h((req) => X.closeWorkOrder(req.ctx, req.params.id)));
+  // الاستيراد
+  api.get('/cx/import/:kind/template', ...CK, h(async (req, res) => { const cols = X.IMPORT_COLS[req.params.kind]; if (!cols) throw new HttpError(404, 'غير معروف'); await sendXlsx(res, req.params.kind === 'assets' ? 'نموذج العهد' : 'نموذج الأصناف', [{ name: 'البيانات', columns: cols, rows: [] }]); }));
+  api.post('/cx/import/:kind/check', ...CK, upload.single('file'), h(async (req) => { const rows = X.importCheck(req.ctx, req.params.kind, await readSheet(req.file)); return { rows, summary: { total: rows.length, new: rows.filter((r) => r.status === 'new').length, duplicate: rows.filter((r) => r.status === 'duplicate').length, error: rows.filter((r) => r.status === 'error').length } }; }));
+  api.post('/cx/import/:kind/commit', ...CK, upload.single('file'), h(async (req) => X.importCommit(req.ctx, req.params.kind, await readSheet(req.file))));
+  // الطلبات والموافقات
+  api.get('/cx/requests', ...CK, h((req) => X.requests(req.ctx, req.query)));
+  api.post('/cx/requests', ...CK, h((req) => X.createRequest(req.ctx, req.body || {})));
+  api.get('/cx/requests/:id', ...CK, h((req) => X.requestDetail(req.ctx, req.params.id)));
+  api.put('/cx/requests/:id', ...CK, h((req) => X.editRequest(req.ctx, req.params.id, req.body || {})));
+  api.post('/cx/requests/:id/decide', ...CK, h((req) => X.decide(req.ctx, req.params.id, req.body || {})));
+  api.post('/cx/requests/:id/cancel', ...CK, h((req) => X.cancelRequest(req.ctx, req.params.id, req.body?.reason)));
+  api.post('/cx/requests/:id/fulfil-lines', ...CK, h((req) => X.fulfilLines(req.ctx, req.params.id, req.body || {})));
+  api.post('/cx/requests/:id/fulfil', ...CK, h((req) => X.fulfilOther(req.ctx, req.params.id, req.body || {})));
+  api.post('/cx/requests/:id/versions', ...CK, h((req) => X.addVersion(req.ctx, req.params.id, req.body || {})));
+  api.get('/cx/delegations', ...CK, h((req) => X.delegations(req.ctx)));
+  api.post('/cx/delegations', ...CK, h((req) => X.addDelegation(req.ctx, req.body || {})));
+  api.post('/cx/delegations/:id/end', ...CK, h((req) => X.endDelegation(req.ctx, req.params.id)));
+  // العقود
+  api.get('/cx/contracts', ...CK, h((req) => X.contracts(req.ctx, req.query)));
+  api.get('/cx/contracts/:id', ...CK, h((req) => X.contractDetail(req.ctx, req.params.id)));
+  api.post('/cx/contracts/:id/send', ...CK, h((req) => X.sendContract(req.ctx, req.params.id, req.body || {})));
+  api.get('/public/cs/:token', h((req) => X.publicContract(req.params.token)));
+  api.get('/public/cs/:token/file', h((req, res) => { const f = X.publicContractFile(req.params.token); res.setHeader('Content-Type', f.mime); res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(f.original_name || 'contract.pdf')}"`); fs.createReadStream(path.join(UPLOAD_DIR, f.storage_path)).pipe(res); }));
+  api.post('/public/cs/:token/sign', h((req) => X.signContract(req.params.token, req.body || {})));
+  // الإعدادات
+  api.get('/cx/flows', ...CK, h((req) => X.flows(req.ctx)));
+  api.post('/cx/flows', ...CK, h((req) => X.saveFlow(req.ctx, req.body || {})));
+  api.put('/cx/flows/:id', ...CK, h((req) => X.saveFlow(req.ctx, req.body || {}, req.params.id)));
+  api.get('/cx/grants', ...CK, h((req) => X.grants(req.ctx)));
+  api.put('/cx/grants/:id', ...CK, h((req) => X.saveGrant(req.ctx, req.params.id, req.body || {})));
+  api.get('/cx/settings', ...CK, h((req) => X.settings(req.ctx.companyId)));
+  api.put('/cx/settings', ...CK, h((req) => X.saveSettings(req.ctx, req.body || {})));
+  // اللوحة والتقارير
+  api.get('/cx/dashboard', ...CK, h((req) => X.dashboard(req.ctx)));
+  api.get('/cx/reports/:kind', ...CK, h(async (req, res) => {
+    const r = X.reportSheets(req.ctx, req.params.kind, req.query);
+    if (req.query.format !== 'xlsx') return r;
+    const { format, ...filters } = req.query;
+    await sendXlsx(res, r.title, [reportSheet(req.ctx, { name: r.title, title: r.title, filters, columns: r.columns, rows: r.rows })]);
+  }));
+}

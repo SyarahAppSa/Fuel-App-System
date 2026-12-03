@@ -54,6 +54,15 @@ const R = [
   ['PUT', /^\/carrier\/drivers\/([^/]+)$/, { cat: 'vehicles', verb: 'عدّل بيانات سائق', snap: (m) => driverSnap(m[1]), entity: 'driver' }],
   ['DELETE', /^\/carrier\/drivers\/([^/]+)$/, { cat: 'vehicles', verb: 'حذف سائقًا', snap: (m) => driverSnap(m[1]), entity: 'driver' }],
   ['POST', /^\/carrier\/drivers\/([^/]+)\/(status|code)$/, { cat: 'vehicles', verb: (b, a, m) => (m[2] === 'code' ? 'أعاد إصدار كود تفعيل سائق' : 'غيّر حالة سائق'), snap: (m) => driverSnap(m[1]), entity: 'driver' }],
+  ['POST', /^\/cx\/requests$/, { cat: 'cx', verb: 'رفع طلبًا', entity: 'cx_request', ref: (req, res) => res?.no }],
+  ['POST', /^\/cx\/requests\/([^/]+)\/decide$/, { cat: 'cx', verb: 'بتّ في طلب (موافقة/رفض/إرجاع)', entity: 'cx_request' }],
+  ['PUT', /^\/cx\/requests\/([^/]+)$/, { cat: 'cx', verb: 'عدّل طلبًا', entity: 'cx_request' }],
+  ['POST', /^\/cx\/requests\/([^/]+)\/(fulfil|fulfil-lines)$/, { cat: 'cx', verb: 'نفّذ طلبًا (صرف/تسليم)', entity: 'cx_request' }],
+  ['POST', /^\/cx\/assets\/([^/]+)\/action$/, { cat: 'cx', verb: 'نفّذ حركة عهدة', entity: 'cx_asset', ref: (req, res) => res?.no }],
+  ['POST', /^\/cx\/asset-moves\/([^/]+)\/confirm$/, { cat: 'cx', verb: 'أكد استلام عهدة / أبلغ عن اختلاف', entity: 'cx_asset' }],
+  ['POST', /^\/cx\/moves$/, { cat: 'cx', verb: 'سجّل حركة مخزون', entity: 'cx_item', ref: (req, res) => res?.no }],
+  ['POST', /^\/cx\/contracts\/([^/]+)\/send$/, { cat: 'cx', verb: 'أرسل عقدًا للطرف الآخر', entity: 'cx_contract' }],
+  ['POST', /^\/cx\/import\/([a-z]+)\/commit$/, { cat: 'excel', verb: 'استورد عُهدًا/أصنافًا من Excel', entity: 'cx' }],
   ['POST', /^\/ops\/holds$/, { cat: 'ops', verb: 'أوقف أصلًا / سائقًا أو جدول إجازة', entity: 'ops', ref: (req, res) => res?.no }],
   ['PUT', /^\/ops\/holds\/([^/]+)$/, { cat: 'ops', verb: 'عدّل بيانات إيقاف', entity: 'ops' }],
   ['POST', /^\/ops\/holds\/([^/]+)\/cancel$/, { cat: 'ops', verb: 'ألغى سبب إيقاف', entity: 'ops' }],
@@ -91,8 +100,8 @@ const R = [
   ['POST', /^\/orders\/([^/]+)\/reoffer$/, { cat: 'orders', verb: 'غيّر الناقل/أعاد عرض الطلب', entity: 'order', ref: (req, res, m) => q.get('SELECT number FROM orders WHERE id = ?', m[1])?.number }],
 ];
 // طلبات لا تغيّر بيانات أو تُسجل في مكان آخر
-const SKIP = /^\/(ops\/files|tracking\/ingest|tracking\/alerts\/[^/]+\/ack|assist\/|admin\/tickets|auth\/|demo\/|support\/end|notifications\/read|fuelings\/authorize|assets\/import\/(check|rejected)|balances\/import\/(check|errors)|public\/)/;
-export const CAT_AR = { assets: 'المعدات', vehicles: 'المركبات والسائقون', balances: 'الأرصدة', transfer: 'تحويل بين الفروع', excel: 'رفع Excel', qr: 'QR وNFC', users: 'المستخدمون والصلاحيات', ops: 'العمليات التشغيلية', tanks: 'الخزانات والتزويد', orders: 'الطلبات والرحلات', other: 'أخرى' };
+const SKIP = /^\/(cx\/files|cx\/import\/[a-z]+\/check|ops\/files|tracking\/ingest|tracking\/alerts\/[^/]+\/ack|assist\/|admin\/tickets|auth\/|demo\/|support\/end|notifications\/read|fuelings\/authorize|assets\/import\/(check|rejected)|balances\/import\/(check|errors)|public\/)/;
+export const CAT_AR = { assets: 'المعدات', vehicles: 'المركبات والسائقون', balances: 'الأرصدة', transfer: 'تحويل بين الفروع', excel: 'رفع Excel', qr: 'QR وNFC', users: 'المستخدمون والصلاحيات', ops: 'العمليات التشغيلية', cx: 'العُهد والطلبات', tanks: 'الخزانات والتزويد', orders: 'الطلبات والرحلات', other: 'أخرى' };
 
 const clean = (o) => (o ? Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_'))) : null);
 function diff(b, a) {
